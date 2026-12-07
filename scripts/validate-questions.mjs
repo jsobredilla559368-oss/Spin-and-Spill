@@ -1,0 +1,279 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const TARGET_LEVELS = {
+  "Ice Breaker": 120,
+  "Getting Closer": 130,
+  "Deep Dive": 130,
+  "Fun & Silly": 120
+};
+
+const STOPWORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "been", "being", "but", "by",
+  "can", "could", "did", "do", "does", "for", "from", "had", "has", "have",
+  "how", "if", "in", "into", "is", "it", "its", "most", "of", "on", "or",
+  "our", "out", "over", "she", "he", "they", "them", "their", "so", "some",
+  "such", "than", "that", "the", "them", "then", "there", "these", "this",
+  "to", "too", "up", "was", "we", "were", "what", "when", "where", "which",
+  "who", "why", "will", "with", "would", "you", "your", "yourself", "about",
+  "one", "ever", "more", "thing", "things", "something", "someone"
+]);
+
+const BLOCKED_PATTERNS = [
+  // Sensitive topics required off-limits: trauma, health, religion, politics, money, sexuality
+  /\b(trauma|traumatic|abuse|abused|abusive|assault|suicide|self-harm|ptsd|death|die|died|dying|funeral|grief|bereave)\b/i,
+  /\b(health|healthy|illness|disease|cancer|hospital|surgery|doctor|medication|medicine|therapy|therapist|diagnos|mental|depress|anxiety|panic|addict|alcohol|drunk|sober|diet|weight|calories|body image|skinny|fat)\b/i,
+  /\b(religion|religious|god|gods|jesus|christ|allah|buddha|church|mosque|temple|synagogue|pray|prayer|bible|quran|torah|faith|sin|hell|heaven|atheist|agnostic|spiritual)\b/i,
+  /\b(politic|political|politician|election|vote|voting|voter|government|president|prime minister|senator|congress|parliament|democrat|republican|liberal|conservative|leftist|right-wing|tax|taxes|war|protest)\b/i,
+  /\b(money|salary|income|paycheck|wage|debt|loan|mortgage|credit|wealth|wealthy|rich|poor|poverty|bank|invest|investment|crypto|bitcoin|stock|stocks|millionaire|billionaire|cash|rent|afford|budget|spend|spending|spent|price|expensive|cheap|lottery|win a million)\b/i,
+  /\b(sex|sexual|sexuality|sexy|virgin|virginity|hookup|hook up|one-night|kink|fetish|lingerie|nude|naked|porn|erotic|make out|making out|kiss|kissed|kissing|bed|bedroom|underwear|bra)\b/i,
+  // Insults, discrimination, humiliation
+  /\b(stupid|idiot|moron|loser|ugly|pathetic|worthless|dumb|freak|creep|weirdo|hate|racist|sexist|homophobic|slur|humiliat|ashamed|embarrassing secret)\b/i
+];
+
+function normalizeText(str) {
+  return str
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function contentTokens(str) {
+  return new Set(
+    normalizeText(str)
+      .split(" ")
+      .filter(w => w.length > 2 && !STOPWORDS.has(w))
+  );
+}
+
+function jaccard(a, b) {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const w of a) if (b.has(w)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+const rootDir = process.cwd();
+const questionsPath = resolve(rootDir, "questions.json");
+const penaltiesPath = resolve(rootDir, "penalties.json");
+const challengesPath = resolve(rootDir, "challenges.json");
+
+const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
+const penalties = JSON.parse(readFileSync(penaltiesPath, "utf8"));
+const challenges = JSON.parse(readFileSync(challengesPath, "utf8"));
+
+const errors = [];
+
+if (!Array.isArray(questions)) {
+  errors.push("questions.json must be a top-level JSON array.");
+}
+if (!Array.isArray(penalties)) {
+  errors.push("penalties.json must be a top-level JSON array.");
+}
+if (!Array.isArray(challenges)) {
+  errors.push("challenges.json must be a top-level JSON array.");
+}
+
+// Validate questions
+const seenQIds = new Set();
+const seenQNorm = new Map();
+const levelCounts = {};
+const levelCategories = {};
+const qTokenList = [];
+
+for (let i = 0; i < questions.length; i++) {
+  const q = questions[i];
+  if (!q || typeof q !== "object") {
+    errors.push(`Question index ${i} is not an object.`);
+    continue;
+  }
+  for (const key of ["id", "level", "category", "text"]) {
+    if (typeof q[key] !== "string" || q[key].trim().length === 0) {
+      errors.push(`Question index ${i} (${q.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (seenQIds.has(q.id)) {
+    errors.push(`Duplicate question id: ${q.id}`);
+  }
+  seenQIds.add(q.id);
+
+  if (q.text.includes("\u2014") || q.text.includes("\u2013")) {
+    errors.push(`Question ${q.id} contains forbidden em/en dash.`);
+  }
+
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = q.text.match(rx);
+    if (m) {
+      errors.push(`Question ${q.id} matched blocked term "${m[0]}": "${q.text}"`);
+    }
+  }
+
+  const norm = normalizeText(q.text);
+  if (seenQNorm.has(norm)) {
+    errors.push(`Exact duplicate question text: ${q.id} matches ${seenQNorm.get(norm)}`);
+  } else {
+    seenQNorm.set(norm, q.id);
+  }
+
+  levelCounts[q.level] = (levelCounts[q.level] || 0) + 1;
+  if (!levelCategories[q.level]) levelCategories[q.level] = new Set();
+  levelCategories[q.level].add(q.category);
+
+  qTokenList.push({ id: q.id, text: q.text, tokens: contentTokens(q.text) });
+}
+
+if (questions.length < 500) {
+  errors.push(`Total questions ${questions.length} is below required 500.`);
+}
+
+for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
+  const actual = levelCounts[lvl] || 0;
+  if (actual < target) {
+    errors.push(`Level "${lvl}" has ${actual} questions, expected at least ${target}.`);
+  }
+  const cats = levelCategories[lvl] ? levelCategories[lvl].size : 0;
+  if (cats < 3) {
+    errors.push(`Level "${lvl}" has ${cats} categories, expected at least 3.`);
+  }
+}
+
+// Near-duplicate check across questions
+const nearDupes = [];
+for (let i = 0; i < qTokenList.length; i++) {
+  for (let j = i + 1; j < qTokenList.length; j++) {
+    const sim = jaccard(qTokenList[i].tokens, qTokenList[j].tokens);
+    if (sim >= 0.72) {
+      nearDupes.push({
+        a: qTokenList[i].id,
+        b: qTokenList[j].id,
+        sim: sim.toFixed(2),
+        textA: qTokenList[i].text,
+        textB: qTokenList[j].text
+      });
+    }
+  }
+}
+for (const nd of nearDupes) {
+  errors.push(`Near-duplicate (${nd.sim}) ${nd.a} vs ${nd.b}: "${nd.textA}" / "${nd.textB}"`);
+}
+
+// Validate penalties
+const seenPIds = new Set();
+const seenPNorm = new Map();
+let physicalCount = 0;
+let spokenCount = 0;
+
+for (let i = 0; i < penalties.length; i++) {
+  const p = penalties[i];
+  if (!p || typeof p !== "object") {
+    errors.push(`Penalty index ${i} is not an object.`);
+    continue;
+  }
+  if (typeof p.id !== "string" || !p.id.trim()) errors.push(`Penalty index ${i} missing id.`);
+  if (p.type !== "physical" && p.type !== "spoken") {
+    errors.push(`Penalty ${p.id} invalid type "${p.type}".`);
+  } else if (p.type === "physical") {
+    physicalCount++;
+  } else {
+    spokenCount++;
+  }
+  if (typeof p.text !== "string" || !p.text.trim()) errors.push(`Penalty ${p.id} missing text.`);
+
+  if (seenPIds.has(p.id)) errors.push(`Duplicate penalty id: ${p.id}`);
+  seenPIds.add(p.id);
+
+  if (p.text.includes("\u2014") || p.text.includes("\u2013")) {
+    errors.push(`Penalty ${p.id} contains forbidden em/en dash.`);
+  }
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = p.text.match(rx);
+    if (m) errors.push(`Penalty ${p.id} matched blocked term "${m[0]}": "${p.text}"`);
+  }
+  const norm = normalizeText(p.text);
+  if (seenPNorm.has(norm)) {
+    errors.push(`Duplicate penalty text: ${p.id} matches ${seenPNorm.get(norm)}`);
+  } else {
+    seenPNorm.set(norm, p.id);
+  }
+}
+
+if (penalties.length < 40) {
+  errors.push(`Total penalties ${penalties.length} is below required 40.`);
+}
+if (physicalCount < 15 || spokenCount < 15) {
+  errors.push(`Need balanced physical (${physicalCount}) and spoken (${spokenCount}) penalties.`);
+}
+
+// Validate challenges
+const seenCIds = new Set();
+const seenCNorm = new Map();
+const challengeCats = new Set();
+const cTokenList = [];
+
+for (let i = 0; i < challenges.length; i++) {
+  const c = challenges[i];
+  if (!c || typeof c !== "object") {
+    errors.push(`Challenge index ${i} is not an object.`);
+    continue;
+  }
+  for (const key of ["id", "category", "text"]) {
+    if (typeof c[key] !== "string" || c[key].trim().length === 0) {
+      errors.push(`Challenge index ${i} (${c.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (seenCIds.has(c.id)) errors.push(`Duplicate challenge id: ${c.id}`);
+  seenCIds.add(c.id);
+
+  if (c.text.includes("\u2014") || c.text.includes("\u2013")) {
+    errors.push(`Challenge ${c.id} contains forbidden em/en dash.`);
+  }
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = c.text.match(rx);
+    if (m) errors.push(`Challenge ${c.id} matched blocked term "${m[0]}": "${c.text}"`);
+  }
+  const norm = normalizeText(c.text);
+  if (seenCNorm.has(norm)) {
+    errors.push(`Exact duplicate challenge text: ${c.id} matches ${seenCNorm.get(norm)}`);
+  } else {
+    seenCNorm.set(norm, c.id);
+  }
+  challengeCats.add(c.category);
+  cTokenList.push({ id: c.id, text: c.text, tokens: contentTokens(c.text) });
+}
+
+if (challenges.length < 20) {
+  errors.push(`Total challenges ${challenges.length} is below expected 20.`);
+}
+
+for (let i = 0; i < cTokenList.length; i++) {
+  for (let j = i + 1; j < cTokenList.length; j++) {
+    const sim = jaccard(cTokenList[i].tokens, cTokenList[j].tokens);
+    if (sim >= 0.72) {
+      errors.push(`Near-duplicate challenge (${sim.toFixed(2)}) ${cTokenList[i].id} vs ${cTokenList[j].id}`);
+    }
+  }
+}
+
+console.log("=== Spin & Know Content Validation Report ===");
+console.log(`Total questions: ${questions.length}`);
+for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
+  const actual = levelCounts[lvl] || 0;
+  const cats = levelCategories[lvl] ? [...levelCategories[lvl]].join(", ") : "none";
+  console.log(`- ${lvl}: ${actual} (target >= ${target}) | categories (${levelCategories[lvl]?.size || 0}): ${cats}`);
+}
+console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, spoken: ${spokenCount})`);
+console.log(`Total challenges: ${challenges.length} | categories (${challengeCats.size}): ${[...challengeCats].join(", ")}`);
+console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length ? 0 : "FOUND"}`);
+const exactDupes = errors.filter(e => e.startsWith("Exact duplicate") || e.startsWith("Duplicate penalty")).length;
+console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges)`);
+console.log(`Near-duplicate pairs (>= 0.72 Jaccard): ${nearDupes.length}`);
+console.log(`Errors found: ${errors.length}`);
+
+if (errors.length > 0) {
+  console.error("\nFAIL DETAILS:");
+  for (const err of errors) console.error("  *", err);
+  process.exit(1);
+}
+
+console.log("STATUS: PASS (all count, category, duplicate, near-duplicate, dash, and blocklist checks passed)");

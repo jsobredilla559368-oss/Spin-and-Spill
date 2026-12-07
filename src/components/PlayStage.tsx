@@ -1,0 +1,340 @@
+import { motion, useReducedMotion } from "framer-motion";
+import type {
+  ChallengeItem,
+  FunModesConfig,
+  GameMode,
+  IntensityLevel,
+  LevelSummary,
+  PenaltyItem,
+  Player,
+  PronounSet,
+  QuestionItem,
+  TruthOrDareChoice,
+  VoteCounts,
+  WheelSlice,
+  WildcardKind
+} from "../engine/gameEngine";
+import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
+import { CardDeck } from "./CardDeck";
+import { RoundRail } from "./RoundRail";
+import { SpinWheel } from "./SpinWheel";
+
+interface PlayStageProps {
+  gameMode: GameMode;
+  players: readonly Player[];
+  wheelSlices: readonly WheelSlice[];
+  askerSlices: readonly WheelSlice[];
+  levels: readonly LevelSummary[];
+  funModes: FunModesConfig;
+  roundNumber: number;
+  playedCount: number;
+  wheelRotation: number;
+  innerWheelRotation: number;
+  spinNonce: number;
+  isSpinning: boolean;
+  canStart: boolean;
+  activePlayer: Player | null;
+  activeAsker: Player | null;
+  winnerGlowSliceId: string | null;
+  winnerAskerGlowSliceId: string | null;
+  activePronouns: PronounSet | null;
+  activeWildcard: WildcardKind | null;
+  doubleRemaining: number;
+  pendingPassFrom: Player | null;
+  truthOrDareChoice: TruthOrDareChoice | null;
+  currentQuestion: QuestionItem | null;
+  currentChallenge: ChallengeItem | null;
+  currentPenalty: PenaltyItem | null;
+  awaitingVote: boolean;
+  penaltiesEnabled: boolean;
+  reshuffleMessage: string;
+  liveAnnouncement: string;
+  onSelectGameMode: (mode: GameMode) => void;
+  onSpinClick: () => void;
+  onSpinComplete: () => void;
+  onInnerSpinComplete: () => void;
+  onSelectLevel: (level: IntensityLevel) => void;
+  onChooseTruthOrDare: (choice: TruthOrDareChoice) => void;
+  onTruthOrDareCompleted: (choice: TruthOrDareChoice) => void;
+  onAssignPassedPlayer: (playerId: string) => void;
+  onAnswered: () => void;
+  onNextDoubleQuestion: () => void;
+  onCantAnswer: () => void;
+  onNewQuestion: () => void;
+  onChallengeCompleted: () => void;
+  onSwitchChallengeToQuestion: () => void;
+  onCompleteVote: (votes: VoteCounts) => void;
+  onSkipVote: () => void;
+  onPenaltyDone: () => void;
+  onSwapPenalty: () => void;
+}
+
+export function PlayStage({
+  gameMode,
+  players,
+  wheelSlices,
+  askerSlices,
+  levels,
+  funModes,
+  roundNumber,
+  playedCount,
+  wheelRotation,
+  innerWheelRotation,
+  spinNonce,
+  isSpinning,
+  canStart,
+  activePlayer,
+  activeAsker,
+  winnerGlowSliceId,
+  winnerAskerGlowSliceId,
+  activePronouns,
+  activeWildcard,
+  doubleRemaining,
+  pendingPassFrom,
+  truthOrDareChoice,
+  currentQuestion,
+  currentChallenge,
+  currentPenalty,
+  awaitingVote,
+  penaltiesEnabled,
+  reshuffleMessage,
+  liveAnnouncement,
+  onSelectGameMode,
+  onSpinClick,
+  onSpinComplete,
+  onInnerSpinComplete,
+  onSelectLevel,
+  onChooseTruthOrDare,
+  onTruthOrDareCompleted,
+  onAssignPassedPlayer,
+  onAnswered,
+  onNextDoubleQuestion,
+  onCantAnswer,
+  onNewQuestion,
+  onChallengeCompleted,
+  onSwitchChallengeToQuestion,
+  onCompleteVote,
+  onSkipVote,
+  onPenaltyDone,
+  onSwapPenalty
+}: PlayStageProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const isTod = gameMode === "truth-or-dare";
+
+  const enterSeq = (delaySec: number) =>
+    prefersReducedMotion
+      ? {
+          initial: { opacity: 0 },
+          animate: { opacity: 1 },
+          transition: REDUCED_OPACITY_TRANSITION
+        }
+      : {
+          initial: { opacity: 0, y: 16 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.85, delay: delaySec, ease: EASE_EDITORIAL }
+        };
+
+  return (
+    <motion.section
+      id="view-play"
+      className="play-stage"
+      aria-labelledby="play-heading"
+      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+      transition={
+        prefersReducedMotion
+          ? REDUCED_OPACITY_TRANSITION
+          : { duration: 0.5, ease: EASE_EDITORIAL }
+      }
+    >
+      <motion.div {...enterSeq(0)}>
+        <div className="play-header-row">
+          <h1 id="play-heading" className="play-heading">
+            Round {roundNumber}: {isTod ? "Spin to pair" : "Spin to deal"}
+          </h1>
+          <span className="tabular-meta">
+            {playedCount} of {players.length} {isTod ? "answered" : "players finished"} this round
+          </span>
+        </div>
+        <motion.div
+          className="brass-rule"
+          initial={prefersReducedMotion ? { scaleX: 1, opacity: 0 } : { scaleX: 0 }}
+          animate={{ scaleX: 1, opacity: 1 }}
+          transition={
+            prefersReducedMotion
+              ? REDUCED_OPACITY_TRANSITION
+              : { duration: 0.9, delay: 0.15, ease: EASE_EDITORIAL }
+          }
+        />
+      </motion.div>
+
+      <div className="play-grid">
+        <motion.div className="wheel-column" {...enterSeq(0.18)}>
+          <SpinWheel
+            slices={wheelSlices}
+            playerCount={players.length}
+            activePlayerId={activePlayer ? activePlayer.id : null}
+            winnerGlowSliceId={winnerGlowSliceId}
+            dualRing={isTod}
+            innerSlices={askerSlices}
+            innerTargetRotation={innerWheelRotation}
+            activeAskerId={isTod ? (activeAsker ? activeAsker.id : null) : null}
+            winnerAskerGlowSliceId={winnerAskerGlowSliceId}
+            targetRotation={wheelRotation}
+            spinNonce={spinNonce}
+            isSpinning={isSpinning}
+            interactive
+            brassPointer
+            canSpin={canStart}
+            onSpinClick={onSpinClick}
+            onSpinComplete={onSpinComplete}
+            onInnerSpinComplete={onInnerSpinComplete}
+          />
+
+          <p id="live-wheel-result" className="sr-only" aria-live="polite" aria-atomic="true">
+            {liveAnnouncement}
+          </p>
+
+          <button
+            type="button"
+            id="btn-spin"
+            className="btn btn-primary btn-block"
+            disabled={isSpinning || !canStart}
+            onClick={onSpinClick}
+          >
+            <span className="btn-label">
+              {isSpinning
+                ? isTod
+                  ? "Spinning rings…"
+                  : "Spinning…"
+                : isTod
+                  ? "Spin the twin wheel"
+                  : "Spin the wheel"}
+            </span>
+          </button>
+        </motion.div>
+
+        <div className="deck-column">
+          <motion.div className="play-mode-bar" id="play-mode-switch" role="group" aria-label="Switch game mode" {...enterSeq(0.28)}>
+            <span className="small-caps-label">Mode</span>
+            <div className="play-mode-pills">
+              <button
+                type="button"
+                id="btn-play-mode-deck"
+                className="control-pill"
+                aria-pressed={gameMode === "question-deck"}
+                disabled={isSpinning}
+                onClick={() => onSelectGameMode("question-deck")}
+              >
+                <span className="btn-label">Question Deck</span>
+              </button>
+              <button
+                type="button"
+                id="btn-play-mode-tod"
+                className="control-pill"
+                aria-pressed={gameMode === "truth-or-dare"}
+                disabled={isSpinning}
+                onClick={() => onSelectGameMode("truth-or-dare")}
+              >
+                <span className="btn-label">Truth or Dare</span>
+              </button>
+            </div>
+          </motion.div>
+
+          <motion.div {...enterSeq(0.34)}>
+            <RoundRail
+              roundNumber={roundNumber}
+              players={players}
+              activePlayerId={activePlayer ? activePlayer.id : null}
+              activeAskerId={isTod ? (activeAsker ? activeAsker.id : null) : null}
+              gameMode={gameMode}
+              playedCount={playedCount}
+            />
+          </motion.div>
+
+          {!isTod ? (
+            <motion.div className="levels-block" {...enterSeq(0.46)}>
+              <h2 className="section-heading">Intensity level</h2>
+              <div id="play-level-grid" className="level-grid" role="group" aria-label="Switch intensity level">
+                {levels.map(item => (
+                  <button
+                    key={item.level}
+                    type="button"
+                    className="level-tab"
+                    aria-pressed={item.active}
+                    disabled={isSpinning}
+                    onClick={() => onSelectLevel(item.level)}
+                  >
+                    {item.active ? (
+                      <svg className="level-brass-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                        <motion.rect
+                          x="1"
+                          y="1"
+                          width="98"
+                          height="98"
+                          rx="2"
+                          fill="none"
+                          stroke="var(--accent)"
+                          strokeWidth="2"
+                          vectorEffect="non-scaling-stroke"
+                          initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                          animate={{ pathLength: 1 }}
+                          transition={
+                            prefersReducedMotion
+                              ? REDUCED_OPACITY_TRANSITION
+                              : { duration: 0.6, ease: EASE_EDITORIAL }
+                          }
+                        />
+                      </svg>
+                    ) : null}
+                    <span className="level-tab-title">{item.level}</span>
+                    <span className="level-tab-count">{item.remaining} left</span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          ) : null}
+
+          {reshuffleMessage && !isTod ? (
+            <div id="reshuffle-banner" className="status-banner" role="status" aria-live="polite">
+              {reshuffleMessage}
+            </div>
+          ) : null}
+
+          <motion.div {...enterSeq(0.58)}>
+            <CardDeck
+              gameMode={gameMode}
+              players={players}
+              activePlayer={activePlayer}
+              activeAsker={activeAsker}
+              activePronouns={activePronouns}
+              activeWildcard={activeWildcard}
+              doubleRemaining={doubleRemaining}
+              pendingPassFrom={pendingPassFrom}
+              truthOrDareChoice={truthOrDareChoice}
+              currentQuestion={currentQuestion}
+              currentChallenge={currentChallenge}
+              currentPenalty={currentPenalty}
+              awaitingVote={awaitingVote}
+              isSpinning={isSpinning}
+              penaltiesEnabled={penaltiesEnabled}
+              funModes={funModes}
+              onChooseTruthOrDare={onChooseTruthOrDare}
+              onTruthOrDareCompleted={onTruthOrDareCompleted}
+              onAssignPassedPlayer={onAssignPassedPlayer}
+              onAnswered={onAnswered}
+              onNextDoubleQuestion={onNextDoubleQuestion}
+              onCantAnswer={onCantAnswer}
+              onNewQuestion={onNewQuestion}
+              onChallengeCompleted={onChallengeCompleted}
+              onSwitchChallengeToQuestion={onSwitchChallengeToQuestion}
+              onCompleteVote={onCompleteVote}
+              onSkipVote={onSkipVote}
+              onPenaltyDone={onPenaltyDone}
+              onSwapPenalty={onSwapPenalty}
+            />
+          </motion.div>
+        </div>
+      </div>
+    </motion.section>
+  );
+}

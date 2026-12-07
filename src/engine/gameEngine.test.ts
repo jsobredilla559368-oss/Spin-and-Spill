@@ -1,0 +1,363 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  LEVELS,
+  MAX_PLAYERS,
+  assignSliceColors,
+  buildWheelSlices,
+  computeRoundBadges,
+  createGameEngine,
+  getPronouns,
+  validatePlayerName,
+  type ChallengeItem,
+  type PenaltyItem,
+  type Player,
+  type QuestionItem
+} from "./gameEngine";
+
+const questions = JSON.parse(
+  readFileSync(resolve(process.cwd(), "questions.json"), "utf8")
+) as QuestionItem[];
+
+const penalties = JSON.parse(
+  readFileSync(resolve(process.cwd(), "penalties.json"), "utf8")
+) as PenaltyItem[];
+
+const challenges = JSON.parse(
+  readFileSync(resolve(process.cwd(), "challenges.json"), "utf8")
+) as ChallengeItem[];
+
+describe("Spin & Know gameEngine", () => {
+  it("validates required, max-20, unique, and max-12 player names", () => {
+    expect(validatePlayerName("", []).ok).toBe(false);
+    expect(validatePlayerName("   ", []).ok).toBe(false);
+    expect(validatePlayerName("A".repeat(21), []).ok).toBe(false);
+    expect(validatePlayerName("A".repeat(20), []).ok).toBe(true);
+    expect(validatePlayerName("maya", [{ name: "Maya" }]).ok).toBe(false);
+
+    const twelve = Array.from({ length: MAX_PLAYERS }, (_, i) => ({ name: `P${i}` }));
+    expect(validatePlayerName("Thirteen", twelve).ok).toBe(false);
+  });
+
+  it("maps optional gender strictly to neutral prompt pronouns", () => {
+    expect(getPronouns("Female")).toEqual({ subject: "she", object: "her", possessive: "her" });
+    expect(getPronouns("Male")).toEqual({ subject: "he", object: "him", possessive: "his" });
+    expect(getPronouns("Non-binary")).toEqual({ subject: "they", object: "them", possessive: "their" });
+    expect(getPronouns("Prefer not to say")).toEqual({ subject: "they", object: "them", possessive: "their" });
+  });
+
+  it("assigns wheel slice colors without adjacent or seam collisions for 2..12 players", () => {
+    for (let n = 2; n <= MAX_PLAYERS; n++) {
+      const colors = assignSliceColors(n);
+      expect(colors).toHaveLength(n);
+      for (let i = 0; i < n; i++) {
+        expect(colors[i]).not.toBe(colors[(i + 1) % n]);
+      }
+    }
+  });
+
+  it("caps wildcard slices at <= 3 and <= 25% of total wheel slices without color collisions", () => {
+    const emptyStats = {
+      answered: 0,
+      penaltiesTaken: 0,
+      challengesCompleted: 0,
+      truthsCompleted: 0,
+      daresCompleted: 0,
+      timesAsked: 0,
+      lovedVotes: 0,
+      currentStreak: 0,
+      bestStreak: 0
+    };
+
+    for (let n = 2; n <= MAX_PLAYERS; n++) {
+      const roster: Player[] = Array.from({ length: n }, (_, i) => ({
+        id: `p-${i}`,
+        name: `Player ${i}`,
+        gender: "Prefer not to say",
+        playedThisRound: false,
+        stats: { ...emptyStats }
+      }));
+
+      const slices = buildWheelSlices(roster, true, 1);
+      const wildcards = slices.filter(s => s.kind === "wildcard");
+      const playerSlices = slices.filter(s => s.kind === "player");
+
+      expect(playerSlices).toHaveLength(n);
+      expect(wildcards.length).toBeLessThanOrEqual(3);
+      expect(wildcards.length / slices.length).toBeLessThanOrEqual(0.25);
+
+      for (let i = 0; i < slices.length; i++) {
+        expect(slices[i].colorKey).not.toBe(slices[(i + 1) % slices.length].colorKey);
+      }
+    }
+  });
+
+  it("spins monotonically, draws all 120 Ice Breaker questions without repeat, then reshuffles", () => {
+    let seq = 1;
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      randomInt: max => (seq++) % max
+    });
+    engine.setFunModes({ wildcards: false, challenges: false });
+
+    expect(engine.canStart()).toBe(false);
+    expect(engine.addPlayer("Maya", "Female").ok).toBe(true);
+    expect(engine.canStart()).toBe(false);
+    expect(engine.addPlayer("Leo", "Male").ok).toBe(true);
+    expect(engine.canStart()).toBe(true);
+
+    const spin = engine.spinWheel();
+    expect(spin.ok).toBe(true);
+    expect(spin.wheelRotation).toBeGreaterThan(360 * 6);
+    expect(spin.question?.level).toBe(LEVELS[0]);
+
+    const seen = new Set<string>([spin.question!.id]);
+    let sawReshuffle = false;
+    for (let i = 0; i < 120; i++) {
+      const draw = engine.drawQuestion();
+      if (i < 119) {
+        expect(draw.reshuffled).toBe(false);
+        expect(seen.has(draw.question!.id)).toBe(false);
+        seen.add(draw.question!.id);
+      } else {
+        expect(draw.reshuffled).toBe(true);
+        sawReshuffle = true;
+      }
+    }
+    expect(seen.size).toBe(120);
+    expect(sawReshuffle).toBe(true);
+  });
+
+  it("handles wildcard slices (double question, pass to friend, group question, swap level)", () => {
+    // With 3 players in Round 1, buildWheelSlices places 1 wildcard (double-question) at index 1
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      randomInt: max => (max === 4 ? 1 : 0) // force landing on wildcard slice index 1
+    });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+    engine.addPlayer("Sam", "Non-binary");
+
+    const spinDouble = engine.spinWheel();
+    expect(spinDouble.wildcardKind).toBe("double-question");
+    expect(spinDouble.question).not.toBeNull();
+    expect(engine.getSnapshot().doubleRemaining).toBe(1);
+
+    const secondDraw = engine.advanceDoubleQuestion();
+    expect(secondDraw.question).not.toBeNull();
+    expect(engine.getSnapshot().doubleRemaining).toBe(0);
+    engine.completeTurn("answered");
+
+    // Round 2 wildcard is pass-to-friend
+    engine.startNextRound();
+    const spinPass = engine.spinWheel();
+    expect(spinPass.wildcardKind).toBe("pass-to-friend");
+    expect(spinPass.pendingPassFrom).not.toBeNull();
+    const targetId = engine.getSnapshot().players[2].id;
+    const assigned = engine.assignPassedPlayer(targetId);
+    expect(assigned.ok).toBe(true);
+    expect(assigned.winner?.id).toBe(targetId);
+    expect(assigned.question).not.toBeNull();
+    engine.completeTurn("answered");
+
+    // Round 3 wildcard is group-question
+    engine.startNextRound();
+    const spinGroup = engine.spinWheel();
+    expect(spinGroup.wildcardKind).toBe("group-question");
+    expect(spinGroup.winner).toBeNull();
+    expect(spinGroup.question).not.toBeNull();
+    engine.completeTurn("answered");
+
+    // Round 4 wildcard is swap-level
+    engine.startNextRound();
+    expect(engine.getSnapshot().selectedLevel).toBe("Ice Breaker");
+    const spinSwap = engine.spinWheel();
+    expect(spinSwap.wildcardKind).toBe("swap-level");
+    expect(engine.getSnapshot().selectedLevel).toBe("Getting Closer");
+    expect(spinSwap.question?.level).toBe("Getting Closer");
+  });
+
+  it("draws a bonus challenge card (1-in-8) and allows switching to a regular question", () => {
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      randomInt: () => 0
+    });
+    engine.setFunModes({ wildcards: false, challenges: true });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+
+    const spin = engine.spinWheel();
+    expect(spin.challenge).not.toBeNull();
+    expect(spin.question).toBeNull();
+
+    const switched = engine.switchChallengeToQuestion();
+    expect(switched.question).not.toBeNull();
+    expect(engine.getSnapshot().currentChallenge).toBeNull();
+  });
+
+  it("supports physical-to-spoken penalty swap and disabling penalties", () => {
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      randomInt: () => 0
+    });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+
+    const pen = engine.drawPenalty();
+    expect(pen.penalty).not.toBeNull();
+    if (pen.penalty!.type === "physical") {
+      expect(pen.canSwap).toBe(true);
+      const swapped = engine.swapToSpokenPenalty();
+      expect(swapped.penalty?.type).toBe("spoken");
+      expect(swapped.canSwap).toBe(false);
+    }
+
+    engine.setPenaltiesEnabled(false);
+    expect(engine.drawPenalty().penalty).toBeNull();
+  });
+
+  it("tallies group votes and computes end-of-round badges strictly from real counts", () => {
+    let idx = 0;
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      randomInt: max => (idx++) % max
+    });
+    engine.setFunModes({ wildcards: false, challenges: false, badges: true });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+
+    // Empty stats return zero badges (never fabricated)
+    expect(computeRoundBadges(engine.getSnapshot().players)).toEqual([]);
+
+    const seenPlayers = new Set<string>();
+    let lastResult = null;
+    for (let guard = 0; guard < 12; guard++) {
+      const sp = engine.spinWheel();
+      if (sp.winner) seenPlayers.add(sp.winner.name);
+      engine.beginGroupVote();
+      engine.recordTurnVote({ loved: 2, interesting: 1, wantMore: 0 });
+      const res = engine.completeTurn("answered");
+      lastResult = res;
+      if (seenPlayers.size === 2 && res.roundComplete) break;
+    }
+
+    expect(lastResult?.roundComplete).toBe(true);
+    expect(lastResult?.badges.length).toBeGreaterThanOrEqual(2);
+    expect(lastResult?.badges.some(b => b.id === "most-open")).toBe(true);
+    expect(lastResult?.badges.some(b => b.id === "crowd-favorite")).toBe(true);
+
+    expect(engine.startNextRound()).toBe(2);
+    expect(engine.getSnapshot().playedCount).toBe(0);
+    expect(computeRoundBadges(engine.getSnapshot().players)).toEqual([]);
+  });
+
+  it("pairs distinct Asker and Answerer via counter-rotating twin rings in Truth or Dare without drawing questions", () => {
+    let tick = 0;
+    for (let n = 2; n <= MAX_PLAYERS; n++) {
+      const engine = createGameEngine({
+        questions,
+        penalties,
+        challenges,
+        randomInt: max => (tick++ * 3 + 1) % max
+      });
+      engine.setFunModes({ wildcards: true, challenges: true });
+      for (let p = 0; p < n; p++) {
+        engine.addPlayer(`Player${p}`, "Prefer not to say");
+      }
+      expect(engine.setGameMode("truth-or-dare")).toBe(true);
+
+      const snap = engine.getSnapshot();
+      expect(snap.wheelSlices.every(s => s.kind === "player")).toBe(true);
+      expect(snap.askerSlices).toHaveLength(n);
+      expect(snap.askerSlices.every(s => s.kind === "player")).toBe(true);
+
+      let prevOuter = snap.wheelRotation;
+      let prevInner = snap.innerWheelRotation;
+
+      for (let s = 0; s < 5; s++) {
+        const spin = engine.spinWheel();
+        expect(spin.ok).toBe(true);
+        expect(spin.question).toBeNull();
+        expect(spin.challenge).toBeNull();
+        expect(spin.asker).not.toBeNull();
+        expect(spin.winner).not.toBeNull();
+        expect(spin.asker!.id).not.toBe(spin.winner!.id);
+        expect(spin.wheelRotation!).toBeGreaterThan(prevOuter + 360 * 5);
+        expect(spin.innerWheelRotation!).toBeLessThan(prevInner - 360 * 4);
+
+        prevOuter = spin.wheelRotation!;
+        prevInner = spin.innerWheelRotation!;
+      }
+    }
+  });
+
+  it("completes Truth, Dare, and Refuse Forfeit turns with Truth or Dare round badges and persisted gameMode", () => {
+    let idx = 0;
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      randomInt: max => (idx++) % max
+    });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+    engine.setGameMode("truth-or-dare");
+
+    // Spin 1 -> Truth completed
+    const sp1 = engine.spinWheel();
+    expect(sp1.ok).toBe(true);
+    const firstAnswererId = sp1.winner!.id;
+    expect(engine.chooseTruthOrDare("truth")).toBe(true);
+    expect(engine.getSnapshot().truthOrDareChoice).toBe("truth");
+    engine.beginGroupVote();
+    engine.recordTurnVote({ loved: 3, interesting: 0, wantMore: 0 });
+    const res1 = engine.completeTurn("truth-completed");
+    expect(res1.turnStats.truthsCompleted).toBe(1);
+
+    // Force remaining unplayed player so Round 1 finishes cleanly with a Dare
+    for (let guard = 0; guard < 8; guard++) {
+      const sp = engine.spinWheel();
+      if (sp.winner!.id !== firstAnswererId) {
+        expect(engine.chooseTruthOrDare("dare")).toBe(true);
+        const res = engine.completeTurn("dare-completed");
+        expect(res.roundComplete).toBe(true);
+        expect(res.turnStats.truthsCompleted).toBe(1);
+        expect(res.turnStats.daresCompleted).toBe(1);
+        expect(res.badges.some(b => b.id === "daredevil")).toBe(true);
+        expect(res.badges.some(b => b.id === "truth-seeker")).toBe(true);
+        expect(res.badges.some(b => b.id === "crowd-favorite")).toBe(true);
+        break;
+      }
+      engine.chooseTruthOrDare("dare");
+      engine.completeTurn("dare-completed");
+    }
+
+    // Refuse forfeit path
+    engine.startNextRound();
+    engine.spinWheel();
+    engine.chooseTruthOrDare("dare");
+    const pen = engine.drawPenalty();
+    expect(pen.penalty).not.toBeNull();
+    const resForfeit = engine.completeTurn("penalty");
+    expect(resForfeit.turnStats.penaltiesTaken).toBe(1);
+    expect(resForfeit.turnStats.skipped).toBe(1);
+
+    // Preferences round-trip persists gameMode
+    const prefs = engine.exportPrefs();
+    expect(prefs.gameMode).toBe("truth-or-dare");
+    const restored = createGameEngine({ questions, penalties, challenges });
+    restored.hydratePrefs(prefs);
+    expect(restored.getSnapshot().gameMode).toBe("truth-or-dare");
+  });
+});

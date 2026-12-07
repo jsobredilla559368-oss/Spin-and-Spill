@@ -1,0 +1,128 @@
+import { type FunModesConfig, type GameMode } from "../engine/gameEngine";
+
+interface FunModesCardProps {
+  gameMode: GameMode;
+  funModes: FunModesConfig;
+  playerCount: number;
+  onUpdate: (patch: Partial<FunModesConfig>) => void;
+}
+
+export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunModesCardProps) {
+  const isTod = gameMode === "truth-or-dare";
+
+  const toggleItems: Array<{
+    key: keyof Pick<FunModesConfig, "wildcards" | "groupVote" | "timer" | "challenges" | "badges">;
+    id: string;
+    label: string;
+    description: string;
+    deckOnly: boolean;
+  }> = [
+    {
+      key: "wildcards",
+      id: "toggle-mode-wildcards",
+      label: "Wildcard slices",
+      deckOnly: true,
+      description: isTod
+        ? "Paused in Truth or Dare so both wheel rings stay 100% players."
+        : playerCount < 3
+          ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
+          : "Adds up to 3 special Brass slices alongside equal player slices."
+    },
+    {
+      key: "groupVote",
+      id: "toggle-mode-vote",
+      label: "Group vote",
+      deckOnly: false,
+      description: "After an answer or dare, everyone taps a rating with a tally reveal."
+    },
+    {
+      key: "timer",
+      id: "toggle-mode-timer",
+      label: "Timer ring",
+      deckOnly: false,
+      description: "Optional 30s or 60s Brass countdown around each prompt. Never auto-skips."
+    },
+    {
+      key: "challenges",
+      id: "toggle-mode-challenges",
+      label: "Challenge cards",
+      deckOnly: true,
+      description: isTod
+        ? "Paused in Truth or Dare since players invent prompts live."
+        : "Mixes occasional clean tabletop dares and speed prompts into spins."
+    },
+    {
+      key: "badges",
+      id: "toggle-mode-badges",
+      label: "Streaks & badges",
+      deckOnly: false,
+      description: isTod
+        ? "Awards Daredevil, Truth Seeker, Crowd Favorite, and Unbroken Streak at round end."
+        : "Awards end-of-round honors based strictly on real turn counts."
+    }
+  ];
+
+  const activeItems = toggleItems.filter(item => !isTod || !item.deckOnly);
+  const activeCount = activeItems.filter(item => funModes[item.key]).length;
+
+  return (
+    <div className="fun-modes-block">
+      <div className="section-row">
+        <h2 className="section-heading">Fun modes</h2>
+        <span className="tabular-meta">
+          {activeCount}/{activeItems.length} active
+        </span>
+      </div>
+
+      <div className="fun-modes-list">
+        {toggleItems.map(item => {
+          const paused = isTod && item.deckOnly;
+          const isOn = !paused && funModes[item.key];
+          return (
+            <div key={item.key} className={paused ? "fun-mode-item is-paused" : "fun-mode-item"}>
+              <div className="fun-mode-row">
+                <div className="fun-mode-copy">
+                  <span className="fun-mode-title">{item.label}</span>
+                  <span className="fun-mode-desc">{item.description}</span>
+                </div>
+                <button
+                  type="button"
+                  id={item.id}
+                  className="control-pill fun-mode-toggle"
+                  disabled={paused}
+                  aria-pressed={paused ? undefined : isOn}
+                  onClick={() => {
+                    if (paused) return;
+                    onUpdate({ [item.key]: !isOn });
+                  }}
+                >
+                  <span className="btn-label">{paused ? "Deck only" : isOn ? "On" : "Off"}</span>
+                </button>
+              </div>
+
+              {item.key === "timer" && isOn ? (
+                <div className="timer-duration-row" role="group" aria-label="Timer duration">
+                  <span className="small-caps-label">Countdown length</span>
+                  <div className="timer-duration-pills">
+                    {([30, 60] as const).map(secs => (
+                      <button
+                        key={secs}
+                        type="button"
+                        id={`btn-timer-${secs}`}
+                        className="control-pill"
+                        aria-pressed={funModes.timerSeconds === secs}
+                        onClick={() => onUpdate({ timerSeconds: secs })}
+                      >
+                        <span className="btn-label">{secs}s</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

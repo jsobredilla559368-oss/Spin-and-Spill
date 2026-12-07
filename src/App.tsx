@@ -1,0 +1,918 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
+import {
+  createGameEngine,
+  type ChallengeItem,
+  type FunModesConfig,
+  type GameMode,
+  type GameSnapshot,
+  type IntensityLevel,
+  type PenaltyItem,
+  type QuestionItem,
+  type SavedPreferences,
+  type SpinResult,
+  type TruthOrDareChoice,
+  type TurnCompletionResult,
+  type TurnOutcome,
+  type VoteCounts
+} from "./engine/gameEngine";
+import { soundEngine } from "./audio/soundEngine";
+import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "./motion/presets";
+import { IntroSplash } from "./components/IntroSplash";
+import { TopBar } from "./components/TopBar";
+import { SetupStage } from "./components/SetupStage";
+import { PlayStage } from "./components/PlayStage";
+import { RoundCompleteModal } from "./components/RoundCompleteModal";
+import { StatusView } from "./components/StatusView";
+import { GuidedTour, type TourStep } from "./components/GuidedTour";
+
+const STORAGE_KEY = "spin-and-know:v2";
+
+interface StoredState extends Partial<SavedPreferences> {
+  theme?: "light" | "dark";
+  soundEnabled?: boolean;
+  tourCompleted?: boolean;
+  todTourCompleted?: boolean;
+}
+
+const SETUP_DECK_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "setup-mode",
+    selector: "#setup-mode-grid",
+    label: "Setup",
+    title: "Pick a game mode",
+    body: "Play Question Deck for 500 curated questions across four levels, or switch to Truth or Dare to spin for who asks and who answers."
+  },
+  {
+    id: "setup-players",
+    selector: "#player-form",
+    label: "Setup",
+    title: "Invite your table",
+    body: "Add 2 to 12 friends along with optional pronouns so every prompt card addresses players cleanly."
+  },
+  {
+    id: "setup-level",
+    selector: "#setup-level-grid",
+    label: "Setup",
+    title: "Pick the mood",
+    body: "Choose an intensity level from Ice Breaker to Deep Dive, or Fun & Silly. You can switch levels anytime between spins."
+  },
+  {
+    id: "setup-fun-modes",
+    selector: ".fun-modes-block",
+    label: "Setup",
+    title: "Mix in house rules",
+    body: "Toggle Brass wildcard wheel slices, post-answer group votes, timer rings, bonus challenges, and round badges."
+  },
+  {
+    id: "setup-preview",
+    selector: ".showcase-panel",
+    label: "Setup",
+    title: "Preview the wheel",
+    body: "Watch equal tonal slices appear as friends join, then click Start game once two or more players are seated."
+  },
+  {
+    id: "setup-penalties",
+    selector: "#btn-toggle-penalties",
+    label: "Header",
+    title: "Control harmless forfeits",
+    body: "Keep optional forfeits on for anyone who passes, toggle them off anytime, or tap Guide up top to replay these tips."
+  }
+];
+
+const SETUP_TOD_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "setup-tod-mode",
+    selector: "#setup-mode-grid",
+    label: "Truth or Dare",
+    title: "Live Truth or Dare mode",
+    body: "Truth or Dare skips pre-written questions completely. Your group brings the questions and dares live at the table."
+  },
+  {
+    id: "setup-tod-players",
+    selector: "#player-form",
+    label: "Truth or Dare",
+    title: "Fill both wheel rings",
+    body: "Add 2 to 12 friends here. Every player claims an equal slice on both the inner Asker ring and the outer Answerer ring."
+  },
+  {
+    id: "setup-tod-rules",
+    selector: "#tod-rules-card",
+    label: "Truth or Dare",
+    title: "How each turn works",
+    body: "One spin turns both rings in opposite directions so the Asker and Answerer are always two different friends."
+  },
+  {
+    id: "setup-tod-fun-modes",
+    selector: ".fun-modes-block",
+    label: "Truth or Dare",
+    title: "Active house rules",
+    body: "Group vote, Timer ring, and Truth/Dare round badges stay active. Wildcards and challenge cards pause automatically."
+  },
+  {
+    id: "setup-tod-preview",
+    selector: ".showcase-panel",
+    label: "Truth or Dare",
+    title: "Concentric twin wheel",
+    body: "The inner ring stops on Who Asks and the outer ring stops on Who Answers. Click Start Truth or Dare when everyone is ready."
+  },
+  {
+    id: "setup-tod-penalties",
+    selector: "#btn-toggle-penalties",
+    label: "Header",
+    title: "Chicken-out forfeits",
+    body: "Leave Penalties On so anyone who refuses a Truth or Dare draws a harmless forfeit card, or tap Guide anytime for a refresher."
+  }
+];
+
+const PLAY_DECK_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "play-deck-mode",
+    selector: "#play-mode-switch",
+    label: "Table",
+    title: "Switch modes anytime",
+    body: "Jump between Question Deck and Truth or Dare between turns without losing your roster."
+  },
+  {
+    id: "play-wheel",
+    selector: ".wheel-stage-box",
+    label: "Table",
+    title: "Spin the wheel",
+    body: "Click Spin the wheel (or tap the center Brass hub) to pick the next friend with a smooth easing spin."
+  },
+  {
+    id: "play-rail",
+    selector: ".round-rail",
+    label: "Table",
+    title: "Track the round",
+    body: "Watch who is still waiting for a turn this round. Friends who have spun softly step back until everyone gets a card."
+  },
+  {
+    id: "play-level",
+    selector: "#play-level-grid",
+    label: "Table",
+    title: "Shift the depth",
+    body: "Switch prompt intensity anytime between turns. The remaining deck count updates beside each level."
+  },
+  {
+    id: "play-deck",
+    selector: ".deck-slot",
+    label: "Table",
+    title: "Answer, pass, or draw",
+    body: "Read the card aloud, start the optional timer, mark Answered to move on, or tap Can't Answer for a lighthearted forfeit."
+  }
+];
+
+const PLAY_TOD_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "play-tod-mode",
+    selector: "#play-mode-switch",
+    label: "Truth or Dare",
+    title: "Quick mode toggle",
+    body: "Switch back to Question Deck between spins whenever your table wants curated cards again."
+  },
+  {
+    id: "play-tod-wheel",
+    selector: ".wheel-stage-box",
+    label: "Truth or Dare",
+    title: "Two counter-spinning rings",
+    body: "Tap Spin: the inner ring stops counter-clockwise first on Who Asks, then the outer ring stops clockwise on Who Answers."
+  },
+  {
+    id: "play-tod-rail",
+    selector: ".round-rail",
+    label: "Truth or Dare",
+    title: "Asker, Answerer, and rounds",
+    body: "See who is asking and who is answering this turn. A round finishes once every friend has been the Answerer at least once."
+  },
+  {
+    id: "play-tod-deck",
+    selector: ".deck-slot",
+    label: "Truth or Dare",
+    title: "Truth, Dare, or Refuse",
+    body: "The Answerer picks Truth or Dare while the Asker delivers it live. Mark it complete, or tap Refuse to draw a harmless forfeit."
+  }
+];
+
+function readStorage(): StoredState | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as StoredState) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(data: StoredState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+export function App() {
+  const initialStorage = useRef(readStorage());
+
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    initialStorage.current?.theme === "dark" ? "dark" : "light"
+  );
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    typeof initialStorage.current?.soundEnabled === "boolean"
+      ? initialStorage.current.soundEnabled
+      : true
+  );
+  const [screen, setScreen] = useState<"intro" | "error" | "setup" | "play">("intro");
+  const [isDeckLoading, setIsDeckLoading] = useState(true);
+  const [loadedQuestions, setLoadedQuestions] = useState<readonly QuestionItem[]>([]);
+  const [penaltiesCount, setPenaltiesCount] = useState(0);
+  const [challengesCount, setChallengesCount] = useState(0);
+  const [loadError, setLoadError] = useState("");
+
+  const engineRef = useRef<ReturnType<typeof createGameEngine> | null>(null);
+  const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
+
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [spinNonce, setSpinNonce] = useState(0);
+  const [winnerGlowSliceId, setWinnerGlowSliceId] = useState<string | null>(null);
+  const [winnerAskerGlowSliceId, setWinnerAskerGlowSliceId] = useState<string | null>(null);
+  const glowTimerRef = useRef<number | null>(null);
+  const askerGlowTimerRef = useRef<number | null>(null);
+  const pendingSpinRef = useRef<SpinResult | null>(null);
+  const pendingOutcomeRef = useRef<TurnOutcome>("answered");
+
+  const [reshuffleMessage, setReshuffleMessage] = useState("");
+  const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [roundSummary, setRoundSummary] = useState<TurnCompletionResult | null>(null);
+  const [tourCompleted, setTourCompleted] = useState<boolean>(() =>
+    Boolean(initialStorage.current?.tourCompleted)
+  );
+  const [todTourCompleted, setTodTourCompleted] = useState<boolean>(() =>
+    Boolean(initialStorage.current?.todTourCompleted)
+  );
+  const [isTourOpen, setIsTourOpen] = useState(false);
+  const tourTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", theme === "dark" ? "#121417" : "#F3EEE6");
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    soundEngine.setEnabled(soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (glowTimerRef.current !== null) {
+        window.clearTimeout(glowTimerRef.current);
+      }
+      if (askerGlowTimerRef.current !== null) {
+        window.clearTimeout(askerGlowTimerRef.current);
+      }
+      if (tourTimerRef.current !== null) {
+        window.clearTimeout(tourTimerRef.current);
+      }
+    };
+  }, []);
+
+  const syncState = useCallback(() => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    setSnapshot(eng.getSnapshot());
+    writeStorage({
+      ...eng.exportPrefs(),
+      theme,
+      soundEnabled,
+      tourCompleted,
+      todTourCompleted
+    });
+  }, [theme, soundEnabled, tourCompleted, todTourCompleted]);
+
+  useEffect(() => {
+    if (!engineRef.current) return;
+    writeStorage({
+      ...engineRef.current.exportPrefs(),
+      theme,
+      soundEnabled,
+      tourCompleted,
+      todTourCompleted
+    });
+  }, [theme, soundEnabled, tourCompleted, todTourCompleted]);
+
+  const loadDeck = useCallback(async (stayOnIntro = true) => {
+    setIsDeckLoading(true);
+    setLoadError("");
+    if (stayOnIntro) {
+      setScreen("intro");
+    }
+    try {
+      const [qRes, pRes, cRes] = await Promise.all([
+        fetch("./questions.json", { cache: "no-store" }),
+        fetch("./penalties.json", { cache: "no-store" }),
+        fetch("./challenges.json", { cache: "no-store" })
+      ]);
+      if (!qRes.ok || !pRes.ok || !cRes.ok) {
+        throw new Error(`HTTP ${qRes.status} / ${pRes.status} / ${cRes.status}`);
+      }
+      const [questions, penalties, challenges] = (await Promise.all([
+        qRes.json(),
+        pRes.json(),
+        cRes.json()
+      ])) as [QuestionItem[], PenaltyItem[], ChallengeItem[]];
+
+      if (!Array.isArray(questions) || !Array.isArray(penalties) || !Array.isArray(challenges)) {
+        throw new Error("Question, penalty, or challenge file is not a valid JSON array.");
+      }
+
+      const eng = createGameEngine({ questions, penalties, challenges });
+      if (initialStorage.current) {
+        eng.hydratePrefs(initialStorage.current);
+      }
+      engineRef.current = eng;
+      setLoadedQuestions(questions);
+      setPenaltiesCount(penalties.length);
+      setChallengesCount(challenges.length);
+      setSnapshot(eng.getSnapshot());
+      setIsDeckLoading(false);
+    } catch (err) {
+      const hint =
+        window.location.protocol === "file:"
+          ? "Opening index.html directly over file:// blocks fetch() in modern browsers. Run npm run preview, npm run dev, or python -m http.server inside this folder, then click Retry loading deck."
+          : `Error details: ${err instanceof Error ? err.message : String(err)}. Ensure questions.json, penalties.json, and challenges.json are available and click Retry loading deck.`;
+      setLoadError(hint);
+      setIsDeckLoading(false);
+      setScreen("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDeck(true);
+  }, [loadDeck]);
+
+  const handleEnterTable = () => {
+    if (isDeckLoading || !snapshot) return;
+    soundEngine.playCardDeal();
+    setScreen("setup");
+    if (!tourCompleted) {
+      if (tourTimerRef.current !== null) {
+        window.clearTimeout(tourTimerRef.current);
+      }
+      tourTimerRef.current = window.setTimeout(() => {
+        setIsTourOpen(true);
+        tourTimerRef.current = null;
+      }, 450);
+    }
+  };
+
+  const handleDismissTour = useCallback(() => {
+    setIsTourOpen(false);
+    setTourCompleted(true);
+    if (screen === "play" && snapshot?.gameMode === "truth-or-dare") {
+      setTodTourCompleted(true);
+    }
+  }, [screen, snapshot?.gameMode]);
+
+  const handleSelectGameMode = (mode: GameMode) => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    eng.setGameMode(mode);
+    setReshuffleMessage("");
+    setWinnerGlowSliceId(null);
+    setWinnerAskerGlowSliceId(null);
+    soundEngine.playCardDeal();
+    syncState();
+
+    if (screen === "play" && mode === "truth-or-dare" && !todTourCompleted) {
+      if (tourTimerRef.current !== null) {
+        window.clearTimeout(tourTimerRef.current);
+      }
+      tourTimerRef.current = window.setTimeout(() => {
+        setIsTourOpen(true);
+        tourTimerRef.current = null;
+      }, 450);
+    }
+  };
+
+  const handleAddPlayer = (name: string, gender: string) => {
+    const eng = engineRef.current;
+    if (!eng) return { ok: false, error: "Game is still loading." };
+    const res = eng.addPlayer(name, gender);
+    if (res.ok) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleRemovePlayer = (playerId: string) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.removePlayer(playerId);
+    syncState();
+  };
+
+  const handleSelectLevel = (level: IntensityLevel) => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    eng.setLevel(level);
+    syncState();
+  };
+
+  const handleUpdateFunModes = (patch: Partial<FunModesConfig>) => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    eng.setFunModes(patch);
+    syncState();
+  };
+
+  const handleSpinClick = () => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    const res = eng.spinWheel();
+    if (!res.ok) return;
+
+    if (glowTimerRef.current !== null) {
+      window.clearTimeout(glowTimerRef.current);
+      glowTimerRef.current = null;
+    }
+    if (askerGlowTimerRef.current !== null) {
+      window.clearTimeout(askerGlowTimerRef.current);
+      askerGlowTimerRef.current = null;
+    }
+    setWinnerGlowSliceId(null);
+    setWinnerAskerGlowSliceId(null);
+    pendingSpinRef.current = res;
+    setReshuffleMessage("");
+    setIsSpinning(true);
+    setSpinNonce(n => n + 1);
+    syncState();
+  };
+
+  const handleInnerSpinComplete = useCallback(() => {
+    const spin = pendingSpinRef.current;
+    if (!spin?.askerSlice) return;
+    setWinnerAskerGlowSliceId(spin.askerSlice.id);
+    soundEngine.playCardDeal();
+    if (askerGlowTimerRef.current !== null) {
+      window.clearTimeout(askerGlowTimerRef.current);
+    }
+    askerGlowTimerRef.current = window.setTimeout(() => {
+      setWinnerAskerGlowSliceId(null);
+    }, 1500);
+  }, []);
+
+  const handleSpinComplete = useCallback(() => {
+    setIsSpinning(false);
+    const spin = pendingSpinRef.current;
+    pendingSpinRef.current = null;
+    if (spin && spin.winnerSlice) {
+      setWinnerGlowSliceId(spin.winnerSlice.id);
+      glowTimerRef.current = window.setTimeout(() => {
+        setWinnerGlowSliceId(null);
+      }, 1050);
+
+      if (spin.reshuffled && spin.question) {
+        setReshuffleMessage(
+          `All ${spin.question.level} questions were played. Deck reshuffled (${spin.total} ready).`
+        );
+      }
+
+      if (spin.asker && spin.winner) {
+        setLiveAnnouncement(
+          `${spin.asker.name} asks ${spin.winner.name}. ${spin.winner.name}, choose Truth or Dare.`
+        );
+      } else if (spin.wildcardKind === "pass-to-friend" && spin.pendingPassFrom) {
+        setLiveAnnouncement(
+          `Wildcard: Pass to a Friend. ${spin.pendingPassFrom.name} chooses who answers next.`
+        );
+      } else if (spin.wildcardKind === "group-question" && spin.question) {
+        setLiveAnnouncement(
+          `Wildcard: Group Question. Everyone answers: ${spin.question.text}`
+        );
+      } else if (spin.challenge && spin.winner) {
+        setLiveAnnouncement(
+          `Wheel landed on ${spin.winner.name}. Bonus challenge, ${spin.challenge.category}: ${spin.challenge.text}`
+        );
+      } else if (spin.winner && spin.question) {
+        setLiveAnnouncement(
+          `Wheel landed on ${spin.winner.name}. ${spin.question.level}, ${spin.question.category}: ${spin.question.text}`
+        );
+      }
+      soundEngine.playWinChime();
+    }
+    syncState();
+  }, [syncState]);
+
+  const finishTurn = (outcome: TurnOutcome) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.completeTurn(outcome);
+    soundEngine.playCardDeal();
+    syncState();
+    if (res.roundComplete) {
+      soundEngine.playRoundComplete();
+      setRoundSummary(res);
+    }
+  };
+
+  const handleChooseTruthOrDare = (choice: TruthOrDareChoice) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    if (eng.chooseTruthOrDare(choice)) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleTruthOrDareCompleted = (choice: TruthOrDareChoice) => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot) return;
+    const outcome: TurnOutcome = choice === "dare" ? "dare-completed" : "truth-completed";
+    if (snapshot.funModes.groupVote) {
+      pendingOutcomeRef.current = outcome;
+      eng.beginGroupVote();
+      soundEngine.playCardDeal();
+      syncState();
+      return;
+    }
+    finishTurn(outcome);
+  };
+
+  const handleAnswered = () => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot) return;
+    if (snapshot.funModes.groupVote) {
+      pendingOutcomeRef.current = "answered";
+      eng.beginGroupVote();
+      soundEngine.playCardDeal();
+      syncState();
+      return;
+    }
+    finishTurn("answered");
+  };
+
+  const handleChallengeCompleted = () => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot) return;
+    if (snapshot.funModes.groupVote) {
+      pendingOutcomeRef.current = "challenge-completed";
+      eng.beginGroupVote();
+      soundEngine.playCardDeal();
+      syncState();
+      return;
+    }
+    finishTurn("challenge-completed");
+  };
+
+  const handleCompleteVote = (votes: VoteCounts) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.recordTurnVote(votes);
+    finishTurn(pendingOutcomeRef.current);
+  };
+
+  const handleSkipVote = () => {
+    finishTurn(pendingOutcomeRef.current);
+  };
+
+  const handleNextDoubleQuestion = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const draw = eng.advanceDoubleQuestion();
+    if (draw.reshuffled && draw.question) {
+      setReshuffleMessage(
+        `All ${draw.question.level} questions were played. Deck reshuffled (${draw.total} ready).`
+      );
+    }
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleAssignPassedPlayer = (playerId: string) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.assignPassedPlayer(playerId);
+    if (res.reshuffled && res.question) {
+      setReshuffleMessage(
+        `All ${res.question.level} questions were played. Deck reshuffled (${res.total} ready).`
+      );
+    }
+    if (res.winner && res.question) {
+      setLiveAnnouncement(
+        `Passed to ${res.winner.name}. ${res.question.level}, ${res.question.category}: ${res.question.text}`
+      );
+    }
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleCantAnswer = () => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot) return;
+    if (!snapshot.penaltiesEnabled) {
+      finishTurn("skipped");
+      return;
+    }
+    eng.drawPenalty();
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleNewQuestion = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const draw = eng.drawQuestion();
+    if (draw.reshuffled && draw.question) {
+      setReshuffleMessage(
+        `All ${draw.question.level} questions were played. Deck reshuffled (${draw.total} ready).`
+      );
+    } else {
+      setReshuffleMessage("");
+    }
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleSwitchChallengeToQuestion = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const draw = eng.switchChallengeToQuestion();
+    if (draw.reshuffled && draw.question) {
+      setReshuffleMessage(
+        `All ${draw.question.level} questions were played. Deck reshuffled (${draw.total} ready).`
+      );
+    }
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleSwapPenalty = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.swapToSpokenPenalty();
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleStartNextRound = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.startNextRound();
+    setRoundSummary(null);
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleRoundEditPlayers = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.startNextRound();
+    setRoundSummary(null);
+    setScreen("setup");
+    syncState();
+  };
+
+  const progressRatio =
+    snapshot && snapshot.players.length > 0 ? snapshot.playedCount / snapshot.players.length : 0;
+  const currentGameMode: GameMode = snapshot?.gameMode ?? "question-deck";
+  const activeTourSteps =
+    screen === "play"
+      ? currentGameMode === "truth-or-dare"
+        ? PLAY_TOD_TOUR_STEPS
+        : PLAY_DECK_TOUR_STEPS
+      : currentGameMode === "truth-or-dare"
+        ? SETUP_TOD_TOUR_STEPS
+        : SETUP_DECK_TOUR_STEPS;
+  const tourFinalLabel =
+    screen === "play"
+      ? currentGameMode === "truth-or-dare"
+        ? "Ready to spin"
+        : "Back to the table"
+      : "Begin setting up";
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="paper-grain" aria-hidden="true" />
+      <a className="skip-link" href="#main-content">
+        Skip to game
+      </a>
+
+      <AnimatePresence mode="wait">
+        {screen === "intro" ? (
+          <IntroStageWrapper key="intro-view">
+            <IntroSplash
+              isLoading={isDeckLoading}
+              questions={loadedQuestions}
+              penaltiesCount={penaltiesCount}
+              challengesCount={challengesCount}
+              savedPlayers={snapshot?.players ?? []}
+              theme={theme}
+              onToggleTheme={() => setTheme(prev => (prev === "dark" ? "light" : "dark"))}
+              onEnterTable={handleEnterTable}
+            />
+          </IntroStageWrapper>
+        ) : (
+          <AppFrameWrapper key="table-view">
+            {screen === "play" ? (
+              <div className="round-strip-track" aria-hidden="true">
+                <motion.div
+                  className="round-strip-fill"
+                  initial={false}
+                  animate={{ scaleX: progressRatio }}
+                  transition={{ duration: 0.7, ease: EASE_EDITORIAL }}
+                />
+              </div>
+            ) : null}
+
+            <TopBar
+              screen={screen === "error" ? "error" : screen}
+              canStart={snapshot?.canStart ?? false}
+              isSpinning={isSpinning}
+              penaltiesEnabled={snapshot?.penaltiesEnabled ?? true}
+              soundEnabled={soundEnabled}
+              theme={theme}
+              onSwitchScreen={() => {
+                if (isSpinning) return;
+                setIsTourOpen(false);
+                setScreen(prev => (prev === "play" ? "setup" : "play"));
+              }}
+              onOpenGuide={() => setIsTourOpen(true)}
+              onTogglePenalties={() => {
+                const eng = engineRef.current;
+                if (!eng || !snapshot) return;
+                eng.setPenaltiesEnabled(!snapshot.penaltiesEnabled);
+                syncState();
+              }}
+              onToggleSound={() => setSoundEnabled(prev => !prev)}
+              onToggleTheme={() => setTheme(prev => (prev === "dark" ? "light" : "dark"))}
+            />
+
+            <main id="main-content" className="main-shell">
+              <AnimatePresence mode="wait">
+                {screen === "error" ? (
+                  <StatusView
+                    key="error-stage"
+                    mode="error"
+                    errorMessage={loadError}
+                    onRetry={() => void loadDeck(true)}
+                  />
+                ) : screen === "setup" && snapshot ? (
+                  <SetupStage
+                    key="setup-stage"
+                    gameMode={snapshot.gameMode}
+                    players={snapshot.players}
+                    wheelSlices={snapshot.wheelSlices}
+                    askerSlices={snapshot.askerSlices}
+                    levels={snapshot.levels}
+                    funModes={snapshot.funModes}
+                    canStart={snapshot.canStart}
+                    onSelectGameMode={handleSelectGameMode}
+                    onAddPlayer={handleAddPlayer}
+                    onRemovePlayer={handleRemovePlayer}
+                    onSelectLevel={handleSelectLevel}
+                    onUpdateFunModes={handleUpdateFunModes}
+                    onStartGame={() => {
+                      if (!snapshot.canStart) return;
+                      setReshuffleMessage("");
+                      setScreen("play");
+                      soundEngine.playCardDeal();
+                      if (snapshot.gameMode === "truth-or-dare" && !todTourCompleted) {
+                        if (tourTimerRef.current !== null) {
+                          window.clearTimeout(tourTimerRef.current);
+                        }
+                        tourTimerRef.current = window.setTimeout(() => {
+                          setIsTourOpen(true);
+                          tourTimerRef.current = null;
+                        }, 550);
+                      }
+                    }}
+                  />
+                ) : screen === "play" && snapshot ? (
+                  <PlayStage
+                    key="play-stage"
+                    gameMode={snapshot.gameMode}
+                    players={snapshot.players}
+                    wheelSlices={snapshot.wheelSlices}
+                    askerSlices={snapshot.askerSlices}
+                    levels={snapshot.levels}
+                    funModes={snapshot.funModes}
+                    roundNumber={snapshot.roundNumber}
+                    playedCount={snapshot.playedCount}
+                    wheelRotation={snapshot.wheelRotation}
+                    innerWheelRotation={snapshot.innerWheelRotation}
+                    spinNonce={spinNonce}
+                    isSpinning={isSpinning}
+                    canStart={snapshot.canStart}
+                    activePlayer={snapshot.activePlayer}
+                    activeAsker={snapshot.activeAsker}
+                    winnerGlowSliceId={winnerGlowSliceId}
+                    winnerAskerGlowSliceId={winnerAskerGlowSliceId}
+                    activePronouns={snapshot.activePronouns}
+                    activeWildcard={snapshot.activeWildcard}
+                    doubleRemaining={snapshot.doubleRemaining}
+                    pendingPassFrom={snapshot.pendingPassFrom}
+                    truthOrDareChoice={snapshot.truthOrDareChoice}
+                    currentQuestion={snapshot.currentQuestion}
+                    currentChallenge={snapshot.currentChallenge}
+                    currentPenalty={snapshot.currentPenalty}
+                    awaitingVote={snapshot.awaitingVote}
+                    penaltiesEnabled={snapshot.penaltiesEnabled}
+                    reshuffleMessage={reshuffleMessage}
+                    liveAnnouncement={liveAnnouncement}
+                    onSelectGameMode={handleSelectGameMode}
+                    onSpinClick={handleSpinClick}
+                    onSpinComplete={handleSpinComplete}
+                    onInnerSpinComplete={handleInnerSpinComplete}
+                    onSelectLevel={handleSelectLevel}
+                    onChooseTruthOrDare={handleChooseTruthOrDare}
+                    onTruthOrDareCompleted={handleTruthOrDareCompleted}
+                    onAssignPassedPlayer={handleAssignPassedPlayer}
+                    onAnswered={handleAnswered}
+                    onNextDoubleQuestion={handleNextDoubleQuestion}
+                    onCantAnswer={handleCantAnswer}
+                    onNewQuestion={handleNewQuestion}
+                    onChallengeCompleted={handleChallengeCompleted}
+                    onSwitchChallengeToQuestion={handleSwitchChallengeToQuestion}
+                    onCompleteVote={handleCompleteVote}
+                    onSkipVote={handleSkipVote}
+                    onPenaltyDone={() => finishTurn("penalty")}
+                    onSwapPenalty={handleSwapPenalty}
+                  />
+                ) : null}
+              </AnimatePresence>
+            </main>
+
+            <footer className="site-footer">
+              <div className="footer-inner">
+                <p className="footer-brand" translate="no">
+                  Spin &amp; Know
+                </p>
+                <p className="footer-note">
+                  500 clean questions, 24 challenges, 48 harmless penalties, offline tabletop deck.
+                </p>
+              </div>
+            </footer>
+          </AppFrameWrapper>
+        )}
+      </AnimatePresence>
+
+      <RoundCompleteModal
+        summary={roundSummary}
+        gameMode={currentGameMode}
+        onStartNextRound={handleStartNextRound}
+        onEditPlayers={handleRoundEditPlayers}
+        onClose={() => setRoundSummary(null)}
+      />
+
+      <GuidedTour
+        isOpen={isTourOpen && (screen === "setup" || screen === "play")}
+        steps={activeTourSteps}
+        finalLabel={tourFinalLabel}
+        onComplete={handleDismissTour}
+        onSkip={handleDismissTour}
+      />
+    </MotionConfig>
+  );
+}
+
+function IntroStageWrapper({ children }: { children: ReactNode }) {
+  const prefersReducedMotion = useReducedMotion();
+  return (
+    <motion.div
+      className="intro-wrapper"
+      initial={{ opacity: 1 }}
+      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
+      transition={
+        prefersReducedMotion
+          ? REDUCED_OPACITY_TRANSITION
+          : { duration: 0.7, ease: EASE_EDITORIAL }
+      }
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function AppFrameWrapper({ children }: { children: ReactNode }) {
+  const prefersReducedMotion = useReducedMotion();
+  return (
+    <motion.div
+      className="app-frame"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={
+        prefersReducedMotion
+          ? REDUCED_OPACITY_TRANSITION
+          : { duration: 0.5, ease: EASE_EDITORIAL }
+      }
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export default App;

@@ -1,0 +1,132 @@
+import { useEffect, useRef } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import type { GameMode, TurnCompletionResult } from "../engine/gameEngine";
+import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
+import { BadgeList } from "./BadgeList";
+
+interface RoundCompleteModalProps {
+  summary: TurnCompletionResult | null;
+  gameMode: GameMode;
+  onStartNextRound: () => void;
+  onEditPlayers: () => void;
+  onClose: () => void;
+}
+
+export function RoundCompleteModal({
+  summary,
+  gameMode,
+  onStartNextRound,
+  onEditPlayers,
+  onClose
+}: RoundCompleteModalProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const nextBtnRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const isOpen = Boolean(summary);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    lastFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    nextBtnRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      lastFocusedRef.current?.focus();
+    };
+  }, [isOpen]);
+
+  return (
+    <AnimatePresence>
+      {summary ? (
+        <motion.div
+          className="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={
+            prefersReducedMotion
+              ? REDUCED_OPACITY_TRANSITION
+              : { duration: 0.5, ease: EASE_EDITORIAL }
+          }
+          onClick={event => {
+            if (event.target === event.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            id="modal-round-complete"
+            className="round-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="round-dialog-title"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
+            transition={
+              prefersReducedMotion
+                ? REDUCED_OPACITY_TRANSITION
+                : { duration: 0.7, ease: EASE_EDITORIAL }
+            }
+          >
+            <p className="prompt-meta">Round complete</p>
+            <h2 id="round-dialog-title" className="dialog-title">
+              Everyone took a turn
+            </h2>
+            <p id="round-summary-text" className="status-copy">
+              {gameMode === "truth-or-dare" ? (
+                <>
+                  All {summary.totalPlayers} players answered in Round {summary.roundNumber}. Truths:{" "}
+                  {summary.turnStats.truthsCompleted}, Dares: {summary.turnStats.daresCompleted},
+                  Refused: {summary.turnStats.skipped}, Forfeits taken:{" "}
+                  {summary.turnStats.penaltiesTaken}.
+                </>
+              ) : (
+                <>
+                  All {summary.totalPlayers} players took a turn in Round {summary.roundNumber}.
+                  Answered: {summary.turnStats.answered}, Skipped: {summary.turnStats.skipped},
+                  Penalties taken: {summary.turnStats.penaltiesTaken}
+                  {summary.turnStats.challengesCompleted > 0
+                    ? `, Challenges completed: ${summary.turnStats.challengesCompleted}`
+                    : ""}
+                  .
+                </>
+              )}
+            </p>
+
+            <BadgeList badges={summary.badges} />
+
+            <div className="dialog-actions">
+              <button
+                ref={nextBtnRef}
+                type="button"
+                id="btn-next-round"
+                className="btn btn-primary"
+                onClick={onStartNextRound}
+              >
+                <span className="btn-label">Start next round</span>
+              </button>
+              <button
+                type="button"
+                id="btn-round-edit-players"
+                className="btn btn-secondary"
+                onClick={onEditPlayers}
+              >
+                <span className="btn-label">Edit players</span>
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
