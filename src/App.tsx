@@ -311,9 +311,9 @@ export function App() {
     }
     try {
       const [qRes, pRes, cRes] = await Promise.all([
-        fetch("./questions.json", { cache: "no-store" }),
-        fetch("./penalties.json", { cache: "no-store" }),
-        fetch("./challenges.json", { cache: "no-store" })
+        fetch("/questions.json", { cache: "no-store" }),
+        fetch("/penalties.json", { cache: "no-store" }),
+        fetch("/challenges.json", { cache: "no-store" })
       ]);
       if (!qRes.ok || !pRes.ok || !cRes.ok) {
         throw new Error(`HTTP ${qRes.status} / ${pRes.status} / ${cRes.status}`);

@@ -39,6 +39,6 @@ function serveRootDataJson(): Plugin {
 }
 
 export default defineConfig({
-  base: "./",
+  base: "/",
   plugins: [react(), serveRootDataJson()]
 });

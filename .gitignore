@@ -1,0 +1,15 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.vercel/
+tsconfig.tsbuildinfo
+
+# Environment & logs
+.env
+.env.*
+*.log
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
