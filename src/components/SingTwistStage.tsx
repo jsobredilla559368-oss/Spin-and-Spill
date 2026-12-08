@@ -10,6 +10,7 @@ import type {
   VoteCounts
 } from "../engine/gameEngine";
 import { REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
+import { KaraokePlayer } from "./KaraokePlayer";
 import { SingSlotMachine } from "./SingSlotMachine";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
@@ -26,9 +27,12 @@ interface SingTwistStageProps {
   isSpinning: boolean;
   penaltiesEnabled: boolean;
   funModes: FunModesConfig;
+  karaokeAutoplay: boolean;
   onPullLever: () => void;
   onRollComplete: () => void;
   onRerollSong: () => void;
+  onToggleKaraokeAutoplay: () => void;
+  onOverrideYoutubeLink: (rawInput: string) => { ok: boolean; error: string };
   onNailedIt: () => void;
   onStageFright: () => void;
   onCompleteVote: (votes: VoteCounts) => void;
@@ -49,9 +53,12 @@ export function SingTwistStage({
   isSpinning,
   penaltiesEnabled,
   funModes,
+  karaokeAutoplay,
   onPullLever,
   onRollComplete,
   onRerollSong,
+  onToggleKaraokeAutoplay,
+  onOverrideYoutubeLink,
   onNailedIt,
   onStageFright,
   onCompleteVote,
@@ -182,8 +189,8 @@ export function SingTwistStage({
 
           <p className="status-copy">
             Once the wheel picks a singer, it docks aside and the 2-reel arcade slot machine rolls a
-            Song and a wild Twist. Don't know the song? You get 1 free Song Re-roll while the Twist
-            stays locked!
+            Song and a wild Twist, then opens a ready-to-play YouTube karaoke video with on-screen
+            lyrics! Don't know the song? You get 1 free Song Re-roll while the Twist stays locked.
           </p>
         </motion.article>
       );
@@ -246,22 +253,17 @@ export function SingTwistStage({
 
         {isPerform && singState.currentSong && singState.currentTwist ? (
           <>
-            <div className="sing-spotlight-brief">
-              <div className="sing-brief-block is-song">
-                <span className="small-caps-label">
-                  Song · {singState.currentSong.vibe} ({singState.currentSong.era})
-                </span>
-                <p className="sing-brief-title">{singState.currentSong.title}</p>
-                <p className="sing-brief-sub">by {singState.currentSong.artist}</p>
-              </div>
-              <div className="sing-brief-block is-twist">
-                <span className="small-caps-label">
-                  Twist · {singState.currentTwist.category}
-                </span>
-                <p className="sing-brief-title">{singState.currentTwist.title}</p>
-                <p className="sing-brief-sub">{singState.currentTwist.text}</p>
-              </div>
-            </div>
+            <KaraokePlayer
+              singerName={singer.name}
+              song={singState.currentSong}
+              twist={singState.currentTwist}
+              autoplay={karaokeAutoplay}
+              penaltiesEnabled={penaltiesEnabled}
+              onToggleAutoplay={onToggleKaraokeAutoplay}
+              onOverrideYoutubeLink={onOverrideYoutubeLink}
+              onNailedIt={onNailedIt}
+              onStageFright={onStageFright}
+            />
 
             {funModes.timer ? (
               <TimerRing

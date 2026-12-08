@@ -1,69 +1,514 @@
 [
-  { "id": "ss-001", "title": "Shake It Off", "artist": "Taylor Swift", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-002", "title": "Uptown Funk", "artist": "Mark Ronson ft. Bruno Mars", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-003", "title": "Blinding Lights", "artist": "The Weeknd", "vibe": "Pop Anthems", "era": "2020s" },
-  { "id": "ss-004", "title": "Roar", "artist": "Katy Perry", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-005", "title": "Happy", "artist": "Pharrell Williams", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-006", "title": "Firework", "artist": "Katy Perry", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-007", "title": "Call Me Maybe", "artist": "Carly Rae Jepsen", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-008", "title": "Rolling in the Deep", "artist": "Adele", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-009", "title": "Levitating", "artist": "Dua Lipa", "vibe": "Pop Anthems", "era": "2020s" },
-  { "id": "ss-010", "title": "Counting Stars", "artist": "OneRepublic", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-011", "title": "Just the Way You Are", "artist": "Bruno Mars", "vibe": "Pop Anthems", "era": "2010s" },
-  { "id": "ss-012", "title": "Flowers", "artist": "Miley Cyrus", "vibe": "Pop Anthems", "era": "2020s" },
-  { "id": "ss-013", "title": "As It Was", "artist": "Harry Styles", "vibe": "Pop Anthems", "era": "2020s" },
-  { "id": "ss-014", "title": "Party in the U.S.A.", "artist": "Miley Cyrus", "vibe": "Pop Anthems", "era": "2000s" },
-  { "id": "ss-015", "title": "Anti-Hero", "artist": "Taylor Swift", "vibe": "Pop Anthems", "era": "2020s" },
-  { "id": "ss-016", "title": "Can't Stop the Feeling!", "artist": "Justin Timberlake", "vibe": "Pop Anthems", "era": "2010s" },
-
-  { "id": "ss-017", "title": "I Want It That Way", "artist": "Backstreet Boys", "vibe": "Throwbacks", "era": "1990s" },
-  { "id": "ss-018", "title": "Wannabe", "artist": "Spice Girls", "vibe": "Throwbacks", "era": "1990s" },
-  { "id": "ss-019", "title": "Dancing Queen", "artist": "ABBA", "vibe": "Throwbacks", "era": "1970s" },
-  { "id": "ss-020", "title": "Take On Me", "artist": "a-ha", "vibe": "Throwbacks", "era": "1980s" },
-  { "id": "ss-021", "title": "Never Gonna Give You Up", "artist": "Rick Astley", "vibe": "Throwbacks", "era": "1980s" },
-  { "id": "ss-022", "title": "Girls Just Want to Have Fun", "artist": "Cyndi Lauper", "vibe": "Throwbacks", "era": "1980s" },
-  { "id": "ss-023", "title": "All Star", "artist": "Smash Mouth", "vibe": "Throwbacks", "era": "1990s" },
-  { "id": "ss-024", "title": "A Thousand Miles", "artist": "Vanessa Carlton", "vibe": "Throwbacks", "era": "2000s" },
-  { "id": "ss-025", "title": "Hey Ya!", "artist": "OutKast", "vibe": "Throwbacks", "era": "2000s" },
-  { "id": "ss-026", "title": "Since U Been Gone", "artist": "Kelly Clarkson", "vibe": "Throwbacks", "era": "2000s" },
-  { "id": "ss-027", "title": "Bye Bye Bye", "artist": "NSYNC", "vibe": "Throwbacks", "era": "2000s" },
-  { "id": "ss-028", "title": "Umbrella", "artist": "Rihanna", "vibe": "Throwbacks", "era": "2000s" },
-  { "id": "ss-029", "title": "Africa", "artist": "Toto", "vibe": "Throwbacks", "era": "1980s" },
-  { "id": "ss-030", "title": "Walking on Sunshine", "artist": "Katrina and the Waves", "vibe": "Throwbacks", "era": "1980s" },
-  { "id": "ss-031", "title": "Mamma Mia", "artist": "ABBA", "vibe": "Throwbacks", "era": "1970s" },
-  { "id": "ss-032", "title": "Love Story", "artist": "Taylor Swift", "vibe": "Throwbacks", "era": "2000s" },
-
-  { "id": "ss-033", "title": "Let It Go", "artist": "Frozen", "vibe": "Disney & Movies", "era": "2010s" },
-  { "id": "ss-034", "title": "A Whole New World", "artist": "Aladdin", "vibe": "Disney & Movies", "era": "1990s" },
-  { "id": "ss-035", "title": "How Far I'll Go", "artist": "Moana", "vibe": "Disney & Movies", "era": "2010s" },
-  { "id": "ss-036", "title": "Hakuna Matata", "artist": "The Lion King", "vibe": "Disney & Movies", "era": "1990s" },
-  { "id": "ss-037", "title": "Under the Sea", "artist": "The Little Mermaid", "vibe": "Disney & Movies", "era": "1980s" },
-  { "id": "ss-038", "title": "We Don't Talk About Bruno", "artist": "Encanto", "vibe": "Disney & Movies", "era": "2020s" },
-  { "id": "ss-039", "title": "You've Got a Friend in Me", "artist": "Toy Story", "vibe": "Disney & Movies", "era": "1990s" },
-  { "id": "ss-040", "title": "Part of Your World", "artist": "The Little Mermaid", "vibe": "Disney & Movies", "era": "1980s" },
-  { "id": "ss-041", "title": "Circle of Life", "artist": "The Lion King", "vibe": "Disney & Movies", "era": "1990s" },
-  { "id": "ss-042", "title": "Reflection", "artist": "Mulan", "vibe": "Disney & Movies", "era": "1990s" },
-  { "id": "ss-043", "title": "You're Welcome", "artist": "Moana", "vibe": "Disney & Movies", "era": "2010s" },
-  { "id": "ss-044", "title": "Be Our Guest", "artist": "Beauty and the Beast", "vibe": "Disney & Movies", "era": "1990s" },
-  { "id": "ss-045", "title": "My Heart Will Go On", "artist": "Celine Dion (Titanic)", "vibe": "Disney & Movies", "era": "1990s" },
-  { "id": "ss-046", "title": "Eye of the Tiger", "artist": "Survivor (Rocky III)", "vibe": "Disney & Movies", "era": "1980s" },
-  { "id": "ss-047", "title": "This Is Me", "artist": "The Greatest Showman", "vibe": "Disney & Movies", "era": "2010s" },
-  { "id": "ss-048", "title": "Try Everything", "artist": "Shakira (Zootopia)", "vibe": "Disney & Movies", "era": "2010s" },
-
-  { "id": "ss-049", "title": "Bohemian Rhapsody", "artist": "Queen", "vibe": "Karaoke Classics", "era": "1970s" },
-  { "id": "ss-050", "title": "Don't Stop Believin'", "artist": "Journey", "vibe": "Karaoke Classics", "era": "1980s" },
-  { "id": "ss-051", "title": "Sweet Caroline", "artist": "Neil Diamond", "vibe": "Karaoke Classics", "era": "1960s" },
-  { "id": "ss-052", "title": "Mr. Brightside", "artist": "The Killers", "vibe": "Karaoke Classics", "era": "2000s" },
-  { "id": "ss-053", "title": "I Will Survive", "artist": "Gloria Gaynor", "vibe": "Karaoke Classics", "era": "1970s" },
-  { "id": "ss-054", "title": "I Wanna Dance with Somebody", "artist": "Whitney Houston", "vibe": "Karaoke Classics", "era": "1980s" },
-  { "id": "ss-055", "title": "Wonderwall", "artist": "Oasis", "vibe": "Karaoke Classics", "era": "1990s" },
-  { "id": "ss-056", "title": "Total Eclipse of the Heart", "artist": "Bonnie Tyler", "vibe": "Karaoke Classics", "era": "1980s" },
-  { "id": "ss-057", "title": "We Will Rock You", "artist": "Queen", "vibe": "Karaoke Classics", "era": "1970s" },
-  { "id": "ss-058", "title": "Take Me Home, Country Roads", "artist": "John Denver", "vibe": "Karaoke Classics", "era": "1970s" },
-  { "id": "ss-059", "title": "Stand by Me", "artist": "Ben E. King", "vibe": "Karaoke Classics", "era": "1960s" },
-  { "id": "ss-060", "title": "Hey Jude", "artist": "The Beatles", "vibe": "Karaoke Classics", "era": "1960s" },
-  { "id": "ss-061", "title": "Billie Jean", "artist": "Michael Jackson", "vibe": "Karaoke Classics", "era": "1980s" },
-  { "id": "ss-062", "title": "Hotel California", "artist": "Eagles", "vibe": "Karaoke Classics", "era": "1970s" },
-  { "id": "ss-063", "title": "Super Bass", "artist": "Nicki Minaj", "vibe": "Karaoke Classics", "era": "2010s" },
-  { "id": "ss-064", "title": "YMCA", "artist": "Village People", "vibe": "Karaoke Classics", "era": "1970s" }
+  {
+    "id": "ss-001",
+    "title": "Shake It Off",
+    "artist": "Taylor Swift",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "YiPE3U3QN1I"
+  },
+  {
+    "id": "ss-002",
+    "title": "Uptown Funk",
+    "artist": "Mark Ronson ft. Bruno Mars",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "6VJc52XZnGk"
+  },
+  {
+    "id": "ss-003",
+    "title": "Blinding Lights",
+    "artist": "The Weeknd",
+    "vibe": "Pop Anthems",
+    "era": "2020s",
+    "youtubeId": "AP0gaRflGJI"
+  },
+  {
+    "id": "ss-004",
+    "title": "Roar",
+    "artist": "Katy Perry",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "yellEJjumSw"
+  },
+  {
+    "id": "ss-005",
+    "title": "Happy",
+    "artist": "Pharrell Williams",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "E6lXTnY5bBo"
+  },
+  {
+    "id": "ss-006",
+    "title": "Firework",
+    "artist": "Katy Perry",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "u0dAtk1NhlU"
+  },
+  {
+    "id": "ss-007",
+    "title": "Call Me Maybe",
+    "artist": "Carly Rae Jepsen",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "1GLPi3Ac7sI"
+  },
+  {
+    "id": "ss-008",
+    "title": "Rolling in the Deep",
+    "artist": "Adele",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "SRn4Fh47kok"
+  },
+  {
+    "id": "ss-009",
+    "title": "Levitating",
+    "artist": "Dua Lipa",
+    "vibe": "Pop Anthems",
+    "era": "2020s",
+    "youtubeId": "iz77XcTRizQ"
+  },
+  {
+    "id": "ss-010",
+    "title": "Counting Stars",
+    "artist": "OneRepublic",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "i0VVd4XKEvA"
+  },
+  {
+    "id": "ss-011",
+    "title": "Just the Way You Are",
+    "artist": "Bruno Mars",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "_fDl6h5a1Mg"
+  },
+  {
+    "id": "ss-012",
+    "title": "Flowers",
+    "artist": "Miley Cyrus",
+    "vibe": "Pop Anthems",
+    "era": "2020s",
+    "youtubeId": "44sUDIeocb8"
+  },
+  {
+    "id": "ss-013",
+    "title": "As It Was",
+    "artist": "Harry Styles",
+    "vibe": "Pop Anthems",
+    "era": "2020s",
+    "youtubeId": "qRZ31dAKIe0"
+  },
+  {
+    "id": "ss-014",
+    "title": "Party in the U.S.A.",
+    "artist": "Miley Cyrus",
+    "vibe": "Pop Anthems",
+    "era": "2000s",
+    "youtubeId": "Y2fwclcLmuU"
+  },
+  {
+    "id": "ss-015",
+    "title": "Anti-Hero",
+    "artist": "Taylor Swift",
+    "vibe": "Pop Anthems",
+    "era": "2020s",
+    "youtubeId": "6xxY1vmj8Xk"
+  },
+  {
+    "id": "ss-016",
+    "title": "Can't Stop the Feeling!",
+    "artist": "Justin Timberlake",
+    "vibe": "Pop Anthems",
+    "era": "2010s",
+    "youtubeId": "CZ_UaSy2epc"
+  },
+  {
+    "id": "ss-017",
+    "title": "I Want It That Way",
+    "artist": "Backstreet Boys",
+    "vibe": "Throwbacks",
+    "era": "1990s",
+    "youtubeId": "QZMmdjAhtZs"
+  },
+  {
+    "id": "ss-018",
+    "title": "Wannabe",
+    "artist": "Spice Girls",
+    "vibe": "Throwbacks",
+    "era": "1990s",
+    "youtubeId": "gcwrMSa3NCI"
+  },
+  {
+    "id": "ss-019",
+    "title": "Dancing Queen",
+    "artist": "ABBA",
+    "vibe": "Throwbacks",
+    "era": "1970s",
+    "youtubeId": "_tJijXOKWy0"
+  },
+  {
+    "id": "ss-020",
+    "title": "Take On Me",
+    "artist": "a-ha",
+    "vibe": "Throwbacks",
+    "era": "1980s",
+    "youtubeId": "3HumYo7H6k8"
+  },
+  {
+    "id": "ss-021",
+    "title": "Never Gonna Give You Up",
+    "artist": "Rick Astley",
+    "vibe": "Throwbacks",
+    "era": "1980s",
+    "youtubeId": "5bCwue1d9Js"
+  },
+  {
+    "id": "ss-022",
+    "title": "Girls Just Want to Have Fun",
+    "artist": "Cyndi Lauper",
+    "vibe": "Throwbacks",
+    "era": "1980s",
+    "youtubeId": "n55fjqx4f9A"
+  },
+  {
+    "id": "ss-023",
+    "title": "All Star",
+    "artist": "Smash Mouth",
+    "vibe": "Throwbacks",
+    "era": "1990s",
+    "youtubeId": "qqakNqO9heI"
+  },
+  {
+    "id": "ss-024",
+    "title": "A Thousand Miles",
+    "artist": "Vanessa Carlton",
+    "vibe": "Throwbacks",
+    "era": "2000s",
+    "youtubeId": "CArwQ2G18xE"
+  },
+  {
+    "id": "ss-025",
+    "title": "Hey Ya!",
+    "artist": "OutKast",
+    "vibe": "Throwbacks",
+    "era": "2000s",
+    "youtubeId": "W1ChFa02_U8"
+  },
+  {
+    "id": "ss-026",
+    "title": "Since U Been Gone",
+    "artist": "Kelly Clarkson",
+    "vibe": "Throwbacks",
+    "era": "2000s",
+    "youtubeId": "4nTcu5WtTZM"
+  },
+  {
+    "id": "ss-027",
+    "title": "Bye Bye Bye",
+    "artist": "NSYNC",
+    "vibe": "Throwbacks",
+    "era": "2000s",
+    "youtubeId": "PEU9mi7HJsc"
+  },
+  {
+    "id": "ss-028",
+    "title": "Umbrella",
+    "artist": "Rihanna",
+    "vibe": "Throwbacks",
+    "era": "2000s",
+    "youtubeId": "ZVJxyRpSXf4"
+  },
+  {
+    "id": "ss-029",
+    "title": "Africa",
+    "artist": "Toto",
+    "vibe": "Throwbacks",
+    "era": "1980s",
+    "youtubeId": "eO8drpHKyfY"
+  },
+  {
+    "id": "ss-030",
+    "title": "Walking on Sunshine",
+    "artist": "Katrina and the Waves",
+    "vibe": "Throwbacks",
+    "era": "1980s",
+    "youtubeId": "4C-A8-23K44"
+  },
+  {
+    "id": "ss-031",
+    "title": "Mamma Mia",
+    "artist": "ABBA",
+    "vibe": "Throwbacks",
+    "era": "1970s",
+    "youtubeId": "iCt0fQlUw3c"
+  },
+  {
+    "id": "ss-032",
+    "title": "Love Story",
+    "artist": "Taylor Swift",
+    "vibe": "Throwbacks",
+    "era": "2000s",
+    "youtubeId": "1layuASCZV4"
+  },
+  {
+    "id": "ss-033",
+    "title": "Let It Go",
+    "artist": "Frozen",
+    "vibe": "Disney & Movies",
+    "era": "2010s",
+    "youtubeId": "xR896ErjhJ8"
+  },
+  {
+    "id": "ss-034",
+    "title": "A Whole New World",
+    "artist": "Aladdin",
+    "vibe": "Disney & Movies",
+    "era": "1990s",
+    "youtubeId": "Svf29xUzSUU"
+  },
+  {
+    "id": "ss-035",
+    "title": "How Far I'll Go",
+    "artist": "Moana",
+    "vibe": "Disney & Movies",
+    "era": "2010s",
+    "youtubeId": "3NG35ZBfuw4"
+  },
+  {
+    "id": "ss-036",
+    "title": "Hakuna Matata",
+    "artist": "The Lion King",
+    "vibe": "Disney & Movies",
+    "era": "1990s",
+    "youtubeId": "neEtQH6lDkw"
+  },
+  {
+    "id": "ss-037",
+    "title": "Under the Sea",
+    "artist": "The Little Mermaid",
+    "vibe": "Disney & Movies",
+    "era": "1980s",
+    "youtubeId": "2RZQ28p77BM"
+  },
+  {
+    "id": "ss-038",
+    "title": "We Don't Talk About Bruno",
+    "artist": "Encanto",
+    "vibe": "Disney & Movies",
+    "era": "2020s",
+    "youtubeId": "u5WlsO05Kmg"
+  },
+  {
+    "id": "ss-039",
+    "title": "You've Got a Friend in Me",
+    "artist": "Toy Story",
+    "vibe": "Disney & Movies",
+    "era": "1990s",
+    "youtubeId": "hCCjwMZAgf8"
+  },
+  {
+    "id": "ss-040",
+    "title": "Part of Your World",
+    "artist": "The Little Mermaid",
+    "vibe": "Disney & Movies",
+    "era": "1980s",
+    "youtubeId": "pFGHPR1NnX8"
+  },
+  {
+    "id": "ss-041",
+    "title": "Circle of Life",
+    "artist": "The Lion King",
+    "vibe": "Disney & Movies",
+    "era": "1990s",
+    "youtubeId": "h4OcfQ1rIzU"
+  },
+  {
+    "id": "ss-042",
+    "title": "Reflection",
+    "artist": "Mulan",
+    "vibe": "Disney & Movies",
+    "era": "1990s",
+    "youtubeId": "gRy07fpbAjY"
+  },
+  {
+    "id": "ss-043",
+    "title": "You're Welcome",
+    "artist": "Moana",
+    "vibe": "Disney & Movies",
+    "era": "2010s",
+    "youtubeId": "o7-4m_0vxN4"
+  },
+  {
+    "id": "ss-044",
+    "title": "Be Our Guest",
+    "artist": "Beauty and the Beast",
+    "vibe": "Disney & Movies",
+    "era": "1990s",
+    "youtubeId": "KwE3tcknRMY"
+  },
+  {
+    "id": "ss-045",
+    "title": "My Heart Will Go On",
+    "artist": "Celine Dion (Titanic)",
+    "vibe": "Disney & Movies",
+    "era": "1990s",
+    "youtubeId": "thq-iwtguUc"
+  },
+  {
+    "id": "ss-046",
+    "title": "Eye of the Tiger",
+    "artist": "Survivor (Rocky III)",
+    "vibe": "Disney & Movies",
+    "era": "1980s",
+    "youtubeId": "ArdkcACdiKw"
+  },
+  {
+    "id": "ss-047",
+    "title": "This Is Me",
+    "artist": "The Greatest Showman",
+    "vibe": "Disney & Movies",
+    "era": "2010s",
+    "youtubeId": "nYw8Fn92_Xk"
+  },
+  {
+    "id": "ss-048",
+    "title": "Try Everything",
+    "artist": "Shakira (Zootopia)",
+    "vibe": "Disney & Movies",
+    "era": "2010s",
+    "youtubeId": "CjmLV4aaul4"
+  },
+  {
+    "id": "ss-049",
+    "title": "Bohemian Rhapsody",
+    "artist": "Queen",
+    "vibe": "Karaoke Classics",
+    "era": "1970s",
+    "youtubeId": "j1DfXFCHLDI"
+  },
+  {
+    "id": "ss-050",
+    "title": "Don't Stop Believin'",
+    "artist": "Journey",
+    "vibe": "Karaoke Classics",
+    "era": "1980s",
+    "youtubeId": "H9jyacXmVTQ"
+  },
+  {
+    "id": "ss-051",
+    "title": "Sweet Caroline",
+    "artist": "Neil Diamond",
+    "vibe": "Karaoke Classics",
+    "era": "1960s",
+    "youtubeId": "CgVhqLL1duA"
+  },
+  {
+    "id": "ss-052",
+    "title": "Mr. Brightside",
+    "artist": "The Killers",
+    "vibe": "Karaoke Classics",
+    "era": "2000s",
+    "youtubeId": "i5SWOQlFtUI"
+  },
+  {
+    "id": "ss-053",
+    "title": "I Will Survive",
+    "artist": "Gloria Gaynor",
+    "vibe": "Karaoke Classics",
+    "era": "1970s",
+    "youtubeId": "tClP0J3fpWA"
+  },
+  {
+    "id": "ss-054",
+    "title": "I Wanna Dance with Somebody",
+    "artist": "Whitney Houston",
+    "vibe": "Karaoke Classics",
+    "era": "1980s",
+    "youtubeId": "QMmc5ed_cgY"
+  },
+  {
+    "id": "ss-055",
+    "title": "Wonderwall",
+    "artist": "Oasis",
+    "vibe": "Karaoke Classics",
+    "era": "1990s",
+    "youtubeId": "Tpyo0fGdc6A"
+  },
+  {
+    "id": "ss-056",
+    "title": "Total Eclipse of the Heart",
+    "artist": "Bonnie Tyler",
+    "vibe": "Karaoke Classics",
+    "era": "1980s",
+    "youtubeId": "pnJRZU4oAi8"
+  },
+  {
+    "id": "ss-057",
+    "title": "We Will Rock You",
+    "artist": "Queen",
+    "vibe": "Karaoke Classics",
+    "era": "1970s",
+    "youtubeId": "9LU8x_h8N6U"
+  },
+  {
+    "id": "ss-058",
+    "title": "Take Me Home, Country Roads",
+    "artist": "John Denver",
+    "vibe": "Karaoke Classics",
+    "era": "1970s",
+    "youtubeId": "jdgLNKa1iNo"
+  },
+  {
+    "id": "ss-059",
+    "title": "Stand by Me",
+    "artist": "Ben E. King",
+    "vibe": "Karaoke Classics",
+    "era": "1960s",
+    "youtubeId": "tWO88Hz5gbI"
+  },
+  {
+    "id": "ss-060",
+    "title": "Hey Jude",
+    "artist": "The Beatles",
+    "vibe": "Karaoke Classics",
+    "era": "1960s",
+    "youtubeId": "Pex4LTVjFow"
+  },
+  {
+    "id": "ss-061",
+    "title": "Billie Jean",
+    "artist": "Michael Jackson",
+    "vibe": "Karaoke Classics",
+    "era": "1980s",
+    "youtubeId": "Km0bCQ4waQ8"
+  },
+  {
+    "id": "ss-062",
+    "title": "Hotel California",
+    "artist": "Eagles",
+    "vibe": "Karaoke Classics",
+    "era": "1970s",
+    "youtubeId": "w4Ci6wPY1vA"
+  },
+  {
+    "id": "ss-063",
+    "title": "Super Bass",
+    "artist": "Nicki Minaj",
+    "vibe": "Karaoke Classics",
+    "era": "2010s",
+    "youtubeId": "IOablrIEobE"
+  },
+  {
+    "id": "ss-064",
+    "title": "YMCA",
+    "artist": "Village People",
+    "vibe": "Karaoke Classics",
+    "era": "1970s",
+    "youtubeId": "H4uqkAYmerw"
+  }
 ]

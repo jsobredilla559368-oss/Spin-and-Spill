@@ -45,6 +45,7 @@ interface StoredState extends Partial<SavedPreferences> {
   kingsTourCompleted?: boolean;
   carrotTourCompleted?: boolean;
   singTourCompleted?: boolean;
+  karaokeAutoplay?: boolean;
 }
 
 const SETUP_DECK_TOUR_STEPS: readonly TourStep[] = [
@@ -378,7 +379,7 @@ const SETUP_SING_TOUR_STEPS: readonly TourStep[] = [
     selector: "#sing-setup-card",
     label: "Sing with a Twist",
     title: "Filter vibes & add custom songs",
-    body: "Pick All Vibes or a single era/vibe (64 iconic hits), and drop your group's favorite custom songs right into Reel 1."
+    body: "Pick All Vibes or a single era/vibe (64 hits with embedded YouTube karaoke lyrics), and add custom songs with optional YouTube links right into Reel 1."
   },
   {
     id: "setup-sing-fun-modes",
@@ -422,8 +423,8 @@ const PLAY_SING_TOUR_STEPS: readonly TourStep[] = [
     id: "play-sing-slot",
     selector: ".deck-slot",
     label: "Sing with a Twist",
-    title: "Pull the lever to roll Song + Twist!",
-    body: "Drag the arcade lever down (or tap Pull lever) to roll Reel 1 (Song) and Reel 2 (Twist). You get 1 free Song Re-roll while the Twist stays locked!"
+    title: "Roll Song + Twist & sing with lyrics!",
+    body: "Drag the arcade lever down (or tap Pull lever) to roll Song + Twist. Once both reels lock, the 16:9 YouTube Karaoke lyrics player opens with your Twist pinned above it and an Expand theater mode!"
   },
   {
     id: "play-sing-rail",
@@ -506,6 +507,9 @@ export function App() {
   const [singTourCompleted, setSingTourCompleted] = useState<boolean>(() =>
     Boolean(initialStorage.current?.singTourCompleted)
   );
+  const [karaokeAutoplay, setKaraokeAutoplay] = useState<boolean>(() =>
+    Boolean(initialStorage.current?.karaokeAutoplay)
+  );
   const [isTourOpen, setIsTourOpen] = useState(false);
   const tourTimerRef = useRef<number | null>(null);
   const [confetti, setConfetti] = useState<{ key: number; intensity: "win" | "round" }>({
@@ -552,7 +556,8 @@ export function App() {
       todTourCompleted,
       kingsTourCompleted,
       carrotTourCompleted,
-      singTourCompleted
+      singTourCompleted,
+      karaokeAutoplay
     });
   }, [
     theme,
@@ -561,7 +566,8 @@ export function App() {
     todTourCompleted,
     kingsTourCompleted,
     carrotTourCompleted,
-    singTourCompleted
+    singTourCompleted,
+    karaokeAutoplay
   ]);
 
   useEffect(() => {
@@ -575,7 +581,8 @@ export function App() {
       todTourCompleted,
       kingsTourCompleted,
       carrotTourCompleted,
-      singTourCompleted
+      singTourCompleted,
+      karaokeAutoplay
     });
   }, [
     theme,
@@ -584,7 +591,8 @@ export function App() {
     todTourCompleted,
     kingsTourCompleted,
     carrotTourCompleted,
-    singTourCompleted
+    singTourCompleted,
+    karaokeAutoplay
   ]);
 
   const loadDeck = useCallback(async (stayOnIntro = true) => {
@@ -1120,10 +1128,26 @@ export function App() {
     }
   };
 
-  const handleAddCustomSong = (title: string, artist: string) => {
+  const handleAddCustomSong = (title: string, artist: string, youtubeInput = "") => {
     const eng = engineRef.current;
     if (!eng) return { ok: false, error: "Game is still loading." };
-    const res = eng.addCustomSong(title, artist);
+    const res = eng.addCustomSong(title, artist, youtubeInput);
+    if (res.ok) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleToggleKaraokeAutoplay = () => {
+    setKaraokeAutoplay(prev => !prev);
+    soundEngine.playCardDeal();
+  };
+
+  const handleOverrideSingYoutubeLink = (rawInput: string) => {
+    const eng = engineRef.current;
+    if (!eng) return { ok: false, error: "Game is still loading." };
+    const res = eng.setCurrentSingYoutubeId(rawInput);
     if (res.ok) {
       soundEngine.playCardDeal();
       syncState();
@@ -1495,6 +1519,7 @@ export function App() {
                     singTwists={loadedSingTwists}
                     selectedSingVibe={snapshot.selectedSingVibe}
                     activeSongPoolCount={snapshot.activeSongPoolCount}
+                    karaokeAutoplay={karaokeAutoplay}
                     roundNumber={snapshot.roundNumber}
                     playedCount={snapshot.playedCount}
                     wheelRotation={snapshot.wheelRotation}
@@ -1547,6 +1572,8 @@ export function App() {
                     onPullSingLever={handlePullSingLever}
                     onSingRollComplete={handleSingRollComplete}
                     onRerollSingSong={handleRerollSingSong}
+                    onToggleKaraokeAutoplay={handleToggleKaraokeAutoplay}
+                    onOverrideSingYoutubeLink={handleOverrideSingYoutubeLink}
                     onSingNailedIt={handleSingNailedIt}
                     onGoToSetup={() => {
                       setIsTourOpen(false);

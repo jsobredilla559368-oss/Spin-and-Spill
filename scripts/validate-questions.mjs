@@ -409,8 +409,10 @@ for (let i = 0; i < cbTokenList.length; i++) {
 
 // Validate singSongs
 const VALID_SONG_VIBES = new Set(["Pop Anthems", "Throwbacks", "Disney & Movies", "Karaoke Classics"]);
+const YOUTUBE_ID_RX = /^[A-Za-z0-9_-]{11}$/;
 const seenSongIds = new Set();
 const seenSongNorm = new Map();
+const seenYoutubeIds = new Map();
 const songVibeCounts = {};
 
 for (let i = 0; i < singSongs.length; i++) {
@@ -419,9 +421,18 @@ for (let i = 0; i < singSongs.length; i++) {
     errors.push(`Sing song index ${i} is not an object.`);
     continue;
   }
-  for (const key of ["id", "title", "artist", "vibe", "era"]) {
+  for (const key of ["id", "title", "artist", "vibe", "era", "youtubeId"]) {
     if (typeof s[key] !== "string" || s[key].trim().length === 0) {
       errors.push(`Sing song index ${i} (${s.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (typeof s.youtubeId === "string" && !YOUTUBE_ID_RX.test(s.youtubeId)) {
+    errors.push(`Sing song ${s.id} has invalid youtubeId "${s.youtubeId}" (expected 11-char YouTube ID).`);
+  } else if (typeof s.youtubeId === "string") {
+    if (seenYoutubeIds.has(s.youtubeId)) {
+      errors.push(`Duplicate youtubeId "${s.youtubeId}": ${s.id} matches ${seenYoutubeIds.get(s.youtubeId)}`);
+    } else {
+      seenYoutubeIds.set(s.youtubeId, s.id);
     }
   }
   if (!VALID_SONG_VIBES.has(s.vibe)) {

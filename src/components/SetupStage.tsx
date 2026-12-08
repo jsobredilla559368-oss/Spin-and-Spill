@@ -41,7 +41,11 @@ interface SetupStageProps {
   onUpdateFunModes: (patch: Partial<FunModesConfig>) => void;
   onSetCarrotTimerSeconds: (seconds: CarrotTimerSeconds) => void;
   onSelectSingVibe: (vibe: SingVibe) => void;
-  onAddCustomSong: (title: string, artist: string) => { ok: boolean; error: string };
+  onAddCustomSong: (
+    title: string,
+    artist: string,
+    youtubeInput: string
+  ) => { ok: boolean; error: string };
   onRemoveCustomSong: (songId: string) => void;
   onStartGame: () => void;
 }
@@ -91,12 +95,13 @@ export function SetupStage({
   const [errorShiftKey, setErrorShiftKey] = useState(0);
   const [customSongTitle, setCustomSongTitle] = useState("");
   const [customSongArtist, setCustomSongArtist] = useState("");
+  const [customSongYoutube, setCustomSongYoutube] = useState("");
   const [customSongError, setCustomSongError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleAddSong = (event: FormEvent) => {
     event.preventDefault();
-    const res = onAddCustomSong(customSongTitle, customSongArtist);
+    const res = onAddCustomSong(customSongTitle, customSongArtist, customSongYoutube);
     if (!res.ok) {
       setCustomSongError(res.error);
       return;
@@ -104,6 +109,7 @@ export function SetupStage({
     setCustomSongError("");
     setCustomSongTitle("");
     setCustomSongArtist("");
+    setCustomSongYoutube("");
   };
 
   const isFloated = isFocused || nameInput.length > 0;
@@ -489,6 +495,20 @@ export function SetupStage({
                     value={customSongArtist}
                     onChange={e => setCustomSongArtist(e.target.value)}
                   />
+                </div>
+                <div className="custom-song-youtube-row">
+                  <input
+                    type="url"
+                    id="custom-song-youtube"
+                    className="compact-input"
+                    placeholder="YouTube karaoke URL or video ID (optional)"
+                    aria-label="Custom song YouTube karaoke URL"
+                    value={customSongYoutube}
+                    onChange={e => {
+                      setCustomSongYoutube(e.target.value);
+                      if (customSongError) setCustomSongError("");
+                    }}
+                  />
                   <button
                     type="submit"
                     id="btn-add-custom-song"
@@ -512,6 +532,9 @@ export function SetupStage({
                       <span className="chip-name">{song.title}</span>
                       {song.artist !== "House Pick" ? (
                         <span className="chip-meta">({song.artist})</span>
+                      ) : null}
+                      {song.youtubeId ? (
+                        <span className="chip-meta chip-meta-video">Video linked</span>
                       ) : null}
                       <button
                         type="button"

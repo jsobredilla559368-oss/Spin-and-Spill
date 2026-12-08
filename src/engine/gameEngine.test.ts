@@ -756,4 +756,58 @@ describe("Spin & Know gameEngine", () => {
     expect(restored.removeCustomSong(restored.getSnapshot().customSongs[0].id)).toBe(true);
     expect(restored.getSnapshot().customSongs).toHaveLength(0);
   });
+
+  it("validates custom song YouTube links, persists them, and allows mid-turn karaoke override", () => {
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists
+    });
+    engine.setGameMode("sing-with-a-twist");
+    engine.addPlayer("Maya");
+    engine.addPlayer("Leo");
+
+    // Rejects invalid / non-YouTube URL
+    const bad = engine.addCustomSong("Bakit Ngayon Ka Lang", "Freestyle", "https://evil.example/watch?v=YiPE3U3QN1I");
+    expect(bad.ok).toBe(false);
+    expect(bad.error.toLowerCase()).toContain("youtube");
+
+    // Extracts clean 11-char ID from youtu.be link
+    const good = engine.addCustomSong("Tala", "Sarah Geronimo", "https://youtu.be/YiPE3U3QN1I?t=12");
+    expect(good.ok).toBe(true);
+    expect(good.song?.youtubeId).toBe("YiPE3U3QN1I");
+
+    // Persists youtubeId across exportPrefs -> hydratePrefs
+    const prefs = engine.exportPrefs();
+    expect(prefs.customSongs).toEqual([
+      { title: "Tala", artist: "Sarah Geronimo", youtubeId: "YiPE3U3QN1I" }
+    ]);
+    const restored = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists
+    });
+    restored.hydratePrefs(prefs);
+    expect(restored.getSnapshot().customSongs[0]?.youtubeId).toBe("YiPE3U3QN1I");
+
+    // Mid-turn karaoke override works only in perform phase and rejects invalid links
+    expect(engine.setCurrentSingYoutubeId("https://www.youtube.com/watch?v=AP0gaRflGJI").ok).toBe(false);
+    expect(engine.spinWheel().ok).toBe(true);
+    expect(engine.pullSingSlotLever().ok).toBe(true);
+    expect(engine.finishSingSlotRoll()).toBe(true);
+
+    expect(engine.setCurrentSingYoutubeId("not-a-valid-link").ok).toBe(false);
+    const swapped = engine.setCurrentSingYoutubeId("https://www.youtube.com/watch?v=AP0gaRflGJI");
+    expect(swapped.ok).toBe(true);
+    expect(swapped.youtubeId).toBe("AP0gaRflGJI");
+    expect(engine.getSnapshot().singState?.currentSong?.youtubeId).toBe("AP0gaRflGJI");
+  });
 });

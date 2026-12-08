@@ -1,3 +1,5 @@
+import { extractYoutubeVideoId } from "../utils/youtube";
+
 export const GAME_MODES = [
   "question-deck",
   "truth-or-dare",
@@ -177,6 +179,7 @@ export interface SingSongItem {
   artist: string;
   vibe: Exclude<SingVibe, "All Vibes"> | "Custom";
   era: string;
+  youtubeId?: string | null;
 }
 
 export interface SingTwistItem {
@@ -365,7 +368,7 @@ export interface SavedPreferences {
   funModes?: Partial<FunModesConfig>;
   carrotTimerSeconds?: CarrotTimerSeconds;
   selectedSingVibe?: SingVibe;
-  customSongs?: Array<{ title: string; artist?: string }>;
+  customSongs?: Array<{ title: string; artist?: string; youtubeId?: string }>;
 }
 
 const SLICE_KEYS: readonly SliceColorKey[] = ["coral", "gold", "cobalt", "emerald", "berry", "teal"];
@@ -1530,10 +1533,12 @@ export function createGameEngine(options: {
 
   function addCustomSong(
     rawTitle: string,
-    rawArtist = ""
+    rawArtist = "",
+    rawYoutubeInput = ""
   ): { ok: boolean; error: string; song: SingSongItem | null } {
     const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
     const artist = typeof rawArtist === "string" ? rawArtist.trim().slice(0, 32) : "";
+    const youtubeRaw = typeof rawYoutubeInput === "string" ? rawYoutubeInput.trim() : "";
     if (customSongs.length >= MAX_CUSTOM_SONGS) {
       return {
         ok: false,
@@ -1555,16 +1560,65 @@ export function createGameEngine(options: {
     if (customSongs.some(s => s.title.toLowerCase() === lower)) {
       return { ok: false, error: `"${title}" is already in your custom song list.`, song: null };
     }
+    let youtubeId: string | undefined;
+    if (youtubeRaw) {
+      const parsedId = extractYoutubeVideoId(youtubeRaw);
+      if (!parsedId) {
+        return {
+          ok: false,
+          error: "Paste a valid YouTube link (youtube.com/watch?v=... or youtu.be/...) or leave blank.",
+          song: null
+        };
+      }
+      youtubeId = parsedId;
+    }
     const song: SingSongItem = {
       id: `custom-song-${customSongSeq++}`,
       title,
       artist: artist || "House Pick",
       vibe: "Custom",
-      era: "Custom"
+      era: "Custom",
+      ...(youtubeId ? { youtubeId } : {})
     };
     customSongs = [...customSongs, song];
     singSongDeck = shuffleArray(getActiveSongPool(), randomInt);
     return { ok: true, error: "", song };
+  }
+
+  function setCurrentSingYoutubeId(rawYoutubeInput: string): {
+    ok: boolean;
+    error: string;
+    youtubeId: string | null;
+  } {
+    if (
+      gameMode !== "sing-with-a-twist" ||
+      !singState ||
+      singState.phase !== "perform" ||
+      !singState.currentSong
+    ) {
+      return { ok: false, error: "Roll a song first before linking a karaoke video.", youtubeId: null };
+    }
+    const parsedId = extractYoutubeVideoId(rawYoutubeInput);
+    if (!parsedId) {
+      return {
+        ok: false,
+        error: "Paste a valid YouTube video URL (youtube.com/watch?v=... or youtu.be/...) or 11-char ID.",
+        youtubeId: null
+      };
+    }
+    const updatedSong: SingSongItem = {
+      ...singState.currentSong,
+      youtubeId: parsedId
+    };
+    singState = {
+      ...singState,
+      currentSong: updatedSong
+    };
+    if (updatedSong.vibe === "Custom") {
+      customSongs = customSongs.map(s => (s.id === updatedSong.id ? { ...s, youtubeId: parsedId } : s));
+      singSongDeck = singSongDeck.map(s => (s.id === updatedSong.id ? { ...s, youtubeId: parsedId } : s));
+    }
+    return { ok: true, error: "", youtubeId: parsedId };
   }
 
   function removeCustomSong(songId: string): boolean {
@@ -2630,7 +2684,9 @@ export function createGameEngine(options: {
       funModes: { ...funModes },
       carrotTimerSeconds,
       selectedSingVibe,
-      customSongs: customSongs.map(({ title, artist }) => ({ title, artist }))
+      customSongs: customSongs.map(({ title, artist, youtubeId }) =>
+        youtubeId ? { title, artist, youtubeId } : { title, artist }
+      )
     };
   }
 
@@ -2651,7 +2707,7 @@ export function createGameEngine(options: {
       customSongs = [];
       for (const item of saved.customSongs) {
         if (item && typeof item.title === "string") {
-          addCustomSong(item.title, item.artist);
+          addCustomSong(item.title, item.artist, item.youtubeId);
         }
       }
     }
@@ -2695,6 +2751,7 @@ export function createGameEngine(options: {
     setSingVibe,
     addCustomSong,
     removeCustomSong,
+    setCurrentSingYoutubeId,
     pullSingSlotLever,
     rerollSingSong,
     finishSingSlotRoll,

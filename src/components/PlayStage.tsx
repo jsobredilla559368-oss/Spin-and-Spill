@@ -45,6 +45,7 @@ interface PlayStageProps {
   singTwists: readonly SingTwistItem[];
   selectedSingVibe: SingVibe;
   activeSongPoolCount: number;
+  karaokeAutoplay: boolean;
   roundNumber: number;
   playedCount: number;
   wheelRotation: number;
@@ -97,6 +98,8 @@ interface PlayStageProps {
   onPullSingLever: () => void;
   onSingRollComplete: () => void;
   onRerollSingSong: () => void;
+  onToggleKaraokeAutoplay: () => void;
+  onOverrideSingYoutubeLink: (rawInput: string) => { ok: boolean; error: string };
   onSingNailedIt: () => void;
   onGoToSetup: () => void;
   onAssignPassedPlayer: (playerId: string) => void;
@@ -127,6 +130,7 @@ export function PlayStage({
   singTwists,
   selectedSingVibe,
   activeSongPoolCount,
+  karaokeAutoplay,
   roundNumber,
   playedCount,
   wheelRotation,
@@ -179,6 +183,8 @@ export function PlayStage({
   onPullSingLever,
   onSingRollComplete,
   onRerollSingSong,
+  onToggleKaraokeAutoplay,
+  onOverrideSingYoutubeLink,
   onSingNailedIt,
   onGoToSetup,
   onAssignPassedPlayer,
@@ -557,9 +563,12 @@ export function PlayStage({
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
                 funModes={funModes}
+                karaokeAutoplay={karaokeAutoplay}
                 onPullLever={onPullSingLever}
                 onRollComplete={onSingRollComplete}
                 onRerollSong={onRerollSingSong}
+                onToggleKaraokeAutoplay={onToggleKaraokeAutoplay}
+                onOverrideYoutubeLink={onOverrideSingYoutubeLink}
                 onNailedIt={onSingNailedIt}
                 onStageFright={onCantAnswer}
                 onCompleteVote={onCompleteVote}

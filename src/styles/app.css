@@ -843,15 +843,35 @@ button:disabled {
 
 .custom-song-inputs {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.custom-song-youtube-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
 }
 
 @media (max-width: 639px) {
-  .custom-song-inputs {
+  .custom-song-inputs,
+  .custom-song-youtube-row {
     grid-template-columns: 1fr;
   }
+}
+
+.chip-meta-video {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background-color: var(--emerald-soft);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-strong);
+  font-size: 0.6875rem;
+  font-weight: 800;
 }
 
 .compact-input {
@@ -3668,6 +3688,267 @@ button:disabled {
   font-weight: 600;
   color: var(--text-primary);
   line-height: 1.4;
+}
+
+/* ============================================================================
+   YouTube Karaoke IFrame Stage + Pinned Gold Twist Banner + Theater Expand
+   ============================================================================ */
+
+.karaoke-stage-shell {
+  width: 100%;
+  position: relative;
+}
+
+.karaoke-stage-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background-color: var(--bg-subtle);
+  border: 3px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 0 var(--ink-shadow);
+}
+
+.karaoke-stage-shell.is-theater {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.karaoke-theater-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 17, 30, 0.84);
+  z-index: 0;
+}
+
+.karaoke-stage-shell.is-theater .karaoke-stage-inner {
+  position: relative;
+  z-index: 1;
+  width: min(1120px, 100%);
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  padding: 18px;
+  background-color: var(--bg-card);
+  box-shadow: 0 10px 0 #18181B;
+}
+
+.karaoke-pinned-twist {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  background-color: var(--gold-soft);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+}
+
+.karaoke-twist-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.karaoke-twist-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.karaoke-badge-twist {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background-color: var(--gold);
+  color: var(--on-gold);
+  border: 2px solid #18181B;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.karaoke-song-chip {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.karaoke-twist-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.3125rem;
+  line-height: 1.18;
+  color: var(--text-primary);
+}
+
+.karaoke-twist-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.karaoke-theater-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.karaoke-btn-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.karaoke-frame-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background-color: #0E101B;
+  border: 3px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: 0 5px 0 var(--ink-shadow);
+}
+
+.karaoke-stage-shell.is-theater .karaoke-frame-box {
+  max-height: min(64dvh, 620px);
+  width: auto;
+  margin-inline: auto;
+  max-width: 100%;
+}
+
+.karaoke-iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.karaoke-empty-fallback {
+  position: absolute;
+  inset: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.karaoke-empty-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1875rem;
+  color: var(--text-primary);
+}
+
+.karaoke-empty-copy {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.karaoke-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.karaoke-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.karaoke-ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.karaoke-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 2px solid var(--border-subtle);
+}
+
+.karaoke-link-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.karaoke-theater-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 2px solid var(--border-subtle);
+}
+
+@media (max-width: 639px) {
+  .karaoke-stage-shell.is-theater {
+    padding: 10px;
+  }
+
+  .karaoke-stage-shell.is-theater .karaoke-stage-inner {
+    padding: 12px;
+    max-height: calc(100dvh - 20px);
+  }
+
+  .karaoke-pinned-twist {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .karaoke-theater-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .karaoke-link-row {
+    grid-template-columns: 1fr;
+  }
+
+  .karaoke-theater-actions .btn {
+    flex: 1 1 140px;
+  }
 }
 
 /* Reduced Motion: simple 150ms opacity transitions only */
