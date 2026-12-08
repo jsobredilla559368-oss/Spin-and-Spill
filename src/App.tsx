@@ -17,7 +17,7 @@ import {
   type TurnOutcome,
   type VoteCounts
 } from "./engine/gameEngine";
-import { soundEngine } from "./audio/soundEngine";
+import { cycleSoundLevel, soundEngine, type SoundLevel } from "./audio/soundEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "./motion/presets";
 import { IntroSplash } from "./components/IntroSplash";
 import { TopBar } from "./components/TopBar";
@@ -33,6 +33,7 @@ const STORAGE_KEY = "spin-and-know:v2";
 interface StoredState extends Partial<SavedPreferences> {
   theme?: "light" | "dark";
   soundEnabled?: boolean;
+  soundLevel?: SoundLevel;
   tourCompleted?: boolean;
   todTourCompleted?: boolean;
   kingsTourCompleted?: boolean;
@@ -296,11 +297,16 @@ export function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     initialStorage.current?.theme === "dark" ? "dark" : "light"
   );
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
-    typeof initialStorage.current?.soundEnabled === "boolean"
-      ? initialStorage.current.soundEnabled
-      : true
-  );
+  const [soundLevel, setSoundLevel] = useState<SoundLevel>(() => {
+    const saved = initialStorage.current?.soundLevel;
+    if (saved === "loud" || saved === "soft" || saved === "off") {
+      return saved;
+    }
+    if (initialStorage.current?.soundEnabled === false) {
+      return "off";
+    }
+    return "loud";
+  });
   const [screen, setScreen] = useState<"intro" | "error" | "setup" | "play">("intro");
   const [isDeckLoading, setIsDeckLoading] = useState(true);
   const [loadedQuestions, setLoadedQuestions] = useState<readonly QuestionItem[]>([]);
@@ -348,8 +354,8 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    soundEngine.setEnabled(soundEnabled);
-  }, [soundEnabled]);
+    soundEngine.setLevel(soundLevel);
+  }, [soundLevel]);
 
   useEffect(() => {
     return () => {
@@ -372,24 +378,26 @@ export function App() {
     writeStorage({
       ...eng.exportPrefs(),
       theme,
-      soundEnabled,
+      soundEnabled: soundLevel !== "off",
+      soundLevel,
       tourCompleted,
       todTourCompleted,
       kingsTourCompleted
     });
-  }, [theme, soundEnabled, tourCompleted, todTourCompleted, kingsTourCompleted]);
+  }, [theme, soundLevel, tourCompleted, todTourCompleted, kingsTourCompleted]);
 
   useEffect(() => {
     if (!engineRef.current) return;
     writeStorage({
       ...engineRef.current.exportPrefs(),
       theme,
-      soundEnabled,
+      soundEnabled: soundLevel !== "off",
+      soundLevel,
       tourCompleted,
       todTourCompleted,
       kingsTourCompleted
     });
-  }, [theme, soundEnabled, tourCompleted, todTourCompleted, kingsTourCompleted]);
+  }, [theme, soundLevel, tourCompleted, todTourCompleted, kingsTourCompleted]);
 
   const loadDeck = useCallback(async (stayOnIntro = true) => {
     setIsDeckLoading(true);
@@ -934,7 +942,7 @@ export function App() {
               canStart={snapshot?.canStart ?? false}
               isSpinning={isSpinning}
               penaltiesEnabled={snapshot?.penaltiesEnabled ?? true}
-              soundEnabled={soundEnabled}
+              soundLevel={soundLevel}
               theme={theme}
               onSwitchScreen={() => {
                 if (isSpinning) return;
@@ -948,7 +956,14 @@ export function App() {
                 eng.setPenaltiesEnabled(!snapshot.penaltiesEnabled);
                 syncState();
               }}
-              onToggleSound={() => setSoundEnabled(prev => !prev)}
+              onCycleSound={() => {
+                const next = cycleSoundLevel(soundLevel);
+                setSoundLevel(next);
+                soundEngine.setLevel(next);
+                if (next !== "off") {
+                  soundEngine.playVolumePreview();
+                }
+              }}
               onToggleTheme={() => setTheme(prev => (prev === "dark" ? "light" : "dark"))}
             />
 

@@ -1,72 +1,161 @@
+export type SoundLevel = "loud" | "soft" | "off";
+
+export const SOUND_LEVEL_GAIN: Record<SoundLevel, number> = {
+  loud: 1.0,
+  soft: 0.45,
+  off: 0
+};
+
+export function cycleSoundLevel(current: SoundLevel): SoundLevel {
+  if (current === "loud") return "soft";
+  if (current === "soft") return "off";
+  return "loud";
+}
+
 /**
- * Zero-dependency offline Web Audio API synthesizer for subtle tabletop sounds:
- * wheel rim-peg ticks, cardstock deal flicks, winner chime, and round-complete chord.
+ * Zero-dependency offline Web Audio API synthesizer for punchy tabletop sounds:
+ * wheel rim-peg ticks, cardstock deal flicks, winner chime, and round-complete fanfare.
+ * Routes all voices through a shared master gain bus and soft-clipping dynamics limiter
+ * so effects stay loud, crisp, and distortion-free on phone and laptop speakers.
  */
-class SoundEngine {
+export class SoundEngine {
   private ctx: AudioContext | null = null;
-  private enabled = true;
+  private masterGain: GainNode | null = null;
+  private level: SoundLevel = "loud";
+  private volume = SOUND_LEVEL_GAIN.loud;
   private lastTickAt = 0;
 
+  setLevel(next: SoundLevel): void {
+    this.level = next;
+    this.volume = SOUND_LEVEL_GAIN[next];
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+    }
+  }
+
+  getLevel(): SoundLevel {
+    return this.level;
+  }
+
+  setVolume(next: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(next) ? next : 0));
+    this.volume = clamped;
+    this.level = clamped <= 0 ? "off" : clamped <= 0.6 ? "soft" : "loud";
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+    }
+  }
+
+  getVolume(): number {
+    return this.volume;
+  }
+
   setEnabled(next: boolean): void {
-    this.enabled = next;
+    if (!next) {
+      this.setLevel("off");
+    } else if (this.level === "off") {
+      this.setLevel("loud");
+    }
   }
 
   isEnabled(): boolean {
-    return this.enabled;
+    return this.level !== "off" && this.volume > 0;
   }
 
-  private getContext(): AudioContext | null {
-    if (!this.enabled || typeof window === "undefined") return null;
+  private getOutput(): { ctx: AudioContext; out: AudioNode } | null {
+    if (!this.isEnabled() || typeof window === "undefined") return null;
     const AudioCtor =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtor) return null;
+
     if (!this.ctx) {
-      this.ctx = new AudioCtor();
+      const ctx = new AudioCtor();
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(this.volume, ctx.currentTime);
+
+      if (typeof ctx.createDynamicsCompressor === "function") {
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-4, ctx.currentTime);
+        limiter.knee.setValueAtTime(6, ctx.currentTime);
+        limiter.ratio.setValueAtTime(12, ctx.currentTime);
+        limiter.attack.setValueAtTime(0.002, ctx.currentTime);
+        limiter.release.setValueAtTime(0.08, ctx.currentTime);
+        masterGain.connect(limiter);
+        limiter.connect(ctx.destination);
+      } else {
+        masterGain.connect(ctx.destination);
+      }
+
+      this.ctx = ctx;
+      this.masterGain = masterGain;
     }
+
     if (this.ctx.state === "suspended") {
       void this.ctx.resume();
     }
-    return this.ctx;
+    if (this.masterGain) {
+      this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+    }
+
+    return this.masterGain ? { ctx: this.ctx, out: this.masterGain } : null;
   }
 
   /**
    * Snappy wooden-arcade peg tick as a wheel divider passes the pointer.
    */
   playPegTick(): void {
-    const ctx = this.getContext();
-    if (!ctx) return;
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
     const now = ctx.currentTime;
-    if (now - this.lastTickAt < 0.024) return;
+    if (now - this.lastTickAt < 0.022) return;
     this.lastTickAt = now;
 
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(680, now);
-    osc.frequency.exponentialRampToValueAtTime(220, now + 0.024);
+    // Warm woody body
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = "triangle";
+    bodyOsc.frequency.setValueAtTime(760, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(210, now + 0.032);
 
-    gain.gain.setValueAtTime(0.095, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+    bodyGain.gain.setValueAtTime(0.42, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.03);
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(out);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.038);
+
+    // Crisp arcade peg transient click
+    const clickOsc = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    clickOsc.type = "sine";
+    clickOsc.frequency.setValueAtTime(1850, now);
+    clickOsc.frequency.exponentialRampToValueAtTime(640, now + 0.012);
+
+    clickGain.gain.setValueAtTime(0.18, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
+
+    clickOsc.connect(clickGain);
+    clickGain.connect(out);
+    clickOsc.start(now);
+    clickOsc.stop(now + 0.017);
   }
 
   /**
-   * Soft cardstock flick when dealing or peeling a prompt card.
+   * Crisp cardstock flick when dealing, flipping, or tapping a prompt card.
    */
   playCardDeal(): void {
-    const ctx = this.getContext();
-    if (!ctx) return;
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
     const now = ctx.currentTime;
-    const length = Math.floor(ctx.sampleRate * 0.055);
+    const length = Math.floor(ctx.sampleRate * 0.06);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 1.3);
     }
 
     const src = ctx.createBufferSource();
@@ -74,39 +163,69 @@ class SoundEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.setValueAtTime(1400, now);
-    filter.Q.setValueAtTime(1.2, now);
+    filter.frequency.setValueAtTime(1550, now);
+    filter.Q.setValueAtTime(0.85, now);
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.07, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.48, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
 
     src.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
+    filter.connect(noiseGain);
+    noiseGain.connect(out);
     src.start(now);
+
+    // Tactile snap body so card taps register cleanly on small speakers
+    const snapOsc = ctx.createOscillator();
+    const snapGain = ctx.createGain();
+    snapOsc.type = "triangle";
+    snapOsc.frequency.setValueAtTime(420, now);
+    snapOsc.frequency.exponentialRampToValueAtTime(150, now + 0.025);
+    snapGain.gain.setValueAtTime(0.16, now);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+
+    snapOsc.connect(snapGain);
+    snapGain.connect(out);
+    snapOsc.start(now);
+    snapOsc.stop(now + 0.03);
   }
 
   /**
    * Upbeat rising four-note game-show arpeggio when the wheel selects a winner.
    */
   playWinChime(): void {
-    const ctx = this.getContext();
-    if (!ctx) return;
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
     const now = ctx.currentTime;
     const notes = [523.25, 659.25, 783.99, 1046.5];
+
     notes.forEach((freq, idx) => {
-      const start = now + idx * 0.065;
+      const start = now + idx * 0.062;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = idx === notes.length - 1 ? "triangle" : "sine";
+      osc.type = "triangle";
       osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.095, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      gain.gain.setValueAtTime(0.36, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.34);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(out);
       osc.start(start);
-      osc.stop(start + 0.3);
+      osc.stop(start + 0.36);
+
+      // Add a subtle sparkle harmonic on the peak note
+      if (idx === notes.length - 1) {
+        const sparkleOsc = ctx.createOscillator();
+        const sparkleGain = ctx.createGain();
+        sparkleOsc.type = "sine";
+        sparkleOsc.frequency.setValueAtTime(freq * 2, start);
+        sparkleGain.gain.setValueAtTime(0.14, start);
+        sparkleGain.gain.exponentialRampToValueAtTime(0.001, start + 0.32);
+        sparkleOsc.connect(sparkleGain);
+        sparkleGain.connect(out);
+        sparkleOsc.start(start);
+        sparkleOsc.stop(start + 0.34);
+      }
     });
   }
 
@@ -114,22 +233,61 @@ class SoundEngine {
    * Celebratory tabletop fanfare chord when a round completes.
    */
   playRoundComplete(): void {
-    const ctx = this.getContext();
-    if (!ctx) return;
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
     const now = ctx.currentTime;
+
+    // Warm grounding bass foundation (C4)
+    const bassOsc = ctx.createOscillator();
+    const bassGain = ctx.createGain();
+    bassOsc.type = "triangle";
+    bassOsc.frequency.setValueAtTime(261.63, now);
+    bassGain.gain.setValueAtTime(0.24, now);
+    bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+    bassOsc.connect(bassGain);
+    bassGain.connect(out);
+    bassOsc.start(now);
+    bassOsc.stop(now + 0.54);
+
     const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
     notes.forEach((freq, idx) => {
-      const start = now + idx * 0.075;
+      const start = now + idx * 0.072;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "triangle";
       osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.085, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+      gain.gain.setValueAtTime(0.32, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.46);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(out);
       osc.start(start);
-      osc.stop(start + 0.44);
+      osc.stop(start + 0.48);
+    });
+  }
+
+  /**
+   * Short two-note chime played when adjusting volume so players immediately hear the level.
+   */
+  playVolumePreview(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const notes = [587.33, 880];
+
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.32, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.22);
     });
   }
 }

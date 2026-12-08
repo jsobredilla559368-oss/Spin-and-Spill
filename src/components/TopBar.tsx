@@ -1,32 +1,41 @@
+import { cycleSoundLevel, type SoundLevel } from "../audio/soundEngine";
+
 interface TopBarProps {
   screen: "error" | "setup" | "play";
   canStart: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
-  soundEnabled: boolean;
+  soundLevel: SoundLevel;
   theme: "light" | "dark";
   onSwitchScreen: () => void;
   onOpenGuide: () => void;
   onTogglePenalties: () => void;
-  onToggleSound: () => void;
+  onCycleSound: () => void;
   onToggleTheme: () => void;
 }
+
+const SOUND_LABELS: Record<SoundLevel, string> = {
+  loud: "Sound: Loud",
+  soft: "Sound: Soft",
+  off: "Sound: Off"
+};
 
 export function TopBar({
   screen,
   canStart,
   isSpinning,
   penaltiesEnabled,
-  soundEnabled,
+  soundLevel,
   theme,
   onSwitchScreen,
   onOpenGuide,
   onTogglePenalties,
-  onToggleSound,
+  onCycleSound,
   onToggleTheme
 }: TopBarProps) {
   const showModeButton = screen === "play" || (screen === "setup" && canStart);
   const showGuideButton = screen === "setup" || screen === "play";
+  const nextSoundLevel = cycleSoundLevel(soundLevel);
 
   return (
     <header className="site-header">
@@ -83,10 +92,11 @@ export function TopBar({
             type="button"
             id="btn-toggle-sound"
             className="control-pill"
-            aria-pressed={soundEnabled}
-            onClick={onToggleSound}
+            aria-pressed={soundLevel !== "off"}
+            aria-label={`${SOUND_LABELS[soundLevel]}. Click to switch to ${SOUND_LABELS[nextSoundLevel]}.`}
+            onClick={onCycleSound}
           >
-            <span className="btn-label">{soundEnabled ? "Sound: On" : "Sound: Off"}</span>
+            <span className="btn-label">{SOUND_LABELS[soundLevel]}</span>
           </button>
 
           <button
