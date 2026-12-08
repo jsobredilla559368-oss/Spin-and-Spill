@@ -81,12 +81,12 @@ export function SingSlotMachine({
   const leverArmRotate = useTransform(leverDragY, [0, 72], [0, 26]);
 
   const songStrip = useMemo(
-    () => buildStrip(songs, currentSong, rollNonce + 1, 14),
+    () => buildStrip(songs, currentSong, rollNonce + 1, 24),
     [songs, currentSong, rollNonce]
   );
 
   const twistStrip = useMemo(
-    () => buildStrip(twists, currentTwist, rollNonce + 5, 18),
+    () => buildStrip(twists, currentTwist, rollNonce + 5, 32),
     [twists, currentTwist, rollNonce]
   );
 
@@ -122,22 +122,29 @@ export function SingSlotMachine({
       };
     }
 
-    // Mechanical reel ticks while spinning
-    const tickInterval = window.setInterval(() => {
-      soundEngine.playSlotTick();
-    }, 88);
+    let lastSongCell = 0;
+    let lastTwistCell = 0;
+    let songFinished = false;
 
     songReelY.set(0);
-    const songDuration = rollScope === "song-only" ? 1.45 : 1.65;
+    const songDuration = rollScope === "song-only" ? 2.5 : 2.8;
     const songControls = animate(songReelY, songTargetY, {
       duration: songDuration,
       ease: REEL_EASE,
+      onUpdate: latest => {
+        if (cancelled) return;
+        const cell = Math.floor(Math.abs(latest) / REEL_ITEM_HEIGHT);
+        if (cell !== lastSongCell) {
+          lastSongCell = cell;
+          soundEngine.playSlotTick();
+        }
+      },
       onComplete: () => {
         if (cancelled) return;
+        songFinished = true;
         soundEngine.playReelLock(1);
         setSongLockedFlash(true);
         if (rollScope === "song-only") {
-          window.clearInterval(tickInterval);
           if (completedNonceRef.current !== rollNonce) {
             completedNonceRef.current = rollNonce;
             onRollCompleteRef.current?.();
@@ -150,11 +157,20 @@ export function SingSlotMachine({
     if (rollScope === "both") {
       twistReelY.set(0);
       twistControls = animate(twistReelY, twistTargetY, {
-        duration: 2.3,
+        duration: 4.1,
         ease: REEL_EASE,
+        onUpdate: latest => {
+          if (cancelled) return;
+          const cell = Math.floor(Math.abs(latest) / REEL_ITEM_HEIGHT);
+          if (cell !== lastTwistCell) {
+            lastTwistCell = cell;
+            if (songFinished) {
+              soundEngine.playSlotTick();
+            }
+          }
+        },
         onComplete: () => {
           if (cancelled) return;
-          window.clearInterval(tickInterval);
           soundEngine.playReelLock(2);
           soundEngine.playSlotJackpot();
           setTwistLockedFlash(true);
@@ -170,7 +186,6 @@ export function SingSlotMachine({
 
     return () => {
       cancelled = true;
-      window.clearInterval(tickInterval);
       songControls.stop();
       twistControls?.stop();
     };
