@@ -8,7 +8,9 @@ const ROOT_DATA_FILES = [
   "penalties.json",
   "challenges.json",
   "kingDares.json",
-  "carrotBluffs.json"
+  "carrotBluffs.json",
+  "singSongs.json",
+  "singTwists.json"
 ] as const;
 
 /**

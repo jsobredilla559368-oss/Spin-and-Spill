@@ -15,7 +15,9 @@ import {
   type KingDareItem,
   type PenaltyItem,
   type Player,
-  type QuestionItem
+  type QuestionItem,
+  type SingSongItem,
+  type SingTwistItem
 } from "./gameEngine";
 
 const questions = JSON.parse(
@@ -37,6 +39,14 @@ const kingDares = JSON.parse(
 const carrotBluffs = JSON.parse(
   readFileSync(resolve(process.cwd(), "carrotBluffs.json"), "utf8")
 ) as CarrotBluffItem[];
+
+const singSongs = JSON.parse(
+  readFileSync(resolve(process.cwd(), "singSongs.json"), "utf8")
+) as SingSongItem[];
+
+const singTwists = JSON.parse(
+  readFileSync(resolve(process.cwd(), "singTwists.json"), "utf8")
+) as SingTwistItem[];
 
 describe("Spin & Know gameEngine", () => {
   it("validates required, max-20, unique, and max-12 player names", () => {
@@ -81,6 +91,8 @@ describe("Spin & Know gameEngine", () => {
       carrotWins: 0,
       successfulBluffs: 0,
       successfulReads: 0,
+      songsCompleted: 0,
+      firstTakeSongs: 0,
       lovedVotes: 0,
       currentStreak: 0,
       bestStreak: 0
@@ -635,5 +647,113 @@ describe("Spin & Know gameEngine", () => {
     expect(restored.getSnapshot().gameMode).toBe("carrot-in-a-box");
     expect(restored.getSnapshot().carrotTimerSeconds).toBe(15);
     expect(restored.getSnapshot().carrotState?.phase).toBe("idle");
+  });
+
+  it("runs Sing with a Twist end-to-end: custom songs, vibe filter, slot pull, 1-per-turn song reroll with locked twist, stage fright forfeit, and Karaoke Badges", () => {
+    let seq = 0;
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists,
+      randomInt: max => (seq++) % max
+    });
+
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+    engine.addPlayer("Sam", "Non-binary");
+    expect(engine.setGameMode("sing-with-a-twist")).toBe(true);
+    expect(engine.setSingVibe("Pop Anthems")).toBe(true);
+
+    // Custom song validation, add, duplicate rejection, and pool count
+    expect(engine.addCustomSong("").ok).toBe(false);
+    const added = engine.addCustomSong("Tala", "Sarah Geronimo");
+    expect(added.ok).toBe(true);
+    expect(engine.addCustomSong("tala").ok).toBe(false);
+    expect(engine.getSnapshot().activeSongPoolCount).toBe(17); // 16 Pop Anthems + 1 Custom
+
+    const singersSeen = new Set<string>();
+
+    for (let turn = 0; turn < 3; turn++) {
+      const spin = engine.spinWheel();
+      expect(spin.ok).toBe(true);
+      expect(spin.winner).not.toBeNull();
+      singersSeen.add(spin.winner!.id);
+      expect(engine.getSnapshot().singState?.phase).toBe("ready-to-pull");
+      // Cannot spin mid-turn
+      expect(engine.spinWheel().ok).toBe(false);
+
+      // Pull arcade slot lever
+      const pull = engine.pullSingSlotLever();
+      expect(pull.ok).toBe(true);
+      expect(pull.song).not.toBeNull();
+      expect(pull.twist).not.toBeNull();
+      expect(engine.getSnapshot().singState?.phase).toBe("rolling");
+      expect(engine.finishSingSlotRoll()).toBe(true);
+      expect(engine.getSnapshot().singState?.phase).toBe("perform");
+
+      if (turn === 0) {
+        // Use the 1 free Song Re-roll: song changes while Twist stays locked!
+        const originalSongId = pull.song!.id;
+        const lockedTwistId = pull.twist!.id;
+        const reroll = engine.rerollSingSong();
+        expect(reroll.ok).toBe(true);
+        expect(reroll.song!.id).not.toBe(originalSongId);
+        expect(engine.getSnapshot().singState?.currentTwist?.id).toBe(lockedTwistId);
+        expect(engine.getSnapshot().singState?.lastRollScope).toBe("song-only");
+        expect(engine.finishSingSlotRoll()).toBe(true);
+        // Second reroll rejected
+        expect(engine.rerollSingSong().ok).toBe(false);
+
+        engine.beginGroupVote();
+        engine.recordTurnVote({ loved: 4, interesting: 1, wantMore: 0 });
+        const res = engine.completeTurn("sing-completed");
+        expect(res.turnStats.songsCompleted).toBe(1);
+        expect(res.turnStats.songRerollsUsed).toBe(1);
+        expect(res.roundComplete).toBe(false);
+      } else if (turn === 1) {
+        // Stage fright -> harmless forfeit path
+        const pen = engine.drawPenalty();
+        expect(pen.penalty).not.toBeNull();
+        const res = engine.completeTurn("penalty");
+        expect(res.turnStats.penaltiesTaken).toBe(1);
+        expect(res.roundComplete).toBe(false);
+      } else {
+        // Zero-reroll First-Take Pro completion finishing Round 1
+        const res = engine.completeTurn("sing-completed");
+        expect(res.roundComplete).toBe(true);
+        expect(res.turnStats.songsCompleted).toBe(2);
+        expect(res.badges.some(b => b.id === "showstopper")).toBe(true);
+        expect(res.badges.some(b => b.id === "first-take-pro")).toBe(true);
+        expect(res.badges.some(b => b.id === "crowd-favorite")).toBe(true);
+        expect(res.badges.some(b => b.id === "brave-skipper")).toBe(true);
+      }
+    }
+
+    expect(singersSeen.size).toBe(3);
+
+    // Preferences round-trip persists sing mode, vibe, and custom songs
+    const prefs = engine.exportPrefs();
+    expect(prefs.gameMode).toBe("sing-with-a-twist");
+    expect(prefs.selectedSingVibe).toBe("Pop Anthems");
+    expect(prefs.customSongs).toEqual([{ title: "Tala", artist: "Sarah Geronimo" }]);
+    const restored = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists
+    });
+    restored.hydratePrefs(prefs);
+    expect(restored.getSnapshot().gameMode).toBe("sing-with-a-twist");
+    expect(restored.getSnapshot().selectedSingVibe).toBe("Pop Anthems");
+    expect(restored.getSnapshot().customSongs).toHaveLength(1);
+    expect(restored.removeCustomSong(restored.getSnapshot().customSongs[0].id)).toBe(true);
+    expect(restored.getSnapshot().customSongs).toHaveLength(0);
   });
 });

@@ -84,7 +84,9 @@ export function RoundCompleteModal({
                 ? "Everyone wore the crown"
                 : gameMode === "carrot-in-a-box"
                   ? "Everyone faced the boxes"
-                  : "Everyone took a turn"}
+                  : gameMode === "sing-with-a-twist"
+                    ? "Everyone took the mic"
+                    : "Everyone took a turn"}
             </h2>
             <p id="round-summary-text" className="status-copy">
               {gameMode === "kings-game" ? (
@@ -100,6 +102,13 @@ export function RoundCompleteModal({
                   {summary.turnStats.carrotSwaps}, Successful bluffs:{" "}
                   {summary.turnStats.successfulBluffs}, Forfeits taken:{" "}
                   {summary.turnStats.penaltiesTaken}.
+                </>
+              ) : gameMode === "sing-with-a-twist" ? (
+                <>
+                  All {summary.totalPlayers} players took the mic in Round {summary.roundNumber}.
+                  Songs nailed: {summary.turnStats.songsCompleted}, Song re-rolls:{" "}
+                  {summary.turnStats.songRerollsUsed}, Stage fright passes:{" "}
+                  {summary.turnStats.skipped}, Forfeits taken: {summary.turnStats.penaltiesTaken}.
                 </>
               ) : gameMode === "truth-or-dare" ? (
                 <>

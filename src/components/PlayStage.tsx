@@ -13,6 +13,10 @@ import type {
   Player,
   PronounSet,
   QuestionItem,
+  SingSongItem,
+  SingTwistItem,
+  SingTwistState,
+  SingVibe,
   TruthOrDareChoice,
   VoteCounts,
   WheelSlice,
@@ -23,6 +27,7 @@ import { CardDeck } from "./CardDeck";
 import { CarrotBoxStage } from "./CarrotBoxStage";
 import { KingsGameStage } from "./KingsGameStage";
 import { RoundRail } from "./RoundRail";
+import { SingTwistStage } from "./SingTwistStage";
 import { SpinWheel } from "./SpinWheel";
 
 interface PlayStageProps {
@@ -35,6 +40,11 @@ interface PlayStageProps {
   kingsState: KingsGameState | null;
   carrotState: CarrotBoxState | null;
   carrotTimerSeconds: CarrotTimerSeconds;
+  singState: SingTwistState | null;
+  singSongs: readonly SingSongItem[];
+  singTwists: readonly SingTwistItem[];
+  selectedSingVibe: SingVibe;
+  activeSongPoolCount: number;
   roundNumber: number;
   playedCount: number;
   wheelRotation: number;
@@ -84,6 +94,10 @@ interface PlayStageProps {
   onOpenAllCarrotBoxes: () => void;
   onDealCarrotForfeit: () => void;
   onContinueAfterCarrotReveal: () => void;
+  onPullSingLever: () => void;
+  onSingRollComplete: () => void;
+  onRerollSingSong: () => void;
+  onSingNailedIt: () => void;
   onGoToSetup: () => void;
   onAssignPassedPlayer: (playerId: string) => void;
   onAnswered: () => void;
@@ -108,6 +122,11 @@ export function PlayStage({
   kingsState,
   carrotState,
   carrotTimerSeconds,
+  singState,
+  singSongs,
+  singTwists,
+  selectedSingVibe,
+  activeSongPoolCount,
   roundNumber,
   playedCount,
   wheelRotation,
@@ -157,6 +176,10 @@ export function PlayStage({
   onOpenAllCarrotBoxes,
   onDealCarrotForfeit,
   onContinueAfterCarrotReveal,
+  onPullSingLever,
+  onSingRollComplete,
+  onRerollSingSong,
+  onSingNailedIt,
   onGoToSetup,
   onAssignPassedPlayer,
   onAnswered,
@@ -174,15 +197,22 @@ export function PlayStage({
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
+  const isSing = gameMode === "sing-with-a-twist";
   const isDualRing = isTod || isCarrot;
   const isCarrotSpotlight = Boolean(
     isCarrot && !isSpinning && carrotState && carrotState.phase !== "idle"
   );
+  const isSingSpotlight = Boolean(
+    isSing && !isSpinning && singState && singState.phase !== "idle"
+  );
+  const isStageSpotlight = isCarrotSpotlight || isSingSpotlight;
   const canSpinNow = isKings
     ? Boolean(canStart && kingsState && kingsState.phase === "decree")
     : isCarrot
       ? Boolean(canStart && (!carrotState || carrotState.phase === "idle"))
-      : canStart;
+      : isSing
+        ? Boolean(canStart && (!singState || singState.phase === "idle"))
+        : canStart;
 
   const spinButtonLabel = isKings
     ? !canStart
@@ -202,13 +232,19 @@ export function PlayStage({
         : carrotState && carrotState.phase !== "idle"
           ? "Finish the box duel first"
           : "Spin for Bluffer & Swapper"
-      : isSpinning
-        ? isTod
-          ? "Spinning rings…"
-          : "Spinning…"
-        : isTod
-          ? "Spin the twin wheel"
-          : "Spin the wheel";
+      : isSing
+        ? isSpinning
+          ? "Picking next singer…"
+          : singState && singState.phase !== "idle"
+            ? "Finish performance first"
+            : "Spin for next singer"
+        : isSpinning
+          ? isTod
+            ? "Spinning rings…"
+            : "Spinning…"
+          : isTod
+            ? "Spin the twin wheel"
+            : "Spin the wheel";
 
   const enterSeq = (delaySec: number) =>
     prefersReducedMotion
@@ -243,9 +279,11 @@ export function PlayStage({
               ? "The King's Game"
               : isCarrot
                 ? "Carrot in a Box"
-                : isTod
-                  ? "Spin to pair"
-                  : "Spin to deal"}
+                : isSing
+                  ? "Sing with a Twist"
+                  : isTod
+                    ? "Spin to pair"
+                    : "Spin to deal"}
           </h1>
           <span className="tabular-meta">
             {playedCount} of {players.length}{" "}
@@ -253,9 +291,11 @@ export function PlayStage({
               ? "reigned as King"
               : isCarrot
                 ? "faced the boxes"
-                : isTod
-                  ? "answered"
-                  : "players finished"}{" "}
+                : isSing
+                  ? "took the mic"
+                  : isTod
+                    ? "answered"
+                    : "players finished"}{" "}
             this round
           </span>
         </div>
@@ -271,10 +311,10 @@ export function PlayStage({
         />
       </motion.div>
 
-      <div className={isCarrotSpotlight ? "play-grid is-carrot-spotlight" : "play-grid"}>
+      <div className={isStageSpotlight ? "play-grid is-carrot-spotlight" : "play-grid"}>
         <motion.div
           layout={!prefersReducedMotion}
-          className={isCarrotSpotlight ? "wheel-column is-mini-dock" : "wheel-column"}
+          className={isStageSpotlight ? "wheel-column is-mini-dock" : "wheel-column"}
           {...enterSeq(0.18)}
         >
           <SpinWheel
@@ -293,7 +333,7 @@ export function PlayStage({
             spinNonce={spinNonce}
             isSpinning={isSpinning}
             interactive
-            mini={isCarrotSpotlight}
+            mini={isStageSpotlight}
             brassPointer
             canSpin={canSpinNow}
             onSpinClick={onSpinClick}
@@ -305,7 +345,7 @@ export function PlayStage({
             {liveAnnouncement}
           </p>
 
-          <div className={isCarrotSpotlight ? "wheel-dock-meta is-spotlight" : "wheel-dock-meta"}>
+          <div className={isStageSpotlight ? "wheel-dock-meta is-spotlight" : "wheel-dock-meta"}>
             {isCarrotSpotlight && activeAsker && activePlayer ? (
               <div className="dock-matchup-note">
                 <span className="small-caps-label">Active duel</span>
@@ -313,12 +353,19 @@ export function PlayStage({
                   <strong>{activeAsker.name}</strong> vs <strong>{activePlayer.name}</strong>
                 </p>
               </div>
+            ) : isSingSpotlight && activePlayer ? (
+              <div className="dock-matchup-note">
+                <span className="small-caps-label">On the mic</span>
+                <p className="dock-matchup-names">
+                  <strong>{activePlayer.name}</strong>
+                </p>
+              </div>
             ) : null}
             <button
               type="button"
               id="btn-spin"
               className={
-                isCarrotSpotlight
+                isStageSpotlight
                   ? "btn btn-secondary btn-block btn-spin-docked"
                   : "btn btn-primary btn-block"
               }
@@ -330,7 +377,7 @@ export function PlayStage({
           </div>
         </motion.div>
 
-        <div className={isCarrotSpotlight ? "deck-column is-spotlight-deck" : "deck-column"}>
+        <div className={isStageSpotlight ? "deck-column is-spotlight-deck" : "deck-column"}>
           <motion.div
             className="play-mode-bar play-mode-slot"
             id="play-mode-switch"
@@ -375,10 +422,20 @@ export function PlayStage({
                 id="btn-play-mode-carrot"
                 className="control-pill"
                 aria-pressed={gameMode === "carrot-in-a-box"}
-                disabled={isSpinning}
+                disabled={isSpinning || singState?.phase === "rolling"}
                 onClick={() => onSelectGameMode("carrot-in-a-box")}
               >
                 <span className="btn-label">Carrot in a Box</span>
+              </button>
+              <button
+                type="button"
+                id="btn-play-mode-sing"
+                className="control-pill"
+                aria-pressed={gameMode === "sing-with-a-twist"}
+                disabled={isSpinning || singState?.phase === "rolling"}
+                onClick={() => onSelectGameMode("sing-with-a-twist")}
+              >
+                <span className="btn-label">Sing with a Twist</span>
               </button>
             </div>
           </motion.div>
@@ -388,7 +445,11 @@ export function PlayStage({
               roundNumber={roundNumber}
               players={players}
               activePlayerId={
-                isKings || (isCarrot && isSpinning) ? null : activePlayer ? activePlayer.id : null
+                isKings || ((isCarrot || isSing) && isSpinning)
+                  ? null
+                  : activePlayer
+                    ? activePlayer.id
+                    : null
               }
               activeAskerId={
                 isDualRing && !(isCarrot && isSpinning)
@@ -403,7 +464,7 @@ export function PlayStage({
             />
           </motion.div>
 
-          {!isTod && !isKings && !isCarrot ? (
+          {!isTod && !isKings && !isCarrot && !isSing ? (
             <motion.div className="levels-block" {...enterSeq(0.46)}>
               <h2 className="section-heading">Intensity level</h2>
               <div id="play-level-grid" className="level-grid" role="group" aria-label="Switch intensity level">
@@ -425,7 +486,7 @@ export function PlayStage({
             </motion.div>
           ) : null}
 
-          {reshuffleMessage && !isTod && !isKings && !isCarrot ? (
+          {reshuffleMessage && !isTod && !isKings && !isCarrot && !isSing ? (
             <div id="reshuffle-banner" className="status-banner" role="status" aria-live="polite">
               {reshuffleMessage}
             </div>
@@ -478,6 +539,29 @@ export function PlayStage({
                 onOpenAllBoxes={onOpenAllCarrotBoxes}
                 onDealForfeit={onDealCarrotForfeit}
                 onContinueAfterReveal={onContinueAfterCarrotReveal}
+                onCompleteVote={onCompleteVote}
+                onSkipVote={onSkipVote}
+                onPenaltyDone={onPenaltyDone}
+                onSwapPenalty={onSwapPenalty}
+              />
+            ) : isSing ? (
+              <SingTwistStage
+                players={players}
+                singState={singState}
+                songs={singSongs}
+                twists={singTwists}
+                selectedSingVibe={selectedSingVibe}
+                activeSongPoolCount={activeSongPoolCount}
+                currentPenalty={currentPenalty}
+                awaitingVote={awaitingVote}
+                isSpinning={isSpinning}
+                penaltiesEnabled={penaltiesEnabled}
+                funModes={funModes}
+                onPullLever={onPullSingLever}
+                onRollComplete={onSingRollComplete}
+                onRerollSong={onRerollSingSong}
+                onNailedIt={onSingNailedIt}
+                onStageFright={onCantAnswer}
                 onCompleteVote={onCompleteVote}
                 onSkipVote={onSkipVote}
                 onPenaltyDone={onPenaltyDone}

@@ -2,14 +2,19 @@ import { useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   GENDERS,
+  MAX_CUSTOM_SONGS,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
+  MAX_SONG_TITLE_LENGTH,
+  SING_VIBES,
   type CarrotTimerSeconds,
   type FunModesConfig,
   type GameMode,
   type IntensityLevel,
   type LevelSummary,
   type Player,
+  type SingSongItem,
+  type SingVibe,
   type WheelSlice
 } from "../engine/gameEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
@@ -24,6 +29,9 @@ interface SetupStageProps {
   levels: readonly LevelSummary[];
   funModes: FunModesConfig;
   carrotTimerSeconds: CarrotTimerSeconds;
+  selectedSingVibe: SingVibe;
+  customSongs: readonly SingSongItem[];
+  activeSongPoolCount: number;
   canStart: boolean;
   minPlayersRequired: number;
   onSelectGameMode: (mode: GameMode) => void;
@@ -32,6 +40,9 @@ interface SetupStageProps {
   onSelectLevel: (level: IntensityLevel) => void;
   onUpdateFunModes: (patch: Partial<FunModesConfig>) => void;
   onSetCarrotTimerSeconds: (seconds: CarrotTimerSeconds) => void;
+  onSelectSingVibe: (vibe: SingVibe) => void;
+  onAddCustomSong: (title: string, artist: string) => { ok: boolean; error: string };
+  onRemoveCustomSong: (songId: string) => void;
   onStartGame: () => void;
 }
 
@@ -50,6 +61,9 @@ export function SetupStage({
   levels,
   funModes,
   carrotTimerSeconds,
+  selectedSingVibe,
+  customSongs,
+  activeSongPoolCount,
   canStart,
   minPlayersRequired,
   onSelectGameMode,
@@ -58,12 +72,16 @@ export function SetupStage({
   onSelectLevel,
   onUpdateFunModes,
   onSetCarrotTimerSeconds,
+  onSelectSingVibe,
+  onAddCustomSong,
+  onRemoveCustomSong,
   onStartGame
 }: SetupStageProps) {
   const prefersReducedMotion = useReducedMotion();
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
+  const isSing = gameMode === "sing-with-a-twist";
   const isDualRing = isTod || isCarrot;
   const [nameInput, setNameInput] = useState("");
   const [genderInput, setGenderInput] = useState<string>(GENDERS[0]);
@@ -71,7 +89,22 @@ export function SetupStage({
   const [isFocused, setIsFocused] = useState(false);
   const [isValidEntry, setIsValidEntry] = useState(false);
   const [errorShiftKey, setErrorShiftKey] = useState(0);
+  const [customSongTitle, setCustomSongTitle] = useState("");
+  const [customSongArtist, setCustomSongArtist] = useState("");
+  const [customSongError, setCustomSongError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleAddSong = (event: FormEvent) => {
+    event.preventDefault();
+    const res = onAddCustomSong(customSongTitle, customSongArtist);
+    if (!res.ok) {
+      setCustomSongError(res.error);
+      return;
+    }
+    setCustomSongError("");
+    setCustomSongTitle("");
+    setCustomSongArtist("");
+  };
 
   const isFloated = isFocused || nameInput.length > 0;
   const wildcardCount = wheelSlices.filter(s => s.kind === "wildcard").length;
@@ -142,8 +175,8 @@ export function SetupStage({
           <div className="levels-block">
             <h2 className="section-heading">Game mode</h2>
             <p className="section-hint">
-              Pick curated questions, live Truth or Dare, classic King's Game, or Carrot in a Box
-              bluffing duels.
+              Pick curated questions, live Truth or Dare, King's Game, Carrot in a Box, or Sing
+              with a Twist arcade karaoke.
             </p>
             <div id="setup-mode-grid" className="mode-grid" role="group" aria-label="Game mode">
               {(
@@ -170,7 +203,13 @@ export function SetupStage({
                     id: "btn-mode-carrot",
                     mode: "carrot-in-a-box" as const,
                     title: "Carrot in a Box",
-                    meta: "Twin-wheel bluff & box swap"
+                    meta: "3D boxes, Bluff Clock & swap"
+                  },
+                  {
+                    id: "btn-mode-sing",
+                    mode: "sing-with-a-twist" as const,
+                    title: "Sing with a Twist",
+                    meta: "2-reel arcade slot rolls Song + wild Twist"
                   }
                 ] as const
               ).map(option => {
@@ -392,6 +431,101 @@ export function SetupStage({
                 </div>
               </div>
             </div>
+          ) : isSing ? (
+            <div id="sing-setup-card" className="tod-rules-card is-sing">
+              <div className="section-row">
+                <h2 className="section-heading">How Sing with a Twist plays</h2>
+                <span className="tabular-meta">{activeSongPoolCount} songs in reel</span>
+              </div>
+              <p className="section-hint">
+                Spin the wheel to choose who takes the mic, then pull the 2-reel arcade slot lever
+                to roll a Song and a wild performance Twist. Every singer gets 1 free Song Re-roll
+                (Twist stays locked!).
+              </p>
+
+              <div className="sing-vibe-block">
+                <span className="small-caps-label">Song vibe filter</span>
+                <div className="sing-vibe-pills" role="group" aria-label="Song vibe filter">
+                  {SING_VIBES.map(vibe => (
+                    <button
+                      key={vibe}
+                      type="button"
+                      id={`btn-sing-vibe-${vibe.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                      className="control-pill"
+                      aria-pressed={selectedSingVibe === vibe}
+                      onClick={() => onSelectSingVibe(vibe)}
+                    >
+                      <span className="btn-label">{vibe}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <form className="custom-song-form" onSubmit={handleAddSong} noValidate>
+                <span className="small-caps-label">
+                  Add custom songs ({customSongs.length}/{MAX_CUSTOM_SONGS})
+                </span>
+                <div className="custom-song-inputs">
+                  <input
+                    type="text"
+                    id="custom-song-title"
+                    className="compact-input"
+                    maxLength={MAX_SONG_TITLE_LENGTH}
+                    placeholder="Song title (e.g. Tala)"
+                    aria-label="Custom song title"
+                    value={customSongTitle}
+                    onChange={e => {
+                      setCustomSongTitle(e.target.value);
+                      if (customSongError) setCustomSongError("");
+                    }}
+                  />
+                  <input
+                    type="text"
+                    id="custom-song-artist"
+                    className="compact-input"
+                    maxLength={32}
+                    placeholder="Artist (optional)"
+                    aria-label="Custom song artist"
+                    value={customSongArtist}
+                    onChange={e => setCustomSongArtist(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    id="btn-add-custom-song"
+                    className="control-pill"
+                    disabled={customSongs.length >= MAX_CUSTOM_SONGS}
+                  >
+                    <span className="btn-label">Add song</span>
+                  </button>
+                </div>
+                {customSongError ? (
+                  <p className="inline-error" role="alert">
+                    {customSongError}
+                  </p>
+                ) : null}
+              </form>
+
+              {customSongs.length > 0 ? (
+                <ul className="chip-list custom-song-chips" aria-label="Custom songs added">
+                  {customSongs.map(song => (
+                    <li key={song.id} className="player-chip">
+                      <span className="chip-name">{song.title}</span>
+                      {song.artist !== "House Pick" ? (
+                        <span className="chip-meta">({song.artist})</span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="chip-remove"
+                        aria-label={`Remove ${song.title}`}
+                        onClick={() => onRemoveCustomSong(song.id)}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
           ) : isTod ? (
             <div id="tod-rules-card" className="tod-rules-card">
               <div className="section-row">
@@ -449,9 +583,11 @@ export function SetupStage({
                     ? `Start King's Game with ${players.length} players`
                     : isCarrot
                       ? `Start Carrot in a Box with ${players.length} players`
-                      : isTod
-                        ? `Start Truth or Dare with ${players.length} players`
-                        : `Start game with ${players.length} players`
+                      : isSing
+                        ? `Start Sing with a Twist with ${players.length} players`
+                        : isTod
+                          ? `Start Truth or Dare with ${players.length} players`
+                          : `Start game with ${players.length} players`
                   : isKings
                     ? "Start King's Game (need 3+ players)"
                     : "Start game (need 2+ players)"}
@@ -472,9 +608,11 @@ export function SetupStage({
               ? "Secret numbers wheel preview"
               : isCarrot
                 ? "Bluffer vs. Swapper twin wheel"
-                : isTod
-                  ? "Live twin-wheel preview"
-                  : "Live table preview"}
+                : isSing
+                  ? "Singer wheel preview"
+                  : isTod
+                    ? "Live twin-wheel preview"
+                    : "Live table preview"}
           </span>
           <span className="showcase-counter">
             {String(players.length).padStart(2, "0")}/{MAX_PLAYERS}
@@ -507,7 +645,11 @@ export function SetupStage({
               ? players.length < 2
                 ? "Inner ring chooses the Bluffer (peeks first) and outer ring chooses the Swapper (Keep or Swap). Add 2+ friends."
                 : `${players.length} friends fill both rings. Every spin deals a fresh 50/50 Carrot duel.`
-              : isTod
+              : isSing
+                ? players.length < 2
+                  ? "Add 2+ friends to spin for who grabs the mic before pulling the Song + Twist slot lever."
+                  : `${players.length} singers ready. Spin picks the mic, then the 2-reel arcade slot rolls Song + Twist.`
+                : isTod
               ? players.length < 2
                 ? "Outer ring chooses Who Answers and inner ring chooses Who Asks. Add 2+ friends to spin."
                 : `${players.length} friends fill both rings. Every spin pairs two distinct players.`

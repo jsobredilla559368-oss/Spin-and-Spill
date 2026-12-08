@@ -22,17 +22,26 @@ export function RoundRail({
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
+  const isSing = gameMode === "sing-with-a-twist";
 
   return (
     <div className="round-rail">
       <div className="section-row">
         <h2 className="section-heading">
           Round <span id="round-number">{roundNumber}</span>{" "}
-          {isKings ? "crowns" : isCarrot ? "duels" : "turns"}
+          {isKings ? "crowns" : isCarrot ? "duels" : isSing ? "setlist" : "turns"}
         </h2>
         <span id="round-progress-count" className="tabular-meta">
           {playedCount}/{players.length}{" "}
-          {isKings ? "reigned" : isCarrot ? "faced boxes" : isTod ? "answered" : "played"}
+          {isKings
+            ? "reigned"
+            : isCarrot
+              ? "faced boxes"
+              : isSing
+                ? "sang"
+                : isTod
+                  ? "answered"
+                  : "played"}
         </span>
       </div>
 
@@ -66,7 +75,13 @@ export function RoundRail({
                   : isDone
                     ? " (done)"
                     : ""
-              : isTod
+              : isSing
+                ? isActive
+                  ? " (singing)"
+                  : isDone
+                    ? " (sung)"
+                    : ""
+                : isTod
                 ? isActive
                   ? " (answering)"
                   : isAsker

@@ -383,6 +383,89 @@ export class SoundEngine {
     noiseGain.connect(out);
     src.start(now);
   }
+
+  /**
+   * Rapid mechanical arcade slot reel ratchet click while reels spin.
+   */
+  playSlotTick(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    if (now - this.lastTickAt < 0.03) return;
+    this.lastTickAt = now;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.02);
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.026);
+  }
+
+  /**
+   * Bright metallic ding when a slot reel locks into place.
+   */
+  playReelLock(reelIndex: 1 | 2): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const baseFreq = reelIndex === 1 ? 659.25 : 880;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(baseFreq, now);
+    gain.gain.setValueAtTime(0.36, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.26);
+
+    const overtone = ctx.createOscillator();
+    const overtoneGain = ctx.createGain();
+    overtone.type = "sine";
+    overtone.frequency.setValueAtTime(baseFreq * 2, now);
+    overtoneGain.gain.setValueAtTime(0.14, now);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(out);
+    overtone.start(now);
+    overtone.stop(now + 0.22);
+  }
+
+  /**
+   * Upbeat 3-note arcade jackpot chime once Song and Twist both settle.
+   */
+  playSlotJackpot(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const notes = [587.33, 739.99, 1174.66];
+
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.34, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.32);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.34);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

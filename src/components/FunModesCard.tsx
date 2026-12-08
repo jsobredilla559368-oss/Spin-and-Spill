@@ -11,7 +11,8 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
-  const isNonDeck = isTod || isKings || isCarrot;
+  const isSing = gameMode === "sing-with-a-twist";
+  const isNonDeck = isTod || isKings || isCarrot || isSing;
 
   const toggleItems: Array<{
     key: keyof Pick<FunModesConfig, "wildcards" | "groupVote" | "timer" | "challenges" | "badges">;
@@ -29,11 +30,13 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
         ? "Paused in The King's Game so the wheel holds secret numbers only."
         : isCarrot
           ? "Paused in Carrot in a Box so both wheel rings stay 100% players."
-          : isTod
-            ? "Paused in Truth or Dare so both wheel rings stay 100% players."
-            : playerCount < 3
-              ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
-              : "Adds up to 3 Gold wildcard slices alongside equal player slices."
+          : isSing
+            ? "Paused in Sing with a Twist so the wheel stays 100% singers."
+            : isTod
+              ? "Paused in Truth or Dare so both wheel rings stay 100% players."
+              : playerCount < 3
+                ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
+                : "Adds up to 3 Gold wildcard slices alongside equal player slices."
     },
     {
       key: "groupVote",
@@ -60,9 +63,11 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
         ? "Paused in The King's Game; use the optional Dare Spark button instead."
         : isCarrot
           ? "Paused in Carrot in a Box; use the optional Grill & Bluff prompt buttons instead."
-          : isTod
-            ? "Paused in Truth or Dare since players invent prompts live."
-            : "Mixes occasional clean tabletop dares and speed prompts into spins."
+          : isSing
+            ? "Paused in Sing with a Twist; the 2-reel slot machine rolls your twists live."
+            : isTod
+              ? "Paused in Truth or Dare since players invent prompts live."
+              : "Mixes occasional clean tabletop dares and speed prompts into spins."
     },
     {
       key: "badges",
@@ -73,9 +78,11 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
         ? "Awards Most Called Subject, Fearless Subject, and Crowd Favorite once everyone reigns."
         : isCarrot
           ? "Awards Carrot Hoarder, Master Bluffer, and Human Lie Detector once everyone faces the boxes."
-          : isTod
-            ? "Awards Daredevil, Truth Seeker, Crowd Favorite, and Unbroken Streak at round end."
-            : "Awards end-of-round honors based strictly on real turn counts."
+          : isSing
+            ? "Awards Showstopper, First-Take Pro, and Crowd Favorite once everyone takes the mic."
+            : isTod
+              ? "Awards Daredevil, Truth Seeker, Crowd Favorite, and Unbroken Streak at round end."
+              : "Awards end-of-round honors based strictly on real turn counts."
     }
   ];
 

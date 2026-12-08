@@ -2,8 +2,20 @@ export const GAME_MODES = [
   "question-deck",
   "truth-or-dare",
   "kings-game",
-  "carrot-in-a-box"
+  "carrot-in-a-box",
+  "sing-with-a-twist"
 ] as const;
+
+export const SING_VIBES = [
+  "All Vibes",
+  "Pop Anthems",
+  "Throwbacks",
+  "Disney & Movies",
+  "Karaoke Classics"
+] as const;
+
+export const MAX_CUSTOM_SONGS = 30;
+export const MAX_SONG_TITLE_LENGTH = 48;
 
 export const LEVELS = [
   "Ice Breaker",
@@ -37,6 +49,8 @@ export type KingsGamePhase = "draw" | "king-reveal" | "decree" | "act";
 export type CarrotBoxPhase = "idle" | "peek-guard" | "peek-open" | "bluff" | "unbox" | "reveal";
 export type CarrotBoxOwner = "bluffer" | "swapper";
 export type CarrotTimerSeconds = 15 | 30 | 60;
+export type SingVibe = (typeof SING_VIBES)[number];
+export type SingPhase = "idle" | "ready-to-pull" | "rolling" | "perform";
 export type IntensityLevel = (typeof LEVELS)[number];
 export type GenderOption = (typeof GENDERS)[number];
 export type SliceColorKey =
@@ -55,7 +69,8 @@ export type TurnOutcome =
   | "truth-completed"
   | "dare-completed"
   | "king-completed"
-  | "carrot-completed";
+  | "carrot-completed"
+  | "sing-completed";
 export type WildcardKind = (typeof WILDCARD_KINDS)[number];
 
 export interface FunModesConfig {
@@ -89,6 +104,8 @@ export interface PlayerStats {
   carrotWins: number;
   successfulBluffs: number;
   successfulReads: number;
+  songsCompleted: number;
+  firstTakeSongs: number;
   lovedVotes: number;
   currentStreak: number;
   bestStreak: number;
@@ -154,6 +171,32 @@ export interface CarrotBoxState {
   duelNumber: number;
 }
 
+export interface SingSongItem {
+  id: string;
+  title: string;
+  artist: string;
+  vibe: Exclude<SingVibe, "All Vibes"> | "Custom";
+  era: string;
+}
+
+export interface SingTwistItem {
+  id: string;
+  category: "Vocal Style" | "Acting & Stage" | "Crowd Play";
+  title: string;
+  text: string;
+}
+
+export interface SingTwistState {
+  phase: SingPhase;
+  singerId: string | null;
+  currentSong: SingSongItem | null;
+  currentTwist: SingTwistItem | null;
+  songRerollsLeft: number;
+  rollNonce: number;
+  lastRollScope: "both" | "song-only";
+  performanceNumber: number;
+}
+
 export interface KingSlip {
   id: string;
   slotNumber: number;
@@ -210,6 +253,8 @@ export interface RoundStats {
   carrotDuels: number;
   carrotSwaps: number;
   successfulBluffs: number;
+  songsCompleted: number;
+  songRerollsUsed: number;
 }
 
 export interface VoteCounts {
@@ -306,6 +351,10 @@ export interface GameSnapshot {
   kingsState: KingsGameState | null;
   carrotState: CarrotBoxState | null;
   carrotTimerSeconds: CarrotTimerSeconds;
+  singState: SingTwistState | null;
+  selectedSingVibe: SingVibe;
+  customSongs: SingSongItem[];
+  activeSongPoolCount: number;
 }
 
 export interface SavedPreferences {
@@ -315,6 +364,8 @@ export interface SavedPreferences {
   penaltiesEnabled: boolean;
   funModes?: Partial<FunModesConfig>;
   carrotTimerSeconds?: CarrotTimerSeconds;
+  selectedSingVibe?: SingVibe;
+  customSongs?: Array<{ title: string; artist?: string }>;
 }
 
 const SLICE_KEYS: readonly SliceColorKey[] = ["coral", "gold", "cobalt", "emerald", "berry", "teal"];
@@ -341,6 +392,8 @@ function emptyPlayerStats(): PlayerStats {
     carrotWins: 0,
     successfulBluffs: 0,
     successfulReads: 0,
+    songsCompleted: 0,
+    firstTakeSongs: 0,
     lovedVotes: 0,
     currentStreak: 0,
     bestStreak: 0
@@ -683,6 +736,45 @@ export function computeRoundBadges(
     return badges;
   }
 
+  if (gameMode === "sing-with-a-twist") {
+    addTopBadge(
+      "showstopper",
+      "Showstopper",
+      p => p.stats.songsCompleted,
+      1,
+      v => `${v} ${v === 1 ? "song" : "songs"}`
+    );
+    addTopBadge(
+      "first-take-pro",
+      "First-Take Pro",
+      p => p.stats.firstTakeSongs,
+      1,
+      v => `${v} zero-reroll`
+    );
+    addTopBadge(
+      "crowd-favorite",
+      "Crowd Favorite",
+      p => p.stats.lovedVotes,
+      1,
+      v => `${v} loved votes`
+    );
+    addTopBadge(
+      "brave-skipper",
+      "Brave Skipper",
+      p => p.stats.penaltiesTaken,
+      1,
+      v => `${v} forfeits`
+    );
+    addTopBadge(
+      "unbroken-streak",
+      "Unbroken Streak",
+      p => p.stats.bestStreak,
+      2,
+      v => `${v} in a row`
+    );
+    return badges;
+  }
+
   addTopBadge(
     "most-open",
     "Most Open",
@@ -725,6 +817,8 @@ export function createGameEngine(options: {
   challenges?: readonly ChallengeItem[];
   kingDares?: readonly KingDareItem[];
   carrotBluffs?: readonly CarrotBluffItem[];
+  singSongs?: readonly SingSongItem[];
+  singTwists?: readonly SingTwistItem[];
   randomInt?: (max: number) => number;
 } = {}) {
   const {
@@ -733,6 +827,8 @@ export function createGameEngine(options: {
     challenges = [],
     kingDares = [],
     carrotBluffs = [],
+    singSongs = [],
+    singTwists = [],
     randomInt = defaultRandomInt
   } = options;
 
@@ -775,7 +871,9 @@ export function createGameEngine(options: {
     decreesCompleted: 0,
     carrotDuels: 0,
     carrotSwaps: 0,
-    successfulBluffs: 0
+    successfulBluffs: 0,
+    songsCompleted: 0,
+    songRerollsUsed: 0
   };
 
   let kingsState: KingsGameState | null = null;
@@ -806,6 +904,36 @@ export function createGameEngine(options: {
       loserId: null,
       currentBluffSpark: null,
       duelNumber: carrotDuelSeq
+    };
+  }
+
+  let singState: SingTwistState | null = null;
+  let selectedSingVibe: SingVibe = "All Vibes";
+  let customSongs: SingSongItem[] = [];
+  let customSongSeq = 1;
+  let singPerformanceSeq = 0;
+
+  function getActiveSongPool(): SingSongItem[] {
+    const builtIn =
+      selectedSingVibe === "All Vibes"
+        ? [...singSongs]
+        : singSongs.filter(s => s.vibe === selectedSingVibe);
+    return [...builtIn, ...customSongs];
+  }
+
+  let singSongDeck: SingSongItem[] = shuffleArray(getActiveSongPool(), randomInt);
+  let singTwistDeck: SingTwistItem[] = shuffleArray(singTwists, randomInt);
+
+  function resetSingIdle(): void {
+    singState = {
+      phase: "idle",
+      singerId: null,
+      currentSong: null,
+      currentTwist: null,
+      songRerollsLeft: 1,
+      rollNonce: 0,
+      lastRollScope: "both",
+      performanceNumber: singPerformanceSeq
     };
   }
 
@@ -941,6 +1069,9 @@ export function createGameEngine(options: {
     ) {
       clearTransientTurn();
       resetCarrotIdle();
+    } else if (gameMode === "sing-with-a-twist" && singState && singState.singerId === playerId) {
+      clearTransientTurn();
+      resetSingIdle();
     }
     return players.length !== before;
   }
@@ -952,14 +1083,22 @@ export function createGameEngine(options: {
     if (mode === "kings-game") {
       startKingsDeal();
       carrotState = null;
+      singState = null;
     } else if (mode === "carrot-in-a-box") {
       kingsState = null;
       kingDealAssignments = new Map();
       resetCarrotIdle();
+      singState = null;
+    } else if (mode === "sing-with-a-twist") {
+      kingsState = null;
+      kingDealAssignments = new Map();
+      carrotState = null;
+      resetSingIdle();
     } else {
       kingsState = null;
       kingDealAssignments = new Map();
       carrotState = null;
+      singState = null;
     }
     return true;
   }
@@ -1382,6 +1521,155 @@ export function createGameEngine(options: {
     return finalizeCarrotReveal();
   }
 
+  function setSingVibe(vibe: SingVibe): boolean {
+    if (!(SING_VIBES as readonly string[]).includes(vibe)) return false;
+    selectedSingVibe = vibe;
+    singSongDeck = shuffleArray(getActiveSongPool(), randomInt);
+    return true;
+  }
+
+  function addCustomSong(
+    rawTitle: string,
+    rawArtist = ""
+  ): { ok: boolean; error: string; song: SingSongItem | null } {
+    const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
+    const artist = typeof rawArtist === "string" ? rawArtist.trim().slice(0, 32) : "";
+    if (customSongs.length >= MAX_CUSTOM_SONGS) {
+      return {
+        ok: false,
+        error: `Maximum of ${MAX_CUSTOM_SONGS} custom songs reached.`,
+        song: null
+      };
+    }
+    if (!title) {
+      return { ok: false, error: "Enter a song title before adding.", song: null };
+    }
+    if (title.length > MAX_SONG_TITLE_LENGTH) {
+      return {
+        ok: false,
+        error: `Keep song titles to ${MAX_SONG_TITLE_LENGTH} characters or fewer.`,
+        song: null
+      };
+    }
+    const lower = title.toLowerCase();
+    if (customSongs.some(s => s.title.toLowerCase() === lower)) {
+      return { ok: false, error: `"${title}" is already in your custom song list.`, song: null };
+    }
+    const song: SingSongItem = {
+      id: `custom-song-${customSongSeq++}`,
+      title,
+      artist: artist || "House Pick",
+      vibe: "Custom",
+      era: "Custom"
+    };
+    customSongs = [...customSongs, song];
+    singSongDeck = shuffleArray(getActiveSongPool(), randomInt);
+    return { ok: true, error: "", song };
+  }
+
+  function removeCustomSong(songId: string): boolean {
+    const before = customSongs.length;
+    customSongs = customSongs.filter(s => s.id !== songId);
+    if (customSongs.length !== before) {
+      singSongDeck = shuffleArray(getActiveSongPool(), randomInt);
+      return true;
+    }
+    return false;
+  }
+
+  function drawSingSong(excludeSongId?: string | null): SingSongItem | null {
+    const pool = getActiveSongPool();
+    if (pool.length === 0) return null;
+    if (singSongDeck.length === 0) {
+      singSongDeck = shuffleArray(pool, randomInt);
+    }
+    let next = singSongDeck.pop() ?? null;
+    if (excludeSongId && next && next.id === excludeSongId && pool.length > 1) {
+      if (singSongDeck.length === 0) {
+        singSongDeck = shuffleArray(pool, randomInt);
+      }
+      const alt = singSongDeck.pop() ?? null;
+      singSongDeck.unshift(next);
+      next = alt;
+    }
+    return next;
+  }
+
+  function drawSingTwist(): SingTwistItem | null {
+    if (singTwists.length === 0) return null;
+    if (singTwistDeck.length === 0) {
+      singTwistDeck = shuffleArray(singTwists, randomInt);
+    }
+    return singTwistDeck.pop() ?? null;
+  }
+
+  function pullSingSlotLever(): {
+    ok: boolean;
+    song: SingSongItem | null;
+    twist: SingTwistItem | null;
+    rollNonce: number;
+  } {
+    if (gameMode !== "sing-with-a-twist" || !singState || singState.phase !== "ready-to-pull") {
+      return { ok: false, song: null, twist: null, rollNonce: singState?.rollNonce ?? 0 };
+    }
+    const song = drawSingSong(null);
+    const twist = drawSingTwist();
+    if (!song || !twist) {
+      return { ok: false, song: null, twist: null, rollNonce: singState.rollNonce };
+    }
+    const nextNonce = singState.rollNonce + 1;
+    singState = {
+      ...singState,
+      phase: "rolling",
+      currentSong: song,
+      currentTwist: twist,
+      rollNonce: nextNonce,
+      lastRollScope: "both"
+    };
+    return { ok: true, song, twist, rollNonce: nextNonce };
+  }
+
+  function rerollSingSong(): {
+    ok: boolean;
+    song: SingSongItem | null;
+    rollNonce: number;
+  } {
+    if (
+      gameMode !== "sing-with-a-twist" ||
+      !singState ||
+      singState.phase !== "perform" ||
+      singState.songRerollsLeft <= 0
+    ) {
+      return { ok: false, song: null, rollNonce: singState?.rollNonce ?? 0 };
+    }
+    const nextSong = drawSingSong(singState.currentSong?.id ?? null);
+    if (!nextSong) {
+      return { ok: false, song: null, rollNonce: singState.rollNonce };
+    }
+    turnStats.songRerollsUsed++;
+    const nextNonce = singState.rollNonce + 1;
+    singState = {
+      ...singState,
+      phase: "rolling",
+      currentSong: nextSong,
+      songRerollsLeft: singState.songRerollsLeft - 1,
+      rollNonce: nextNonce,
+      lastRollScope: "song-only"
+    };
+    return { ok: true, song: nextSong, rollNonce: nextNonce };
+  }
+
+  function finishSingSlotRoll(): boolean {
+    if (gameMode !== "sing-with-a-twist" || !singState || singState.phase !== "rolling") {
+      return false;
+    }
+    singState = {
+      ...singState,
+      phase: "perform"
+    };
+    return true;
+  }
+
   function getMinPlayersRequired(): number {
     return gameMode === "kings-game" ? MIN_KINGS_GAME_PLAYERS : MIN_PLAYERS;
   }
@@ -1695,6 +1983,60 @@ export function createGameEngine(options: {
       };
     }
 
+    if (gameMode === "sing-with-a-twist") {
+      if (singState && singState.phase !== "idle") {
+        return { ok: false, error: "Finish the current Sing with a Twist turn before spinning again." };
+      }
+      const slices = buildWheelSlices(players, false, roundNumber);
+      const unplayedIndices = players
+        .map((p, i) => (!p.playedThisRound ? i : -1))
+        .filter(i => i >= 0);
+      const pool = unplayedIndices.length > 0 ? unplayedIndices : slices.map((_, i) => i);
+      const winnerSliceIndex = pool[randomInt(pool.length)];
+      const winnerSlice = slices[winnerSliceIndex];
+      const singer = players[winnerSliceIndex];
+
+      const sliceAngle = 360 / slices.length;
+      const jitterPct = (randomInt(41) - 20) / 100;
+      const targetSliceAngle = (winnerSliceIndex + 0.5 + jitterPct) * sliceAngle;
+      const desiredMod = (360 - (targetSliceAngle % 360) + 360) % 360;
+      const currentMod = ((wheelRotation % 360) + 360) % 360;
+      const deltaMod = (desiredMod - currentMod + 360) % 360;
+      const fullSpins = (7 + randomInt(3)) * 360;
+      wheelRotation += fullSpins + deltaMod;
+
+      clearTransientTurn();
+      activePlayerId = singer.id;
+      singPerformanceSeq++;
+      singState = {
+        phase: "ready-to-pull",
+        singerId: singer.id,
+        currentSong: null,
+        currentTwist: null,
+        songRerollsLeft: 1,
+        rollNonce: 0,
+        lastRollScope: "both",
+        performanceNumber: singPerformanceSeq
+      };
+
+      return {
+        ok: true,
+        winnerSliceIndex,
+        winnerSlice,
+        winner: singer,
+        pronouns: getPronouns(singer.gender),
+        wildcardKind: null,
+        pendingPassFrom: null,
+        sliceAngle,
+        wheelRotation,
+        question: null,
+        challenge: null,
+        remaining: 0,
+        total: 0,
+        reshuffled: false
+      };
+    }
+
     const slices = buildWheelSlices(players, funModes.wildcards, roundNumber);
     const winnerSliceIndex = randomInt(slices.length);
     const winnerSlice = slices[winnerSliceIndex];
@@ -1950,6 +2292,56 @@ export function createGameEngine(options: {
       };
     }
 
+    if (gameMode === "sing-with-a-twist" && singState) {
+      const singerId = singState.singerId ?? activePlayerId;
+      const didSing = outcome === "sing-completed" || outcome === "answered";
+      const usedNoReroll = singState.songRerollsLeft > 0;
+
+      if (didSing) {
+        turnStats.answered++;
+        turnStats.songsCompleted++;
+      } else if (outcome === "penalty") {
+        turnStats.skipped++;
+        turnStats.penaltiesTaken++;
+      } else {
+        turnStats.skipped++;
+      }
+
+      if (singerId) {
+        players = players.map(p => {
+          if (p.id !== singerId) return p;
+          const nextStreak = didSing ? p.stats.currentStreak + 1 : 0;
+          return {
+            ...p,
+            playedThisRound: true,
+            stats: {
+              ...p.stats,
+              answered: p.stats.answered + (didSing ? 1 : 0),
+              songsCompleted: p.stats.songsCompleted + (didSing ? 1 : 0),
+              firstTakeSongs: p.stats.firstTakeSongs + (didSing && usedNoReroll ? 1 : 0),
+              penaltiesTaken: p.stats.penaltiesTaken + (outcome === "penalty" ? 1 : 0),
+              currentStreak: nextStreak,
+              bestStreak: Math.max(p.stats.bestStreak, nextStreak)
+            }
+          };
+        });
+      }
+
+      clearTransientTurn();
+      resetSingIdle();
+      const roundComplete = players.length >= MIN_PLAYERS && players.every(p => p.playedThisRound);
+      const badges = roundComplete && funModes.badges ? computeRoundBadges(players, gameMode) : [];
+
+      return {
+        roundNumber,
+        roundComplete,
+        playedCount: players.filter(p => p.playedThisRound).length,
+        totalPlayers: players.length,
+        turnStats: { ...turnStats },
+        badges
+      };
+    }
+
     if (outcome === "answered") {
       turnStats.answered++;
     } else if (outcome === "challenge-completed") {
@@ -2010,6 +2402,56 @@ export function createGameEngine(options: {
       if (!roundComplete) {
         startKingsDeal();
       }
+      return {
+        roundNumber,
+        roundComplete,
+        playedCount: players.filter(p => p.playedThisRound).length,
+        totalPlayers: players.length,
+        turnStats: { ...turnStats },
+        badges
+      };
+    }
+
+    if (gameMode === "sing-with-a-twist" && singState) {
+      const singerId = singState.singerId ?? activePlayerId;
+      const didSing = outcome === "sing-completed" || outcome === "answered";
+      const usedNoReroll = singState.songRerollsLeft > 0;
+
+      if (didSing) {
+        turnStats.answered++;
+        turnStats.songsCompleted++;
+      } else if (outcome === "penalty") {
+        turnStats.skipped++;
+        turnStats.penaltiesTaken++;
+      } else {
+        turnStats.skipped++;
+      }
+
+      if (singerId) {
+        players = players.map(p => {
+          if (p.id !== singerId) return p;
+          const nextStreak = didSing ? p.stats.currentStreak + 1 : 0;
+          return {
+            ...p,
+            playedThisRound: true,
+            stats: {
+              ...p.stats,
+              answered: p.stats.answered + (didSing ? 1 : 0),
+              songsCompleted: p.stats.songsCompleted + (didSing ? 1 : 0),
+              firstTakeSongs: p.stats.firstTakeSongs + (didSing && usedNoReroll ? 1 : 0),
+              penaltiesTaken: p.stats.penaltiesTaken + (outcome === "penalty" ? 1 : 0),
+              currentStreak: nextStreak,
+              bestStreak: Math.max(p.stats.bestStreak, nextStreak)
+            }
+          };
+        });
+      }
+
+      clearTransientTurn();
+      resetSingIdle();
+      const roundComplete = players.length >= MIN_PLAYERS && players.every(p => p.playedThisRound);
+      const badges = roundComplete && funModes.badges ? computeRoundBadges(players, gameMode) : [];
+
       return {
         roundNumber,
         roundComplete,
@@ -2087,7 +2529,9 @@ export function createGameEngine(options: {
       decreesCompleted: 0,
       carrotDuels: 0,
       carrotSwaps: 0,
-      successfulBluffs: 0
+      successfulBluffs: 0,
+      songsCompleted: 0,
+      songRerollsUsed: 0
     };
     players = players.map(p => ({
       ...p,
@@ -2101,6 +2545,8 @@ export function createGameEngine(options: {
       startKingsDeal();
     } else if (gameMode === "carrot-in-a-box") {
       resetCarrotIdle();
+    } else if (gameMode === "sing-with-a-twist") {
+      resetSingIdle();
     }
     return roundNumber;
   }
@@ -2111,11 +2557,12 @@ export function createGameEngine(options: {
     const pendingPassFrom = players.find(p => p.id === pendingPassFromId) || null;
     const isDualRing = gameMode === "truth-or-dare" || gameMode === "carrot-in-a-box";
     const isKings = gameMode === "kings-game";
+    const isNoWildcard = isDualRing || gameMode === "sing-with-a-twist";
     const wheelSlices = isKings
       ? players.length >= MIN_KINGS_GAME_PLAYERS
         ? buildSecretNumberSlices(players.length - 1)
         : []
-      : buildWheelSlices(players, isDualRing ? false : funModes.wildcards, roundNumber);
+      : buildWheelSlices(players, isNoWildcard ? false : funModes.wildcards, roundNumber);
 
     return {
       gameMode,
@@ -2160,7 +2607,17 @@ export function createGameEngine(options: {
               : null
           }
         : null,
-      carrotTimerSeconds
+      carrotTimerSeconds,
+      singState: singState
+        ? {
+            ...singState,
+            currentSong: singState.currentSong ? { ...singState.currentSong } : null,
+            currentTwist: singState.currentTwist ? { ...singState.currentTwist } : null
+          }
+        : null,
+      selectedSingVibe,
+      customSongs: customSongs.map(s => ({ ...s })),
+      activeSongPoolCount: getActiveSongPool().length
     };
   }
 
@@ -2171,7 +2628,9 @@ export function createGameEngine(options: {
       selectedLevel,
       penaltiesEnabled,
       funModes: { ...funModes },
-      carrotTimerSeconds
+      carrotTimerSeconds,
+      selectedSingVibe,
+      customSongs: customSongs.map(({ title, artist }) => ({ title, artist }))
     };
   }
 
@@ -2185,6 +2644,18 @@ export function createGameEngine(options: {
         }
       }
     }
+    if (typeof saved.selectedSingVibe === "string" && (SING_VIBES as readonly string[]).includes(saved.selectedSingVibe)) {
+      selectedSingVibe = saved.selectedSingVibe as SingVibe;
+    }
+    if (Array.isArray(saved.customSongs)) {
+      customSongs = [];
+      for (const item of saved.customSongs) {
+        if (item && typeof item.title === "string") {
+          addCustomSong(item.title, item.artist);
+        }
+      }
+    }
+    singSongDeck = shuffleArray(getActiveSongPool(), randomInt);
     if (typeof saved.gameMode === "string" && (GAME_MODES as readonly string[]).includes(saved.gameMode)) {
       setGameMode(saved.gameMode as GameMode);
     }
@@ -2221,6 +2692,12 @@ export function createGameEngine(options: {
     lockCarrotBoxes,
     openCarrotBox,
     openAllCarrotBoxes,
+    setSingVibe,
+    addCustomSong,
+    removeCustomSong,
+    pullSingSlotLever,
+    rerollSingSong,
+    finishSingSlotRoll,
     startKingsDeal,
     pickKingSlip,
     confirmKingSlipPeek,

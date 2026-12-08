@@ -63,15 +63,25 @@ Switch to **Carrot in a Box** with 2 to 12 players in Setup or between turns at 
 - **Dynamic Stage Spotlight & Interactive 3D Removable-Lid Boxes:** Once the twin wheel finishes choosing the Bluffer and Swapper, the wheel docks smoothly aside (`mini` sidekick on desktop / compact horizontal dock on mobile) and giant interactive CSS 3D Pop-Arcade boxes take center stage. Everyone looks away while the Bluffer drags Box A's 3D lid upward (or taps) to peek privately at the **Carrot** or hollow **Empty Box**, then snaps the lid shut to start the built-in **Bluff Clock** (`15s` / `30s` / `60s`, default `30s`). While time ticks down, the Swapper can tap **Swap boxes!** and **Swap back!** freely to slide the sealed 3D boxes across the table without opening them, aided by optional **Grill questions** and **Bluff tactics** from `carrotBluffs.json`.
 - **Lock at 0s, pull lids off & Bluff Badges:** When time runs out (or players tap **Lock boxes early**), both 3D boxes lock while still sealed. Players drag each 3D lid upward (or tap) one box at a time for suspense, or click **Pop both lids open**, revealing who holds the carrot (`+1 Carrot`), optionally dealing a harmless forfeit to the empty-box holder when Penalties are On, and awarding **Bluff Badges** (`Carrot Hoarder`, `Master Bluffer`, `Human Lie Detector`, `Crowd Favorite`, `Unbroken Streak`) once everyone faces the boxes.
 
-## How to add questions, penalties, challenges, King dares, or Carrot bluffs
+## Sing with a Twist mode (2-Reel Arcade Slot Machine)
 
-`questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, and `carrotBluffs.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
+Switch to **Sing with a Twist** with 2 to 12 players in Setup or between turns at the table:
+
+- **Singer Wheel -> Stage Spotlight -> 2-Reel Arcade Slot Machine:** Spin the wheel to pick who takes the mic, then watch the wheel dock smoothly aside while a Pop-Arcade **2-Reel Slot Machine** takes center stage. Drag the physical arcade lever downward (or tap) to roll **Reel 1 (Song)** and **Reel 2 (Twist)** with staggered mechanical lock-in.
+- **64 Iconic Hits, Custom Songs & Free Song Re-Roll:** Filter across `All Vibes`, `Pop Anthems`, `Throwbacks`, `Disney & Movies`, or `Karaoke Classics` in Setup, and add up to 30 **Custom Songs** (saved in `localStorage`). Don't know the rolled song? Every singer gets **1 free Re-roll Song** lifeline that re-spins only Reel 1 while keeping the rolled Twist locked.
+- **Crowd Applause, Stage Fright Forfeits & Karaoke Badges:** Tap **Nailed it!** for Group Vote applause and confetti, or **Stage fright!** to draw a harmless forfeit when Penalties are On. Round Complete awards Karaoke Badges (`Showstopper`, `First-Take Pro`, `Crowd Favorite`, `Brave Skipper`, `Unbroken Streak`).
+
+## How to add questions, penalties, challenges, King dares, Carrot bluffs, or Sing decks
+
+`questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, `carrotBluffs.json`, `singSongs.json`, and `singTwists.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
 
 - **Questions (`questions.json`):** `{ "id": "ib-121", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly", "category": "...", "text": "..." }`
 - **Penalties (`penalties.json`):** `{ "id": "pen-049", "type": "physical" | "spoken", "text": "..." }`
 - **Challenges (`challenges.json`):** `{ "id": "ch-025", "category": "Speed Round" | "Storyteller" | "Tabletop Twist" | "Group Play", "text": "..." }`
 - **King Dares (`kingDares.json`):** `{ "id": "kd-033", "players": 1 | 2, "category": "Performance" | "Teamwork" | "Speed" | "Silly", "text": "{A} ... {B} ..." }`
 - **Carrot Bluffs (`carrotBluffs.json`):** `{ "id": "cb-033", "role": "swapper" | "bluffer", "category": "Interrogation" | "Bluff Tactic", "text": "..." }`
+- **Sing Songs (`singSongs.json`):** `{ "id": "ss-065", "title": "...", "artist": "...", "vibe": "Pop Anthems" | "Throwbacks" | "Disney & Movies" | "Karaoke Classics", "era": "2010s" }`
+- **Sing Twists (`singTwists.json`):** `{ "id": "st-041", "category": "Vocal Style" | "Acting & Stage" | "Crowd Play", "title": "...", "text": "..." }`
 
 Keep all entries strictly clean (no insults, indecency, discrimination, trauma, health, religion, politics, money, or sexuality) and avoid em dashes.
 

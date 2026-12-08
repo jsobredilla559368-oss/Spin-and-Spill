@@ -60,12 +60,16 @@ const penaltiesPath = resolve(rootDir, "penalties.json");
 const challengesPath = resolve(rootDir, "challenges.json");
 const kingDaresPath = resolve(rootDir, "kingDares.json");
 const carrotBluffsPath = resolve(rootDir, "carrotBluffs.json");
+const singSongsPath = resolve(rootDir, "singSongs.json");
+const singTwistsPath = resolve(rootDir, "singTwists.json");
 
 const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
 const penalties = JSON.parse(readFileSync(penaltiesPath, "utf8"));
 const challenges = JSON.parse(readFileSync(challengesPath, "utf8"));
 const kingDares = JSON.parse(readFileSync(kingDaresPath, "utf8"));
 const carrotBluffs = JSON.parse(readFileSync(carrotBluffsPath, "utf8"));
+const singSongs = JSON.parse(readFileSync(singSongsPath, "utf8"));
+const singTwists = JSON.parse(readFileSync(singTwistsPath, "utf8"));
 
 const errors = [];
 
@@ -83,6 +87,12 @@ if (!Array.isArray(kingDares)) {
 }
 if (!Array.isArray(carrotBluffs)) {
   errors.push("carrotBluffs.json must be a top-level JSON array.");
+}
+if (!Array.isArray(singSongs)) {
+  errors.push("singSongs.json must be a top-level JSON array.");
+}
+if (!Array.isArray(singTwists)) {
+  errors.push("singTwists.json must be a top-level JSON array.");
 }
 
 // Validate questions
@@ -397,6 +407,117 @@ for (let i = 0; i < cbTokenList.length; i++) {
   }
 }
 
+// Validate singSongs
+const VALID_SONG_VIBES = new Set(["Pop Anthems", "Throwbacks", "Disney & Movies", "Karaoke Classics"]);
+const seenSongIds = new Set();
+const seenSongNorm = new Map();
+const songVibeCounts = {};
+
+for (let i = 0; i < singSongs.length; i++) {
+  const s = singSongs[i];
+  if (!s || typeof s !== "object") {
+    errors.push(`Sing song index ${i} is not an object.`);
+    continue;
+  }
+  for (const key of ["id", "title", "artist", "vibe", "era"]) {
+    if (typeof s[key] !== "string" || s[key].trim().length === 0) {
+      errors.push(`Sing song index ${i} (${s.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (!VALID_SONG_VIBES.has(s.vibe)) {
+    errors.push(`Sing song ${s.id} invalid vibe "${s.vibe}".`);
+  } else {
+    songVibeCounts[s.vibe] = (songVibeCounts[s.vibe] || 0) + 1;
+  }
+  if (seenSongIds.has(s.id)) errors.push(`Duplicate sing song id: ${s.id}`);
+  seenSongIds.add(s.id);
+
+  const combined = `${s.title} ${s.artist}`;
+  if (combined.includes("\u2014") || combined.includes("\u2013")) {
+    errors.push(`Sing song ${s.id} contains forbidden em/en dash.`);
+  }
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = combined.match(rx);
+    if (m) errors.push(`Sing song ${s.id} matched blocked term "${m[0]}": "${combined}"`);
+  }
+  const norm = normalizeText(s.title);
+  if (seenSongNorm.has(norm)) {
+    errors.push(`Exact duplicate sing song title: ${s.id} matches ${seenSongNorm.get(norm)}`);
+  } else {
+    seenSongNorm.set(norm, s.id);
+  }
+}
+
+if (singSongs.length < 48) {
+  errors.push(`Total singSongs ${singSongs.length} is below expected 48.`);
+}
+for (const vibe of VALID_SONG_VIBES) {
+  if ((songVibeCounts[vibe] || 0) < 10) {
+    errors.push(`Sing vibe "${vibe}" has only ${songVibeCounts[vibe] || 0} songs (target >= 10).`);
+  }
+}
+
+// Validate singTwists
+const VALID_TWIST_CATS = new Set(["Vocal Style", "Acting & Stage", "Crowd Play"]);
+const seenTwistIds = new Set();
+const seenTwistNorm = new Map();
+const twistCatCounts = {};
+const twistTokenList = [];
+
+for (let i = 0; i < singTwists.length; i++) {
+  const t = singTwists[i];
+  if (!t || typeof t !== "object") {
+    errors.push(`Sing twist index ${i} is not an object.`);
+    continue;
+  }
+  for (const key of ["id", "category", "title", "text"]) {
+    if (typeof t[key] !== "string" || t[key].trim().length === 0) {
+      errors.push(`Sing twist index ${i} (${t.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (!VALID_TWIST_CATS.has(t.category)) {
+    errors.push(`Sing twist ${t.id} invalid category "${t.category}".`);
+  } else {
+    twistCatCounts[t.category] = (twistCatCounts[t.category] || 0) + 1;
+  }
+  if (seenTwistIds.has(t.id)) errors.push(`Duplicate sing twist id: ${t.id}`);
+  seenTwistIds.add(t.id);
+
+  const combined = `${t.title} ${t.text}`;
+  if (combined.includes("\u2014") || combined.includes("\u2013")) {
+    errors.push(`Sing twist ${t.id} contains forbidden em/en dash.`);
+  }
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = combined.match(rx);
+    if (m) errors.push(`Sing twist ${t.id} matched blocked term "${m[0]}": "${combined}"`);
+  }
+  const norm = normalizeText(t.text);
+  if (seenTwistNorm.has(norm)) {
+    errors.push(`Exact duplicate sing twist text: ${t.id} matches ${seenTwistNorm.get(norm)}`);
+  } else {
+    seenTwistNorm.set(norm, t.id);
+  }
+  twistTokenList.push({ id: t.id, text: t.text, tokens: contentTokens(t.text) });
+}
+
+if (singTwists.length < 30) {
+  errors.push(`Total singTwists ${singTwists.length} is below expected 30.`);
+}
+for (const cat of VALID_TWIST_CATS) {
+  if ((twistCatCounts[cat] || 0) < 8) {
+    errors.push(`Sing twist category "${cat}" has only ${twistCatCounts[cat] || 0} items (target >= 8).`);
+  }
+}
+
+for (let i = 0; i < twistTokenList.length; i++) {
+  for (let j = i + 1; j < twistTokenList.length; j++) {
+    const sim = jaccard(twistTokenList[i].tokens, twistTokenList[j].tokens);
+    if (sim >= 0.72) {
+      errors.push(`Near-duplicate sing twist (${sim.toFixed(2)}) ${twistTokenList[i].id} vs ${twistTokenList[j].id}`);
+    }
+  }
+}
+
 console.log("=== Spin & Know Content Validation Report ===");
 console.log(`Total questions: ${questions.length}`);
 for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
@@ -408,9 +529,11 @@ console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, s
 console.log(`Total challenges: ${challenges.length} | categories (${challengeCats.size}): ${[...challengeCats].join(", ")}`);
 console.log(`Total king dares: ${kingDares.length} (1-player: ${kingSingleCount}, 2-player: ${kingPairCount}) | categories (${kingCats.size}): ${[...kingCats].join(", ")}`);
 console.log(`Total carrot bluffs: ${carrotBluffs.length} (swapper: ${swapperBluffCount}, bluffer: ${blufferTacticCount}) | categories (${carrotCats.size}): ${[...carrotCats].join(", ")}`);
-console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length && seenKIds.size === kingDares.length && seenCbIds.size === carrotBluffs.length ? 0 : "FOUND"}`);
+console.log(`Total sing songs: ${singSongs.length} | vibes (${Object.keys(songVibeCounts).length}): ${Object.entries(songVibeCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
+console.log(`Total sing twists: ${singTwists.length} | categories (${Object.keys(twistCatCounts).length}): ${Object.entries(twistCatCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
+console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length && seenKIds.size === kingDares.length && seenCbIds.size === carrotBluffs.length && seenSongIds.size === singSongs.length && seenTwistIds.size === singTwists.length ? 0 : "FOUND"}`);
 const exactDupes = errors.filter(e => e.startsWith("Exact duplicate") || e.startsWith("Duplicate penalty")).length;
-console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges, ${kingDares.length} king dares, ${carrotBluffs.length} carrot bluffs)`);
+console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges, ${kingDares.length} king dares, ${carrotBluffs.length} carrot bluffs, ${singSongs.length} sing songs, ${singTwists.length} sing twists)`);
 console.log(`Near-duplicate pairs (>= 0.72 Jaccard): ${nearDupes.length}`);
 console.log(`Errors found: ${errors.length}`);
 

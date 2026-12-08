@@ -14,7 +14,7 @@
       ]
     },
     {
-      "source": "/(questions|penalties|challenges|kingDares|carrotBluffs)\\.json",
+      "source": "/(questions|penalties|challenges|kingDares|carrotBluffs|singSongs|singTwists)\\.json",
       "headers": [
         {
           "key": "Cache-Control",
@@ -42,7 +42,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|questions\\.json|penalties\\.json|challenges\\.json|kingDares\\.json|carrotBluffs\\.json).*)",
+      "source": "/((?!assets/|questions\\.json|penalties\\.json|challenges\\.json|kingDares\\.json|carrotBluffs\\.json|singSongs\\.json|singTwists\\.json).*)",
       "destination": "/index.html"
     }
   ]
