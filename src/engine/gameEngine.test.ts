@@ -10,6 +10,7 @@ import {
   createGameEngine,
   getPronouns,
   validatePlayerName,
+  type CarrotBluffItem,
   type ChallengeItem,
   type KingDareItem,
   type PenaltyItem,
@@ -32,6 +33,10 @@ const challenges = JSON.parse(
 const kingDares = JSON.parse(
   readFileSync(resolve(process.cwd(), "kingDares.json"), "utf8")
 ) as KingDareItem[];
+
+const carrotBluffs = JSON.parse(
+  readFileSync(resolve(process.cwd(), "carrotBluffs.json"), "utf8")
+) as CarrotBluffItem[];
 
 describe("Spin & Know gameEngine", () => {
   it("validates required, max-20, unique, and max-12 player names", () => {
@@ -73,6 +78,9 @@ describe("Spin & Know gameEngine", () => {
       timesKing: 0,
       timesCalled: 0,
       kingDaresCompleted: 0,
+      carrotWins: 0,
+      successfulBluffs: 0,
+      successfulReads: 0,
       lovedVotes: 0,
       currentStreak: 0,
       bestStreak: 0
@@ -474,5 +482,108 @@ describe("Spin & Know gameEngine", () => {
 
     // Fair-crown bag ensured all 4 distinct players wore the crown once
     expect(crownedIds.size).toBe(4);
+  });
+
+  it("runs Carrot in a Box end-to-end: twin wheel pairing, private peek, bluff sparks, keep & swap resolution, loser forfeit, and Bluff Badges", () => {
+    let seq = 0;
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      randomInt: max => (seq++) % max
+    });
+
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+    engine.addPlayer("Sam", "Non-binary");
+    expect(engine.setGameMode("carrot-in-a-box")).toBe(true);
+    expect(engine.canStart()).toBe(true);
+
+    const startSnap = engine.getSnapshot();
+    expect(startSnap.wheelSlices.every(s => s.kind === "player")).toBe(true);
+    expect(startSnap.askerSlices).toHaveLength(3);
+    expect(startSnap.carrotState?.phase).toBe("idle");
+
+    const swappersSeen = new Set<string>();
+
+    // Complete 3 duels so all 3 players face the Swapper hot seat once
+    for (let duel = 0; duel < 3; duel++) {
+      const spin = engine.spinWheel();
+      expect(spin.ok).toBe(true);
+      expect(spin.asker).not.toBeNull();
+      expect(spin.winner).not.toBeNull();
+      expect(spin.asker!.id).not.toBe(spin.winner!.id);
+      swappersSeen.add(spin.winner!.id);
+
+      // Cannot spin again mid-duel
+      expect(engine.spinWheel().ok).toBe(false);
+
+      const guardSnap = engine.getSnapshot().carrotState!;
+      expect(guardSnap.phase).toBe("peek-guard");
+      expect(guardSnap.carrotInitialBox === "bluffer" || guardSnap.carrotInitialBox === "swapper").toBe(true);
+
+      // Bluffer privately peeks and closes the lid
+      expect(engine.openCarrotPeek()).toBe(true);
+      expect(engine.getSnapshot().carrotState?.phase).toBe("peek-open");
+      expect(engine.closeCarrotPeek()).toBe(true);
+      expect(engine.getSnapshot().carrotState?.phase).toBe("bluff");
+
+      // Draw a swapper interrogation spark and a bluffer tactic spark
+      const qSpark = engine.drawCarrotBluffSpark("swapper");
+      expect(qSpark?.role).toBe("swapper");
+      const bSpark = engine.drawCarrotBluffSpark("bluffer");
+      expect(bSpark?.role).toBe("bluffer");
+
+      // Alternate Keep and Swap decisions to verify both branches accurately
+      const initialBox = guardSnap.carrotInitialBox!;
+      const shouldSwap = duel === 1;
+      const resolved = engine.resolveCarrotChoice(shouldSwap);
+      expect(resolved.ok).toBe(true);
+      const expectedHolder = shouldSwap
+        ? initialBox === "bluffer"
+          ? "swapper"
+          : "bluffer"
+        : initialBox;
+      expect(resolved.finalCarrotHolder).toBe(expectedHolder);
+      expect(resolved.winner).not.toBeNull();
+      expect(resolved.loser).not.toBeNull();
+      expect(resolved.winner!.id).not.toBe(resolved.loser!.id);
+
+      if (duel === 1) {
+        // Test loser forfeit path
+        const pen = engine.drawPenalty();
+        expect(pen.penalty).not.toBeNull();
+        const res = engine.completeTurn("penalty");
+        expect(res.turnStats.penaltiesTaken).toBe(1);
+        expect(res.roundComplete).toBe(false);
+      } else {
+        engine.beginGroupVote();
+        engine.recordTurnVote({ loved: 2, interesting: 1, wantMore: 0 });
+        const res = engine.completeTurn("carrot-completed");
+        if (duel === 2) {
+          expect(res.roundComplete).toBe(true);
+          expect(res.turnStats.carrotDuels).toBe(3);
+          expect(res.turnStats.carrotSwaps).toBe(1);
+          expect(res.badges.some(b => b.id === "carrot-hoarder")).toBe(true);
+          expect(res.badges.some(b => b.id === "crowd-favorite")).toBe(true);
+        } else {
+          expect(res.roundComplete).toBe(false);
+        }
+      }
+
+      expect(engine.getSnapshot().carrotState?.phase).toBe("idle");
+    }
+
+    expect(swappersSeen.size).toBe(3);
+
+    // Preferences round-trip persists carrot-in-a-box mode
+    const prefs = engine.exportPrefs();
+    expect(prefs.gameMode).toBe("carrot-in-a-box");
+    const restored = createGameEngine({ questions, penalties, challenges, kingDares, carrotBluffs });
+    restored.hydratePrefs(prefs);
+    expect(restored.getSnapshot().gameMode).toBe("carrot-in-a-box");
+    expect(restored.getSnapshot().carrotState?.phase).toBe("idle");
   });
 });

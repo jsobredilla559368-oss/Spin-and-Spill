@@ -5,9 +5,14 @@ import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
 interface TimerRingProps {
   durationSeconds: 30 | 60;
   resetKey: string;
+  expiredMessage?: string;
 }
 
-export function TimerRing({ durationSeconds, resetKey }: TimerRingProps) {
+export function TimerRing({
+  durationSeconds,
+  resetKey,
+  expiredMessage = "Time is up. Answered or can't answer?"
+}: TimerRingProps) {
   const prefersReducedMotion = useReducedMotion();
   const [secondsLeft, setSecondsLeft] = useState<number>(durationSeconds);
   const [isPaused, setIsPaused] = useState(false);
@@ -85,7 +90,7 @@ export function TimerRing({ durationSeconds, resetKey }: TimerRingProps) {
                   : { duration: 0.6, ease: EASE_EDITORIAL }
               }
             >
-              Time is up. Answered or can't answer?
+              {expiredMessage}
             </motion.span>
           ) : (
             <span className="timer-sub">

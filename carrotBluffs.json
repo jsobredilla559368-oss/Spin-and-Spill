@@ -1,0 +1,194 @@
+[
+  {
+    "id": "cb-001",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them to look straight into your eyes and say 'My box is completely empty' without smiling."
+  },
+  {
+    "id": "cb-002",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them to describe the color and size of what is inside their box in five seconds flat."
+  },
+  {
+    "id": "cb-003",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them if they would genuinely be happy keeping their own box right now, and watch their eyebrows."
+  },
+  {
+    "id": "cb-004",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Make them hold their hands flat on the table and answer one yes-or-no question immediately."
+  },
+  {
+    "id": "cb-005",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them to give you their honest advice on whether you should keep or swap, then ask why."
+  },
+  {
+    "id": "cb-006",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Stare silently at them for five full seconds after they speak and see if they rush to add another excuse."
+  },
+  {
+    "id": "cb-007",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them to rate how excited they felt the exact second they opened the lid, on a scale from one to ten."
+  },
+  {
+    "id": "cb-008",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them what they would cook with the carrot if they win this duel."
+  },
+  {
+    "id": "cb-009",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask the rest of the table who they think is bluffing, then watch the Bluffer's reaction."
+  },
+  {
+    "id": "cb-010",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Tell them you are definitely swapping boxes right now and notice whether they look relieved or panicked."
+  },
+  {
+    "id": "cb-011",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Tell them you are definitely keeping your own box and check if they suddenly try harder to persuade you."
+  },
+  {
+    "id": "cb-012",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them to repeat their opening claim word for word in a completely serious news anchor voice."
+  },
+  {
+    "id": "cb-013",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them to promise on their favorite snack that the carrot is in the box they claim."
+  },
+  {
+    "id": "cb-014",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them to tap their box twice and describe what sound they imagine it makes."
+  },
+  {
+    "id": "cb-015",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Ask them which strategy they planned before peeking: telling the truth, bluffing, or double bluffing."
+  },
+  {
+    "id": "cb-016",
+    "role": "swapper",
+    "category": "Interrogation",
+    "text": "Give them only three words left to convince you before you lock in your final choice."
+  },
+  {
+    "id": "cb-017",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Act suspiciously generous and insist they really deserve your box today."
+  },
+  {
+    "id": "cb-018",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Lean back casually, shrug once, and say you genuinely do not care which box you end up with."
+  },
+  {
+    "id": "cb-019",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Tell them the exact truth out loud in the most overly dramatic tone possible so they doubt every word."
+  },
+  {
+    "id": "cb-020",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Pretend you accidentally smiled when peeking, then quickly try to cover your mouth."
+  },
+  {
+    "id": "cb-021",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Deliver a calm, overly polite pitch like a luxury salesperson presenting a prized vegetable."
+  },
+  {
+    "id": "cb-022",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Say 'Wait, I thought I already knew what you were going to pick' and refuse to explain further."
+  },
+  {
+    "id": "cb-023",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Give a tiny disappointed sigh while glancing at your box, then immediately act defensive about it."
+  },
+  {
+    "id": "cb-024",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Offer a handshake deal promising you are being totally honest right now, no tricks at all."
+  },
+  {
+    "id": "cb-025",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Keep a completely stone-faced expression and answer every question with only 'Maybe' or 'Look closer'."
+  },
+  {
+    "id": "cb-026",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Tell them you are definitely trying reverse psychology right now, and let them spiral over which layer you mean."
+  },
+  {
+    "id": "cb-027",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Hug your imaginary box protectively and whisper that they are definitely not getting your carrot."
+  },
+  {
+    "id": "cb-028",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Push your imaginary box forward slowly and announce that you are feeling charitable this round."
+  },
+  {
+    "id": "cb-029",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Compliment their legendary mind-reading instincts so they start second-guessing their first hunch."
+  },
+  {
+    "id": "cb-030",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Deliver your entire argument in a suspenseful movie-trailer voice to rattle their focus."
+  },
+  {
+    "id": "cb-031",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Say 'Go ahead, swap with me, I dare you' while holding unblinking eye contact."
+  },
+  {
+    "id": "cb-032",
+    "role": "bluffer",
+    "category": "Bluff Tactic",
+    "text": "Count down from five on your fingers and calmly warn them not to overthink an easy call."
+  }
+]

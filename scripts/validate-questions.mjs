@@ -59,11 +59,13 @@ const questionsPath = resolve(rootDir, "questions.json");
 const penaltiesPath = resolve(rootDir, "penalties.json");
 const challengesPath = resolve(rootDir, "challenges.json");
 const kingDaresPath = resolve(rootDir, "kingDares.json");
+const carrotBluffsPath = resolve(rootDir, "carrotBluffs.json");
 
 const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
 const penalties = JSON.parse(readFileSync(penaltiesPath, "utf8"));
 const challenges = JSON.parse(readFileSync(challengesPath, "utf8"));
 const kingDares = JSON.parse(readFileSync(kingDaresPath, "utf8"));
+const carrotBluffs = JSON.parse(readFileSync(carrotBluffsPath, "utf8"));
 
 const errors = [];
 
@@ -78,6 +80,9 @@ if (!Array.isArray(challenges)) {
 }
 if (!Array.isArray(kingDares)) {
   errors.push("kingDares.json must be a top-level JSON array.");
+}
+if (!Array.isArray(carrotBluffs)) {
+  errors.push("carrotBluffs.json must be a top-level JSON array.");
 }
 
 // Validate questions
@@ -329,6 +334,69 @@ for (let i = 0; i < kTokenList.length; i++) {
   }
 }
 
+// Validate carrotBluffs
+const seenCbIds = new Set();
+const seenCbNorm = new Map();
+const carrotCats = new Set();
+const cbTokenList = [];
+let swapperBluffCount = 0;
+let blufferTacticCount = 0;
+
+for (let i = 0; i < carrotBluffs.length; i++) {
+  const cb = carrotBluffs[i];
+  if (!cb || typeof cb !== "object") {
+    errors.push(`Carrot bluff index ${i} is not an object.`);
+    continue;
+  }
+  for (const key of ["id", "role", "category", "text"]) {
+    if (typeof cb[key] !== "string" || cb[key].trim().length === 0) {
+      errors.push(`Carrot bluff index ${i} (${cb.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (cb.role !== "swapper" && cb.role !== "bluffer") {
+    errors.push(`Carrot bluff ${cb.id} invalid role "${cb.role}" (expected swapper or bluffer).`);
+  } else if (cb.role === "swapper") {
+    swapperBluffCount++;
+  } else {
+    blufferTacticCount++;
+  }
+
+  if (seenCbIds.has(cb.id)) errors.push(`Duplicate carrot bluff id: ${cb.id}`);
+  seenCbIds.add(cb.id);
+
+  if (cb.text.includes("\u2014") || cb.text.includes("\u2013")) {
+    errors.push(`Carrot bluff ${cb.id} contains forbidden em/en dash.`);
+  }
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = cb.text.match(rx);
+    if (m) errors.push(`Carrot bluff ${cb.id} matched blocked term "${m[0]}": "${cb.text}"`);
+  }
+  const norm = normalizeText(cb.text);
+  if (seenCbNorm.has(norm)) {
+    errors.push(`Exact duplicate carrot bluff text: ${cb.id} matches ${seenCbNorm.get(norm)}`);
+  } else {
+    seenCbNorm.set(norm, cb.id);
+  }
+  carrotCats.add(cb.category);
+  cbTokenList.push({ id: cb.id, text: cb.text, tokens: contentTokens(cb.text) });
+}
+
+if (carrotBluffs.length < 24) {
+  errors.push(`Total carrotBluffs ${carrotBluffs.length} is below expected 24.`);
+}
+if (swapperBluffCount < 10 || blufferTacticCount < 10) {
+  errors.push(`Need balanced swapper (${swapperBluffCount}) and bluffer (${blufferTacticCount}) prompts.`);
+}
+
+for (let i = 0; i < cbTokenList.length; i++) {
+  for (let j = i + 1; j < cbTokenList.length; j++) {
+    const sim = jaccard(cbTokenList[i].tokens, cbTokenList[j].tokens);
+    if (sim >= 0.72) {
+      errors.push(`Near-duplicate carrot bluff (${sim.toFixed(2)}) ${cbTokenList[i].id} vs ${cbTokenList[j].id}`);
+    }
+  }
+}
+
 console.log("=== Spin & Know Content Validation Report ===");
 console.log(`Total questions: ${questions.length}`);
 for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
@@ -339,9 +407,10 @@ for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
 console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, spoken: ${spokenCount})`);
 console.log(`Total challenges: ${challenges.length} | categories (${challengeCats.size}): ${[...challengeCats].join(", ")}`);
 console.log(`Total king dares: ${kingDares.length} (1-player: ${kingSingleCount}, 2-player: ${kingPairCount}) | categories (${kingCats.size}): ${[...kingCats].join(", ")}`);
-console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length && seenKIds.size === kingDares.length ? 0 : "FOUND"}`);
+console.log(`Total carrot bluffs: ${carrotBluffs.length} (swapper: ${swapperBluffCount}, bluffer: ${blufferTacticCount}) | categories (${carrotCats.size}): ${[...carrotCats].join(", ")}`);
+console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length && seenKIds.size === kingDares.length && seenCbIds.size === carrotBluffs.length ? 0 : "FOUND"}`);
 const exactDupes = errors.filter(e => e.startsWith("Exact duplicate") || e.startsWith("Duplicate penalty")).length;
-console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges, ${kingDares.length} king dares)`);
+console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges, ${kingDares.length} king dares, ${carrotBluffs.length} carrot bluffs)`);
 console.log(`Near-duplicate pairs (>= 0.72 Jaccard): ${nearDupes.length}`);
 console.log(`Errors found: ${errors.length}`);
 

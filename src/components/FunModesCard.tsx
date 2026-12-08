@@ -10,7 +10,8 @@ interface FunModesCardProps {
 export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunModesCardProps) {
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
-  const isNonDeck = isTod || isKings;
+  const isCarrot = gameMode === "carrot-in-a-box";
+  const isNonDeck = isTod || isKings || isCarrot;
 
   const toggleItems: Array<{
     key: keyof Pick<FunModesConfig, "wildcards" | "groupVote" | "timer" | "challenges" | "badges">;
@@ -26,11 +27,13 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
       deckOnly: true,
       description: isKings
         ? "Paused in The King's Game so the wheel holds secret numbers only."
-        : isTod
-          ? "Paused in Truth or Dare so both wheel rings stay 100% players."
-          : playerCount < 3
-            ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
-            : "Adds up to 3 Gold wildcard slices alongside equal player slices."
+        : isCarrot
+          ? "Paused in Carrot in a Box so both wheel rings stay 100% players."
+          : isTod
+            ? "Paused in Truth or Dare so both wheel rings stay 100% players."
+            : playerCount < 3
+              ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
+              : "Adds up to 3 Gold wildcard slices alongside equal player slices."
     },
     {
       key: "groupVote",
@@ -53,9 +56,11 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
       deckOnly: true,
       description: isKings
         ? "Paused in The King's Game; use the optional Dare Spark button instead."
-        : isTod
-          ? "Paused in Truth or Dare since players invent prompts live."
-          : "Mixes occasional clean tabletop dares and speed prompts into spins."
+        : isCarrot
+          ? "Paused in Carrot in a Box; use the optional Grill & Bluff prompt buttons instead."
+          : isTod
+            ? "Paused in Truth or Dare since players invent prompts live."
+            : "Mixes occasional clean tabletop dares and speed prompts into spins."
     },
     {
       key: "badges",
@@ -64,9 +69,11 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
       deckOnly: false,
       description: isKings
         ? "Awards Most Called Subject, Fearless Subject, and Crowd Favorite once everyone reigns."
-        : isTod
-          ? "Awards Daredevil, Truth Seeker, Crowd Favorite, and Unbroken Streak at round end."
-          : "Awards end-of-round honors based strictly on real turn counts."
+        : isCarrot
+          ? "Awards Carrot Hoarder, Master Bluffer, and Human Lie Detector once everyone faces the boxes."
+          : isTod
+            ? "Awards Daredevil, Truth Seeker, Crowd Favorite, and Unbroken Streak at round end."
+            : "Awards end-of-round honors based strictly on real turn counts."
     }
   ];
 

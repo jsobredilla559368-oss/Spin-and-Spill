@@ -10,6 +10,8 @@ interface SpinWheelProps {
   activePlayerId: string | null;
   winnerGlowSliceId?: string | null;
   dualRing?: boolean;
+  outerRingLabel?: string;
+  innerRingLabel?: string;
   innerSlices?: readonly WheelSlice[];
   innerTargetRotation?: number;
   activeAskerId?: string | null;
@@ -144,6 +146,8 @@ export function SpinWheel({
   activePlayerId,
   winnerGlowSliceId = null,
   dualRing = false,
+  outerRingLabel = "Outer: Answers",
+  innerRingLabel = "Inner: Asks",
   innerSlices = [],
   innerTargetRotation = 0,
   activeAskerId = null,
@@ -643,8 +647,8 @@ export function SpinWheel({
 
       {dualRing ? (
         <div className="wheel-ring-legend" aria-label="Twin wheel ring guide">
-          <span className="legend-pill is-answer">Outer: Answers</span>
-          <span className="legend-pill is-ask">Inner: Asks</span>
+          <span className="legend-pill is-answer">{outerRingLabel}</span>
+          <span className="legend-pill is-ask">{innerRingLabel}</span>
         </div>
       ) : null}
     </div>

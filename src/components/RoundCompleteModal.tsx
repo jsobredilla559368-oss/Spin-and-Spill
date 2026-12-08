@@ -82,7 +82,9 @@ export function RoundCompleteModal({
             <h2 id="round-dialog-title" className="dialog-title">
               {gameMode === "kings-game"
                 ? "Everyone wore the crown"
-                : "Everyone took a turn"}
+                : gameMode === "carrot-in-a-box"
+                  ? "Everyone faced the boxes"
+                  : "Everyone took a turn"}
             </h2>
             <p id="round-summary-text" className="status-copy">
               {gameMode === "kings-game" ? (
@@ -90,6 +92,14 @@ export function RoundCompleteModal({
                   All {summary.totalPlayers} players reigned as King in Round {summary.roundNumber}.
                   Decrees completed: {summary.turnStats.decreesCompleted}, Refused:{" "}
                   {summary.turnStats.skipped}, Forfeits taken: {summary.turnStats.penaltiesTaken}.
+                </>
+              ) : gameMode === "carrot-in-a-box" ? (
+                <>
+                  All {summary.totalPlayers} players faced the boxes in Round {summary.roundNumber}.
+                  Duels played: {summary.turnStats.carrotDuels}, Box swaps:{" "}
+                  {summary.turnStats.carrotSwaps}, Successful bluffs:{" "}
+                  {summary.turnStats.successfulBluffs}, Forfeits taken:{" "}
+                  {summary.turnStats.penaltiesTaken}.
                 </>
               ) : gameMode === "truth-or-dare" ? (
                 <>

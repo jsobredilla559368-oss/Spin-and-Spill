@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import type {
+  CarrotBoxState,
   ChallengeItem,
   FunModesConfig,
   GameMode,
@@ -17,6 +18,7 @@ import type {
 } from "../engine/gameEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { CardDeck } from "./CardDeck";
+import { CarrotBoxStage } from "./CarrotBoxStage";
 import { KingsGameStage } from "./KingsGameStage";
 import { RoundRail } from "./RoundRail";
 import { SpinWheel } from "./SpinWheel";
@@ -29,6 +31,7 @@ interface PlayStageProps {
   levels: readonly LevelSummary[];
   funModes: FunModesConfig;
   kingsState: KingsGameState | null;
+  carrotState: CarrotBoxState | null;
   roundNumber: number;
   playedCount: number;
   wheelRotation: number;
@@ -67,6 +70,13 @@ interface PlayStageProps {
   onClearKingDareSpark: () => void;
   onRevealCalledNumbers: () => void;
   onKingDareCompleted: () => void;
+  onOpenCarrotPeek: () => void;
+  onCloseCarrotPeek: () => void;
+  onDrawCarrotBluffSpark: (role: "bluffer" | "swapper") => void;
+  onClearCarrotBluffSpark: () => void;
+  onChooseCarrotKeepOrSwap: (swap: boolean) => void;
+  onDealCarrotForfeit: () => void;
+  onContinueAfterCarrotReveal: () => void;
   onGoToSetup: () => void;
   onAssignPassedPlayer: (playerId: string) => void;
   onAnswered: () => void;
@@ -89,6 +99,7 @@ export function PlayStage({
   levels,
   funModes,
   kingsState,
+  carrotState,
   roundNumber,
   playedCount,
   wheelRotation,
@@ -127,6 +138,13 @@ export function PlayStage({
   onClearKingDareSpark,
   onRevealCalledNumbers,
   onKingDareCompleted,
+  onOpenCarrotPeek,
+  onCloseCarrotPeek,
+  onDrawCarrotBluffSpark,
+  onClearCarrotBluffSpark,
+  onChooseCarrotKeepOrSwap,
+  onDealCarrotForfeit,
+  onContinueAfterCarrotReveal,
   onGoToSetup,
   onAssignPassedPlayer,
   onAnswered,
@@ -143,9 +161,13 @@ export function PlayStage({
   const prefersReducedMotion = useReducedMotion();
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
+  const isCarrot = gameMode === "carrot-in-a-box";
+  const isDualRing = isTod || isCarrot;
   const canSpinNow = isKings
     ? Boolean(canStart && kingsState && kingsState.phase === "decree")
-    : canStart;
+    : isCarrot
+      ? Boolean(canStart && (!carrotState || carrotState.phase === "idle"))
+      : canStart;
 
   const spinButtonLabel = isKings
     ? !canStart
@@ -159,13 +181,19 @@ export function PlayStage({
             : kingsState?.phase === "king-reveal"
               ? "Start decree to spin numbers"
               : "Numbers revealed for this decree"
-    : isSpinning
-      ? isTod
-        ? "Spinning rings…"
-        : "Spinning…"
-      : isTod
-        ? "Spin the twin wheel"
-        : "Spin the wheel";
+    : isCarrot
+      ? isSpinning
+        ? "Spinning for Bluffer & Swapper…"
+        : carrotState && carrotState.phase !== "idle"
+          ? "Finish the box duel first"
+          : "Spin for Bluffer & Swapper"
+      : isSpinning
+        ? isTod
+          ? "Spinning rings…"
+          : "Spinning…"
+        : isTod
+          ? "Spin the twin wheel"
+          : "Spin the wheel";
 
   const enterSeq = (delaySec: number) =>
     prefersReducedMotion
@@ -196,11 +224,24 @@ export function PlayStage({
         <div className="play-header-row">
           <h1 id="play-heading" className="play-heading">
             Round {roundNumber}:{" "}
-            {isKings ? "The King's Game" : isTod ? "Spin to pair" : "Spin to deal"}
+            {isKings
+              ? "The King's Game"
+              : isCarrot
+                ? "Carrot in a Box"
+                : isTod
+                  ? "Spin to pair"
+                  : "Spin to deal"}
           </h1>
           <span className="tabular-meta">
             {playedCount} of {players.length}{" "}
-            {isKings ? "reigned as King" : isTod ? "answered" : "players finished"} this round
+            {isKings
+              ? "reigned as King"
+              : isCarrot
+                ? "faced the boxes"
+                : isTod
+                  ? "answered"
+                  : "players finished"}{" "}
+            this round
           </span>
         </div>
         <motion.div
@@ -222,10 +263,12 @@ export function PlayStage({
             playerCount={players.length}
             activePlayerId={activePlayer ? activePlayer.id : null}
             winnerGlowSliceId={winnerGlowSliceId}
-            dualRing={isTod}
+            dualRing={isDualRing}
+            outerRingLabel={isCarrot ? "Outer: Swapper" : "Outer: Answers"}
+            innerRingLabel={isCarrot ? "Inner: Bluffer" : "Inner: Asks"}
             innerSlices={askerSlices}
             innerTargetRotation={innerWheelRotation}
-            activeAskerId={isTod ? (activeAsker ? activeAsker.id : null) : null}
+            activeAskerId={isDualRing && !isSpinning ? (activeAsker ? activeAsker.id : null) : null}
             winnerAskerGlowSliceId={winnerAskerGlowSliceId}
             targetRotation={wheelRotation}
             spinNonce={spinNonce}
@@ -287,6 +330,16 @@ export function PlayStage({
               >
                 <span className="btn-label">King's Game</span>
               </button>
+              <button
+                type="button"
+                id="btn-play-mode-carrot"
+                className="control-pill"
+                aria-pressed={gameMode === "carrot-in-a-box"}
+                disabled={isSpinning}
+                onClick={() => onSelectGameMode("carrot-in-a-box")}
+              >
+                <span className="btn-label">Carrot in a Box</span>
+              </button>
             </div>
           </motion.div>
 
@@ -294,15 +347,23 @@ export function PlayStage({
             <RoundRail
               roundNumber={roundNumber}
               players={players}
-              activePlayerId={isKings ? null : activePlayer ? activePlayer.id : null}
-              activeAskerId={isTod ? (activeAsker ? activeAsker.id : null) : null}
+              activePlayerId={
+                isKings || (isCarrot && isSpinning) ? null : activePlayer ? activePlayer.id : null
+              }
+              activeAskerId={
+                isDualRing && !(isCarrot && isSpinning)
+                  ? activeAsker
+                    ? activeAsker.id
+                    : null
+                  : null
+              }
               kingPlayerId={isKings ? (kingsState?.kingPlayerId ?? null) : null}
               gameMode={gameMode}
               playedCount={playedCount}
             />
           </motion.div>
 
-          {!isTod && !isKings ? (
+          {!isTod && !isKings && !isCarrot ? (
             <motion.div className="levels-block" {...enterSeq(0.46)}>
               <h2 className="section-heading">Intensity level</h2>
               <div id="play-level-grid" className="level-grid" role="group" aria-label="Switch intensity level">
@@ -324,7 +385,7 @@ export function PlayStage({
             </motion.div>
           ) : null}
 
-          {reshuffleMessage && !isTod && !isKings ? (
+          {reshuffleMessage && !isTod && !isKings && !isCarrot ? (
             <div id="reshuffle-banner" className="status-banner" role="status" aria-live="polite">
               {reshuffleMessage}
             </div>
@@ -354,6 +415,27 @@ export function PlayStage({
                 onPenaltyDone={onPenaltyDone}
                 onSwapPenalty={onSwapPenalty}
                 onGoToSetup={onGoToSetup}
+              />
+            ) : isCarrot ? (
+              <CarrotBoxStage
+                players={players}
+                carrotState={carrotState}
+                currentPenalty={currentPenalty}
+                awaitingVote={awaitingVote}
+                isSpinning={isSpinning}
+                penaltiesEnabled={penaltiesEnabled}
+                funModes={funModes}
+                onOpenPeek={onOpenCarrotPeek}
+                onClosePeek={onCloseCarrotPeek}
+                onDrawBluffSpark={onDrawCarrotBluffSpark}
+                onClearBluffSpark={onClearCarrotBluffSpark}
+                onChooseKeepOrSwap={onChooseCarrotKeepOrSwap}
+                onDealForfeit={onDealCarrotForfeit}
+                onContinueAfterReveal={onContinueAfterCarrotReveal}
+                onCompleteVote={onCompleteVote}
+                onSkipVote={onSkipVote}
+                onPenaltyDone={onPenaltyDone}
+                onSwapPenalty={onSwapPenalty}
               />
             ) : (
               <CardDeck

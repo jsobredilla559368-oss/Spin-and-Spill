@@ -55,14 +55,23 @@ Switch to **King's Game** with 3 to 12 players in Setup or at the table:
 - **King's Decree & Secret Numbers Wheel:** Once everyone draws, the King is revealed while all numbers stay secret. The King taps secret numbers manually or spins the **Secret Numbers Wheel** (`#1..#(N-1)`), speaks a dare aloud (with an optional **Need a dare idea?** spark from `kingDares.json`), and flips open who holds the called numbers.
 - **Fair crown rotation & forfeits:** Refusing a decree draws a harmless forfeit from `penalties.json` (when Penalties are On). After each decree, slips reshuffle for a new King until every player has worn the crown once, awarding Royal Round Badges (`Most Called Subject`, `Fearless Subject`, `Crowd Favorite`, `Brave Skipper`, `Unbroken Streak`).
 
-## How to add questions, penalties, challenges, or King dares
+## Carrot in a Box mode (Twin-Wheel Bluffing Duel)
 
-`questions.json`, `penalties.json`, `challenges.json`, and `kingDares.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
+Switch to **Carrot in a Box** with 2 to 12 players in Setup or between turns at the table:
+
+- **Concentric twin wheel pairing:** One spin turns both rings in opposite directions so the inner ring chooses the **Bluffer** (peeks inside Box A first) and the outer ring chooses the **Swapper** (decides Keep or Swap).
+- **Private peek, bluffing debate & optional prompts:** Everyone looks away while the Bluffer privately peeks inside Box A to see whether they hold the **Carrot** or an **Empty Box**, then closes the lid and tries to convince the Swapper live. Players can optionally draw clean **Grill questions** or **Bluff tactics** from `carrotBluffs.json` and use the optional **Timer ring**.
+- **Keep or Swap reveal, forfeits & Bluff Badges:** When the Swapper chooses **Keep my box** or **Swap boxes**, both boxes animate and open dramatically. Whoever ends up holding the carrot wins `+1 Carrot`; the empty-box holder can take a harmless forfeit when Penalties are On. Once every player has faced the boxes at least once, Round Complete awards **Bluff Badges** (`Carrot Hoarder`, `Master Bluffer`, `Human Lie Detector`, `Crowd Favorite`, `Unbroken Streak`).
+
+## How to add questions, penalties, challenges, King dares, or Carrot bluffs
+
+`questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, and `carrotBluffs.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
 
 - **Questions (`questions.json`):** `{ "id": "ib-121", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly", "category": "...", "text": "..." }`
 - **Penalties (`penalties.json`):** `{ "id": "pen-049", "type": "physical" | "spoken", "text": "..." }`
 - **Challenges (`challenges.json`):** `{ "id": "ch-025", "category": "Speed Round" | "Storyteller" | "Tabletop Twist" | "Group Play", "text": "..." }`
 - **King Dares (`kingDares.json`):** `{ "id": "kd-033", "players": 1 | 2, "category": "Performance" | "Teamwork" | "Speed" | "Silly", "text": "{A} ... {B} ..." }`
+- **Carrot Bluffs (`carrotBluffs.json`):** `{ "id": "cb-033", "role": "swapper" | "bluffer", "category": "Interrogation" | "Bluff Tactic", "text": "..." }`
 
 Keep all entries strictly clean (no insults, indecency, discrimination, trauma, health, religion, politics, money, or sexuality) and avoid em dashes.
 

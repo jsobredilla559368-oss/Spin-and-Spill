@@ -1,4 +1,9 @@
-export const GAME_MODES = ["question-deck", "truth-or-dare", "kings-game"] as const;
+export const GAME_MODES = [
+  "question-deck",
+  "truth-or-dare",
+  "kings-game",
+  "carrot-in-a-box"
+] as const;
 
 export const LEVELS = [
   "Ice Breaker",
@@ -29,6 +34,8 @@ export const MAX_NAME_LENGTH = 20;
 export type GameMode = (typeof GAME_MODES)[number];
 export type TruthOrDareChoice = "truth" | "dare";
 export type KingsGamePhase = "draw" | "king-reveal" | "decree" | "act";
+export type CarrotBoxPhase = "idle" | "peek-guard" | "peek-open" | "bluff" | "reveal";
+export type CarrotBoxOwner = "bluffer" | "swapper";
 export type IntensityLevel = (typeof LEVELS)[number];
 export type GenderOption = (typeof GENDERS)[number];
 export type SliceColorKey =
@@ -46,7 +53,8 @@ export type TurnOutcome =
   | "challenge-completed"
   | "truth-completed"
   | "dare-completed"
-  | "king-completed";
+  | "king-completed"
+  | "carrot-completed";
 export type WildcardKind = (typeof WILDCARD_KINDS)[number];
 
 export interface FunModesConfig {
@@ -77,6 +85,9 @@ export interface PlayerStats {
   timesKing: number;
   timesCalled: number;
   kingDaresCompleted: number;
+  carrotWins: number;
+  successfulBluffs: number;
+  successfulReads: number;
   lovedVotes: number;
   currentStreak: number;
   bestStreak: number;
@@ -114,6 +125,26 @@ export interface KingDareItem {
   players: 1 | 2;
   category: string;
   text: string;
+}
+
+export interface CarrotBluffItem {
+  id: string;
+  role: "bluffer" | "swapper";
+  category: string;
+  text: string;
+}
+
+export interface CarrotBoxState {
+  phase: CarrotBoxPhase;
+  blufferId: string | null;
+  swapperId: string | null;
+  carrotInitialBox: CarrotBoxOwner | null;
+  swapperChoseSwap: boolean | null;
+  finalCarrotHolder: CarrotBoxOwner | null;
+  winnerId: string | null;
+  loserId: string | null;
+  currentBluffSpark: CarrotBluffItem | null;
+  duelNumber: number;
 }
 
 export interface KingSlip {
@@ -169,6 +200,9 @@ export interface RoundStats {
   truthsCompleted: number;
   daresCompleted: number;
   decreesCompleted: number;
+  carrotDuels: number;
+  carrotSwaps: number;
+  successfulBluffs: number;
 }
 
 export interface VoteCounts {
@@ -263,6 +297,7 @@ export interface GameSnapshot {
   turnStats: RoundStats;
   levels: LevelSummary[];
   kingsState: KingsGameState | null;
+  carrotState: CarrotBoxState | null;
 }
 
 export interface SavedPreferences {
@@ -294,6 +329,9 @@ function emptyPlayerStats(): PlayerStats {
     timesKing: 0,
     timesCalled: 0,
     kingDaresCompleted: 0,
+    carrotWins: 0,
+    successfulBluffs: 0,
+    successfulReads: 0,
     lovedVotes: 0,
     currentStreak: 0,
     bestStreak: 0
@@ -597,6 +635,45 @@ export function computeRoundBadges(
     return badges;
   }
 
+  if (gameMode === "carrot-in-a-box") {
+    addTopBadge(
+      "carrot-hoarder",
+      "Carrot Hoarder",
+      p => p.stats.carrotWins,
+      1,
+      v => `${v} ${v === 1 ? "carrot" : "carrots"}`
+    );
+    addTopBadge(
+      "master-bluffer",
+      "Master Bluffer",
+      p => p.stats.successfulBluffs,
+      1,
+      v => `${v} ${v === 1 ? "bluff" : "bluffs"}`
+    );
+    addTopBadge(
+      "lie-detector",
+      "Human Lie Detector",
+      p => p.stats.successfulReads,
+      1,
+      v => `${v} ${v === 1 ? "read" : "reads"}`
+    );
+    addTopBadge(
+      "crowd-favorite",
+      "Crowd Favorite",
+      p => p.stats.lovedVotes,
+      1,
+      v => `${v} loved votes`
+    );
+    addTopBadge(
+      "unbroken-streak",
+      "Unbroken Streak",
+      p => p.stats.bestStreak,
+      2,
+      v => `${v} in a row`
+    );
+    return badges;
+  }
+
   addTopBadge(
     "most-open",
     "Most Open",
@@ -638,6 +715,7 @@ export function createGameEngine(options: {
   penalties?: readonly PenaltyItem[];
   challenges?: readonly ChallengeItem[];
   kingDares?: readonly KingDareItem[];
+  carrotBluffs?: readonly CarrotBluffItem[];
   randomInt?: (max: number) => number;
 } = {}) {
   const {
@@ -645,6 +723,7 @@ export function createGameEngine(options: {
     penalties = [],
     challenges = [],
     kingDares = [],
+    carrotBluffs = [],
     randomInt = defaultRandomInt
   } = options;
 
@@ -684,12 +763,35 @@ export function createGameEngine(options: {
     challengesCompleted: 0,
     truthsCompleted: 0,
     daresCompleted: 0,
-    decreesCompleted: 0
+    decreesCompleted: 0,
+    carrotDuels: 0,
+    carrotSwaps: 0,
+    successfulBluffs: 0
   };
 
   let kingsState: KingsGameState | null = null;
   let kingDealAssignments = new Map<string, { role: "king" | "number"; secretNumber: number | null }>();
   let kingDecreeSeq = 0;
+
+  let carrotState: CarrotBoxState | null = null;
+  let carrotDuelSeq = 0;
+  let lastCarrotPair: { blufferId: string; swapperId: string } | null = null;
+  let carrotBluffDeck = shuffleArray(carrotBluffs, randomInt);
+
+  function resetCarrotIdle(): void {
+    carrotState = {
+      phase: "idle",
+      blufferId: null,
+      swapperId: null,
+      carrotInitialBox: null,
+      swapperChoseSwap: null,
+      finalCarrotHolder: null,
+      winnerId: null,
+      loserId: null,
+      currentBluffSpark: null,
+      duelNumber: carrotDuelSeq
+    };
+  }
 
   let kingSingleDeck = shuffleArray(
     kingDares.filter(d => d.players === 1),
@@ -807,9 +909,22 @@ export function createGameEngine(options: {
     if (lastTodPair && (lastTodPair.askerId === playerId || lastTodPair.answererId === playerId)) {
       lastTodPair = null;
     }
+    if (
+      lastCarrotPair &&
+      (lastCarrotPair.blufferId === playerId || lastCarrotPair.swapperId === playerId)
+    ) {
+      lastCarrotPair = null;
+    }
     if (gameMode === "kings-game") {
       clearTransientTurn();
       startKingsDeal();
+    } else if (
+      gameMode === "carrot-in-a-box" &&
+      carrotState &&
+      (carrotState.blufferId === playerId || carrotState.swapperId === playerId)
+    ) {
+      clearTransientTurn();
+      resetCarrotIdle();
     }
     return players.length !== before;
   }
@@ -820,9 +935,15 @@ export function createGameEngine(options: {
     clearTransientTurn();
     if (mode === "kings-game") {
       startKingsDeal();
+      carrotState = null;
+    } else if (mode === "carrot-in-a-box") {
+      kingsState = null;
+      kingDealAssignments = new Map();
+      resetCarrotIdle();
     } else {
       kingsState = null;
       kingDealAssignments = new Map();
+      carrotState = null;
     }
     return true;
   }
@@ -993,6 +1114,140 @@ export function createGameEngine(options: {
     truthOrDareChoice = choice;
     currentPenalty = null;
     return true;
+  }
+
+  function openCarrotPeek(): boolean {
+    if (gameMode !== "carrot-in-a-box" || !carrotState || carrotState.phase !== "peek-guard") {
+      return false;
+    }
+    carrotState = {
+      ...carrotState,
+      phase: "peek-open"
+    };
+    return true;
+  }
+
+  function closeCarrotPeek(): boolean {
+    if (gameMode !== "carrot-in-a-box" || !carrotState || carrotState.phase !== "peek-open") {
+      return false;
+    }
+    carrotState = {
+      ...carrotState,
+      phase: "bluff"
+    };
+    return true;
+  }
+
+  function drawCarrotBluffSpark(roleFilter?: "bluffer" | "swapper"): CarrotBluffItem | null {
+    if (gameMode !== "carrot-in-a-box" || !carrotState || carrotState.phase !== "bluff") {
+      return null;
+    }
+    const matchingPool = roleFilter
+      ? carrotBluffs.filter(item => item.role === roleFilter)
+      : carrotBluffs;
+    if (matchingPool.length === 0) return null;
+
+    if (roleFilter) {
+      let idx = carrotBluffDeck.findIndex(item => item.role === roleFilter);
+      if (idx === -1) {
+        carrotBluffDeck = shuffleArray(carrotBluffs, randomInt);
+        idx = carrotBluffDeck.findIndex(item => item.role === roleFilter);
+      }
+      const chosen = idx >= 0 ? carrotBluffDeck.splice(idx, 1)[0] : null;
+      carrotState = { ...carrotState, currentBluffSpark: chosen };
+      return chosen;
+    }
+
+    if (carrotBluffDeck.length === 0) {
+      carrotBluffDeck = shuffleArray(carrotBluffs, randomInt);
+    }
+    const chosen = carrotBluffDeck.pop() ?? null;
+    carrotState = { ...carrotState, currentBluffSpark: chosen };
+    return chosen;
+  }
+
+  function clearCarrotBluffSpark(): void {
+    if (!carrotState) return;
+    carrotState = { ...carrotState, currentBluffSpark: null };
+  }
+
+  function resolveCarrotChoice(swap: boolean): {
+    ok: boolean;
+    finalCarrotHolder: CarrotBoxOwner | null;
+    winner: Player | null;
+    loser: Player | null;
+    blufferWon: boolean;
+  } {
+    if (
+      gameMode !== "carrot-in-a-box" ||
+      !carrotState ||
+      carrotState.phase !== "bluff" ||
+      !carrotState.carrotInitialBox ||
+      !carrotState.blufferId ||
+      !carrotState.swapperId
+    ) {
+      return { ok: false, finalCarrotHolder: null, winner: null, loser: null, blufferWon: false };
+    }
+
+    const initial = carrotState.carrotInitialBox;
+    const finalHolder: CarrotBoxOwner = swap
+      ? initial === "bluffer"
+        ? "swapper"
+        : "bluffer"
+      : initial;
+
+    const winnerId = finalHolder === "bluffer" ? carrotState.blufferId : carrotState.swapperId;
+    const loserId = finalHolder === "bluffer" ? carrotState.swapperId : carrotState.blufferId;
+    const blufferWon = finalHolder === "bluffer";
+
+    turnStats.carrotDuels++;
+    if (swap) turnStats.carrotSwaps++;
+    if (blufferWon) turnStats.successfulBluffs++;
+
+    players = players.map(p => {
+      if (p.id === winnerId) {
+        const nextStreak = p.stats.currentStreak + 1;
+        return {
+          ...p,
+          stats: {
+            ...p.stats,
+            carrotWins: p.stats.carrotWins + 1,
+            successfulBluffs: p.stats.successfulBluffs + (blufferWon ? 1 : 0),
+            successfulReads: p.stats.successfulReads + (!blufferWon ? 1 : 0),
+            currentStreak: nextStreak,
+            bestStreak: Math.max(p.stats.bestStreak, nextStreak)
+          }
+        };
+      }
+      if (p.id === loserId) {
+        return {
+          ...p,
+          stats: {
+            ...p.stats,
+            currentStreak: 0
+          }
+        };
+      }
+      return p;
+    });
+
+    carrotState = {
+      ...carrotState,
+      phase: "reveal",
+      swapperChoseSwap: swap,
+      finalCarrotHolder: finalHolder,
+      winnerId,
+      loserId,
+      currentBluffSpark: null
+    };
+
+    return {
+      ok: true,
+      finalCarrotHolder: finalHolder,
+      winner: players.find(p => p.id === winnerId) ?? null,
+      loser: players.find(p => p.id === loserId) ?? null,
+      blufferWon
+    };
   }
 
   function getMinPlayersRequired(): number {
@@ -1221,6 +1476,90 @@ export function createGameEngine(options: {
       };
     }
 
+    if (gameMode === "carrot-in-a-box") {
+      if (carrotState && carrotState.phase !== "idle") {
+        return { ok: false, error: "Finish the current Carrot in a Box duel before spinning again." };
+      }
+
+      const slices = buildWheelSlices(players, false, roundNumber);
+      const sliceAngle = 360 / slices.length;
+
+      const unplayedIndices = players
+        .map((p, i) => (!p.playedThisRound ? i : -1))
+        .filter(i => i >= 0);
+      const swapperPool = unplayedIndices.length > 0 ? unplayedIndices : slices.map((_, i) => i);
+      const swapperIndex = swapperPool[randomInt(swapperPool.length)];
+      const swapper = players[swapperIndex];
+
+      const rawBlufferCandidates = slices.map((_, i) => i).filter(i => i !== swapperIndex);
+      const nonRepeating =
+        players.length >= 3 && lastCarrotPair
+          ? rawBlufferCandidates.filter(
+              i => !(players[i].id === lastCarrotPair!.blufferId && swapper.id === lastCarrotPair!.swapperId)
+            )
+          : rawBlufferCandidates;
+      const blufferCandidates = nonRepeating.length > 0 ? nonRepeating : rawBlufferCandidates;
+      const blufferIndex = blufferCandidates[randomInt(blufferCandidates.length)];
+      const bluffer = players[blufferIndex];
+
+      const jitterPct = (randomInt(41) - 20) / 100;
+      const targetSliceAngle = (swapperIndex + 0.5 + jitterPct) * sliceAngle;
+      const desiredMod = (360 - (targetSliceAngle % 360) + 360) % 360;
+      const currentMod = ((wheelRotation % 360) + 360) % 360;
+      const deltaMod = (desiredMod - currentMod + 360) % 360;
+      const fullSpins = (7 + randomInt(3)) * 360;
+      wheelRotation += fullSpins + deltaMod;
+
+      const innerJitterPct = (randomInt(41) - 20) / 100;
+      const targetInnerAngle = (blufferIndex + 0.5 + innerJitterPct) * sliceAngle;
+      const desiredInnerMod = (360 - (targetInnerAngle % 360) + 360) % 360;
+      const currentInnerMod = ((innerWheelRotation % 360) + 360) % 360;
+      const ccwDeltaMod = (currentInnerMod - desiredInnerMod + 360) % 360;
+      const innerFullSpins = (5 + randomInt(3)) * 360;
+      innerWheelRotation -= innerFullSpins + ccwDeltaMod;
+
+      clearTransientTurn();
+      activePlayerId = swapper.id;
+      activeAskerId = bluffer.id;
+      lastCarrotPair = { blufferId: bluffer.id, swapperId: swapper.id };
+      carrotDuelSeq++;
+      const carrotInitialBox: CarrotBoxOwner = randomInt(2) === 0 ? "bluffer" : "swapper";
+
+      carrotState = {
+        phase: "peek-guard",
+        blufferId: bluffer.id,
+        swapperId: swapper.id,
+        carrotInitialBox,
+        swapperChoseSwap: null,
+        finalCarrotHolder: null,
+        winnerId: null,
+        loserId: null,
+        currentBluffSpark: null,
+        duelNumber: carrotDuelSeq
+      };
+
+      return {
+        ok: true,
+        winnerSliceIndex: swapperIndex,
+        winnerSlice: slices[swapperIndex],
+        winner: swapper,
+        askerSliceIndex: blufferIndex,
+        askerSlice: slices[blufferIndex],
+        asker: bluffer,
+        pronouns: getPronouns(swapper.gender),
+        wildcardKind: null,
+        pendingPassFrom: null,
+        sliceAngle,
+        wheelRotation,
+        innerWheelRotation,
+        question: null,
+        challenge: null,
+        remaining: 0,
+        total: 0,
+        reshuffled: false
+      };
+    }
+
     const slices = buildWheelSlices(players, funModes.wildcards, roundNumber);
     const winnerSliceIndex = randomInt(slices.length);
     const winnerSlice = slices[winnerSliceIndex];
@@ -1416,6 +1755,18 @@ export function createGameEngine(options: {
       awaitingVote = false;
       return;
     }
+    if (gameMode === "carrot-in-a-box" && carrotState && loved > 0) {
+      const targetId = carrotState.winnerId ?? carrotState.blufferId ?? activePlayerId;
+      if (targetId) {
+        players = players.map(p =>
+          p.id === targetId
+            ? { ...p, stats: { ...p.stats, lovedVotes: p.stats.lovedVotes + loved } }
+            : p
+        );
+      }
+      awaitingVote = false;
+      return;
+    }
     if (activePlayerId && loved > 0) {
       players = players.map(p =>
         p.id === activePlayerId
@@ -1427,6 +1778,43 @@ export function createGameEngine(options: {
   }
 
   function completeTurn(outcome: TurnOutcome): TurnCompletionResult {
+    if (gameMode === "carrot-in-a-box" && carrotState) {
+      const swapperId = carrotState.swapperId ?? activePlayerId;
+      const loserId = carrotState.loserId;
+      if (outcome === "penalty") {
+        turnStats.penaltiesTaken++;
+      }
+
+      players = players.map(p => {
+        const isSwapper = p.id === swapperId;
+        const isLoser = p.id === loserId;
+        if (!isSwapper && !isLoser) return p;
+        return {
+          ...p,
+          playedThisRound: isSwapper ? true : p.playedThisRound,
+          stats: {
+            ...p.stats,
+            penaltiesTaken:
+              p.stats.penaltiesTaken + (isLoser && outcome === "penalty" ? 1 : 0)
+          }
+        };
+      });
+
+      clearTransientTurn();
+      resetCarrotIdle();
+      const roundComplete = players.length >= MIN_PLAYERS && players.every(p => p.playedThisRound);
+      const badges = roundComplete && funModes.badges ? computeRoundBadges(players, gameMode) : [];
+
+      return {
+        roundNumber,
+        roundComplete,
+        playedCount: players.filter(p => p.playedThisRound).length,
+        totalPlayers: players.length,
+        turnStats: { ...turnStats },
+        badges
+      };
+    }
+
     if (outcome === "answered") {
       turnStats.answered++;
     } else if (outcome === "challenge-completed") {
@@ -1561,7 +1949,10 @@ export function createGameEngine(options: {
       challengesCompleted: 0,
       truthsCompleted: 0,
       daresCompleted: 0,
-      decreesCompleted: 0
+      decreesCompleted: 0,
+      carrotDuels: 0,
+      carrotSwaps: 0,
+      successfulBluffs: 0
     };
     players = players.map(p => ({
       ...p,
@@ -1569,9 +1960,12 @@ export function createGameEngine(options: {
       stats: emptyPlayerStats()
     }));
     lastTodPair = null;
+    lastCarrotPair = null;
     clearTransientTurn();
     if (gameMode === "kings-game") {
       startKingsDeal();
+    } else if (gameMode === "carrot-in-a-box") {
+      resetCarrotIdle();
     }
     return roundNumber;
   }
@@ -1580,19 +1974,19 @@ export function createGameEngine(options: {
     const activePlayer = players.find(p => p.id === activePlayerId) || null;
     const activeAsker = players.find(p => p.id === activeAskerId) || null;
     const pendingPassFrom = players.find(p => p.id === pendingPassFromId) || null;
-    const isTod = gameMode === "truth-or-dare";
+    const isDualRing = gameMode === "truth-or-dare" || gameMode === "carrot-in-a-box";
     const isKings = gameMode === "kings-game";
     const wheelSlices = isKings
       ? players.length >= MIN_KINGS_GAME_PLAYERS
         ? buildSecretNumberSlices(players.length - 1)
         : []
-      : buildWheelSlices(players, isTod ? false : funModes.wildcards, roundNumber);
+      : buildWheelSlices(players, isDualRing ? false : funModes.wildcards, roundNumber);
 
     return {
       gameMode,
       players: players.map(p => ({ ...p, stats: { ...p.stats } })),
       wheelSlices,
-      askerSlices: isTod ? buildWheelSlices(players, false, roundNumber) : [],
+      askerSlices: isDualRing ? buildWheelSlices(players, false, roundNumber) : [],
       selectedLevel,
       penaltiesEnabled,
       funModes: { ...funModes },
@@ -1620,6 +2014,14 @@ export function createGameEngine(options: {
             ...kingsState,
             slips: kingsState.slips.map(s => ({ ...s })),
             calledNumbers: [...kingsState.calledNumbers]
+          }
+        : null,
+      carrotState: carrotState
+        ? {
+            ...carrotState,
+            currentBluffSpark: carrotState.currentBluffSpark
+              ? { ...carrotState.currentBluffSpark }
+              : null
           }
         : null
     };
@@ -1665,6 +2067,11 @@ export function createGameEngine(options: {
     canStart,
     setGameMode,
     chooseTruthOrDare,
+    openCarrotPeek,
+    closeCarrotPeek,
+    drawCarrotBluffSpark,
+    clearCarrotBluffSpark,
+    resolveCarrotChoice,
     startKingsDeal,
     pickKingSlip,
     confirmKingSlipPeek,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
 import {
   createGameEngine,
+  type CarrotBluffItem,
   type ChallengeItem,
   type FunModesConfig,
   type GameMode,
@@ -37,6 +38,7 @@ interface StoredState extends Partial<SavedPreferences> {
   tourCompleted?: boolean;
   todTourCompleted?: boolean;
   kingsTourCompleted?: boolean;
+  carrotTourCompleted?: boolean;
 }
 
 const SETUP_DECK_TOUR_STEPS: readonly TourStep[] = [
@@ -274,6 +276,82 @@ const PLAY_KINGS_TOUR_STEPS: readonly TourStep[] = [
   }
 ];
 
+const SETUP_CARROT_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "setup-carrot-mode",
+    selector: "#setup-mode-grid",
+    label: "Carrot in a Box",
+    title: "Classic bluffing showdown",
+    body: "You picked Carrot in a Box: two sealed boxes, one hidden carrot, and pure tabletop bluffing. Switch modes anytime here."
+  },
+  {
+    id: "setup-carrot-players",
+    selector: "#player-form",
+    label: "Carrot in a Box",
+    title: "Seat 2 to 12 friends",
+    body: "Works great head-to-head with 2 friends or around a full party table of up to 12 players."
+  },
+  {
+    id: "setup-carrot-rules",
+    selector: "#carrot-rules-card",
+    label: "Carrot in a Box",
+    title: "How each duel plays",
+    body: "The Bluffer peeks privately inside Box A, then convinces the Swapper to keep Box B or swap boxes. Whoever ends up with the carrot wins!"
+  },
+  {
+    id: "setup-carrot-fun-modes",
+    selector: ".fun-modes-block",
+    label: "Carrot in a Box",
+    title: "Active bluff rules",
+    body: "Timer ring (bluff clock), Group vote, and Bluff Badges stay active. Question-deck wildcards and challenges pause automatically."
+  },
+  {
+    id: "setup-carrot-preview",
+    selector: ".showcase-panel",
+    label: "Carrot in a Box",
+    title: "Bluffer vs. Swapper wheel",
+    body: "Inner ring picks the Bluffer (peeks first) and outer ring picks the Swapper (decides Keep or Swap) in one twin-ring spin."
+  },
+  {
+    id: "setup-carrot-penalties",
+    selector: "#btn-toggle-penalties",
+    label: "Header",
+    title: "Empty-box forfeits & Guide",
+    body: "Leave Penalties On so whoever ends up with the empty box can draw a harmless forfeit, or tap Guide up top anytime."
+  }
+];
+
+const PLAY_CARROT_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "play-carrot-mode",
+    selector: "#play-mode-switch",
+    label: "Carrot in a Box",
+    title: "Switch modes between duels",
+    body: "Jump between all four party modes anytime between spins without losing your player roster."
+  },
+  {
+    id: "play-carrot-wheel",
+    selector: ".wheel-stage-box",
+    label: "Carrot in a Box",
+    title: "Spin for Bluffer & Swapper",
+    body: "One spin turns both rings in opposite directions: inner ring picks the Bluffer who peeks inside Box A, and outer ring picks the Swapper."
+  },
+  {
+    id: "play-carrot-deck",
+    selector: ".deck-slot",
+    label: "Carrot in a Box",
+    title: "Peek, bluff, and swap!",
+    body: "Pass the screen so only the Bluffer peeks, close the lid, use optional Grill or Bluff prompts during the debate, then choose Keep or Swap to open both boxes."
+  },
+  {
+    id: "play-carrot-rail",
+    selector: ".round-rail",
+    label: "Carrot in a Box",
+    title: "Track the bluff round",
+    body: "See who is bluffing and who is deciding this duel. Once every friend faces the boxes at least once, Round Complete awards Carrot Wins and Bluff Badges."
+  }
+];
+
 function readStorage(): StoredState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -338,6 +416,9 @@ export function App() {
   const [kingsTourCompleted, setKingsTourCompleted] = useState<boolean>(() =>
     Boolean(initialStorage.current?.kingsTourCompleted)
   );
+  const [carrotTourCompleted, setCarrotTourCompleted] = useState<boolean>(() =>
+    Boolean(initialStorage.current?.carrotTourCompleted)
+  );
   const [isTourOpen, setIsTourOpen] = useState(false);
   const tourTimerRef = useRef<number | null>(null);
   const [confetti, setConfetti] = useState<{ key: number; intensity: "win" | "round" }>({
@@ -382,9 +463,17 @@ export function App() {
       soundLevel,
       tourCompleted,
       todTourCompleted,
-      kingsTourCompleted
+      kingsTourCompleted,
+      carrotTourCompleted
     });
-  }, [theme, soundLevel, tourCompleted, todTourCompleted, kingsTourCompleted]);
+  }, [
+    theme,
+    soundLevel,
+    tourCompleted,
+    todTourCompleted,
+    kingsTourCompleted,
+    carrotTourCompleted
+  ]);
 
   useEffect(() => {
     if (!engineRef.current) return;
@@ -395,9 +484,17 @@ export function App() {
       soundLevel,
       tourCompleted,
       todTourCompleted,
-      kingsTourCompleted
+      kingsTourCompleted,
+      carrotTourCompleted
     });
-  }, [theme, soundLevel, tourCompleted, todTourCompleted, kingsTourCompleted]);
+  }, [
+    theme,
+    soundLevel,
+    tourCompleted,
+    todTourCompleted,
+    kingsTourCompleted,
+    carrotTourCompleted
+  ]);
 
   const loadDeck = useCallback(async (stayOnIntro = true) => {
     setIsDeckLoading(true);
@@ -406,32 +503,37 @@ export function App() {
       setScreen("intro");
     }
     try {
-      const [qRes, pRes, cRes, kRes] = await Promise.all([
+      const [qRes, pRes, cRes, kRes, cbRes] = await Promise.all([
         fetch("/questions.json", { cache: "no-store" }),
         fetch("/penalties.json", { cache: "no-store" }),
         fetch("/challenges.json", { cache: "no-store" }),
-        fetch("/kingDares.json", { cache: "no-store" })
+        fetch("/kingDares.json", { cache: "no-store" }),
+        fetch("/carrotBluffs.json", { cache: "no-store" })
       ]);
-      if (!qRes.ok || !pRes.ok || !cRes.ok || !kRes.ok) {
-        throw new Error(`HTTP ${qRes.status} / ${pRes.status} / ${cRes.status} / ${kRes.status}`);
+      if (!qRes.ok || !pRes.ok || !cRes.ok || !kRes.ok || !cbRes.ok) {
+        throw new Error(
+          `HTTP ${qRes.status} / ${pRes.status} / ${cRes.status} / ${kRes.status} / ${cbRes.status}`
+        );
       }
-      const [questions, penalties, challenges, kingDares] = (await Promise.all([
+      const [questions, penalties, challenges, kingDares, carrotBluffs] = (await Promise.all([
         qRes.json(),
         pRes.json(),
         cRes.json(),
-        kRes.json()
-      ])) as [QuestionItem[], PenaltyItem[], ChallengeItem[], KingDareItem[]];
+        kRes.json(),
+        cbRes.json()
+      ])) as [QuestionItem[], PenaltyItem[], ChallengeItem[], KingDareItem[], CarrotBluffItem[]];
 
       if (
         !Array.isArray(questions) ||
         !Array.isArray(penalties) ||
         !Array.isArray(challenges) ||
-        !Array.isArray(kingDares)
+        !Array.isArray(kingDares) ||
+        !Array.isArray(carrotBluffs)
       ) {
         throw new Error("A deck JSON file is not a valid JSON array.");
       }
 
-      const eng = createGameEngine({ questions, penalties, challenges, kingDares });
+      const eng = createGameEngine({ questions, penalties, challenges, kingDares, carrotBluffs });
       if (initialStorage.current) {
         eng.hydratePrefs(initialStorage.current);
       }
@@ -480,6 +582,9 @@ export function App() {
     if (screen === "play" && snapshot?.gameMode === "kings-game") {
       setKingsTourCompleted(true);
     }
+    if (screen === "play" && snapshot?.gameMode === "carrot-in-a-box") {
+      setCarrotTourCompleted(true);
+    }
   }, [screen, snapshot?.gameMode]);
 
   const handleSelectGameMode = (mode: GameMode) => {
@@ -495,7 +600,8 @@ export function App() {
     if (
       screen === "play" &&
       ((mode === "truth-or-dare" && !todTourCompleted) ||
-        (mode === "kings-game" && !kingsTourCompleted))
+        (mode === "kings-game" && !kingsTourCompleted) ||
+        (mode === "carrot-in-a-box" && !carrotTourCompleted))
     ) {
       if (tourTimerRef.current !== null) {
         window.clearTimeout(tourTimerRef.current);
@@ -596,9 +702,15 @@ export function App() {
           `Secret Numbers Wheel landed on Number ${spin.pickedSecretNumber}.`
         );
       } else if (spin.asker && spin.winner) {
-        setLiveAnnouncement(
-          `${spin.asker.name} asks ${spin.winner.name}. ${spin.winner.name}, choose Truth or Dare.`
-        );
+        if (engineRef.current?.getSnapshot().gameMode === "carrot-in-a-box") {
+          setLiveAnnouncement(
+            `${spin.asker.name} is the Bluffer and ${spin.winner.name} is the Swapper. Pass the screen to ${spin.asker.name} to peek privately.`
+          );
+        } else {
+          setLiveAnnouncement(
+            `${spin.asker.name} asks ${spin.winner.name}. ${spin.winner.name}, choose Truth or Dare.`
+          );
+        }
       } else if (spin.wildcardKind === "pass-to-friend" && spin.pendingPassFrom) {
         setLiveAnnouncement(
           `Wildcard: Pass to a Friend. ${spin.pendingPassFrom.name} chooses who answers next.`
@@ -745,6 +857,76 @@ export function App() {
     finishTurn("king-completed");
   };
 
+  const handleOpenCarrotPeek = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    if (eng.openCarrotPeek()) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleCloseCarrotPeek = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    if (eng.closeCarrotPeek()) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleDrawCarrotBluffSpark = (role: "bluffer" | "swapper") => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    if (eng.drawCarrotBluffSpark(role)) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleClearCarrotBluffSpark = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.clearCarrotBluffSpark();
+    syncState();
+  };
+
+  const handleChooseCarrotKeepOrSwap = (swap: boolean) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.resolveCarrotChoice(swap);
+    if (!res.ok) return;
+    soundEngine.playWinChime();
+    setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+    if (res.winner) {
+      setLiveAnnouncement(
+        `${swap ? "Boxes swapped!" : "Kept original boxes."} ${res.winner.name} wins the Carrot!`
+      );
+    }
+    syncState();
+  };
+
+  const handleDealCarrotForfeit = () => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot || !snapshot.penaltiesEnabled) return;
+    eng.drawPenalty();
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleContinueAfterCarrotReveal = () => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot) return;
+    if (snapshot.funModes.groupVote) {
+      pendingOutcomeRef.current = "carrot-completed";
+      eng.beginGroupVote();
+      soundEngine.playCardDeal();
+      syncState();
+      return;
+    }
+    finishTurn("carrot-completed");
+  };
+
   const handleAnswered = () => {
     const eng = engineRef.current;
     if (!eng || !snapshot) return;
@@ -886,21 +1068,27 @@ export function App() {
     screen === "play"
       ? currentGameMode === "kings-game"
         ? PLAY_KINGS_TOUR_STEPS
-        : currentGameMode === "truth-or-dare"
-          ? PLAY_TOD_TOUR_STEPS
-          : PLAY_DECK_TOUR_STEPS
+        : currentGameMode === "carrot-in-a-box"
+          ? PLAY_CARROT_TOUR_STEPS
+          : currentGameMode === "truth-or-dare"
+            ? PLAY_TOD_TOUR_STEPS
+            : PLAY_DECK_TOUR_STEPS
       : currentGameMode === "kings-game"
         ? SETUP_KINGS_TOUR_STEPS
-        : currentGameMode === "truth-or-dare"
-          ? SETUP_TOD_TOUR_STEPS
-          : SETUP_DECK_TOUR_STEPS;
+        : currentGameMode === "carrot-in-a-box"
+          ? SETUP_CARROT_TOUR_STEPS
+          : currentGameMode === "truth-or-dare"
+            ? SETUP_TOD_TOUR_STEPS
+            : SETUP_DECK_TOUR_STEPS;
   const tourFinalLabel =
     screen === "play"
       ? currentGameMode === "kings-game"
         ? "Deal the slips"
-        : currentGameMode === "truth-or-dare"
-          ? "Ready to spin"
-          : "Back to the table"
+        : currentGameMode === "carrot-in-a-box"
+          ? "Start bluffing"
+          : currentGameMode === "truth-or-dare"
+            ? "Ready to spin"
+            : "Back to the table"
       : "Begin setting up";
 
   return (
@@ -999,7 +1187,8 @@ export function App() {
                       soundEngine.playCardDeal();
                       const needsModeTour =
                         (snapshot.gameMode === "truth-or-dare" && !todTourCompleted) ||
-                        (snapshot.gameMode === "kings-game" && !kingsTourCompleted);
+                        (snapshot.gameMode === "kings-game" && !kingsTourCompleted) ||
+                        (snapshot.gameMode === "carrot-in-a-box" && !carrotTourCompleted);
                       if (needsModeTour) {
                         if (tourTimerRef.current !== null) {
                           window.clearTimeout(tourTimerRef.current);
@@ -1021,6 +1210,7 @@ export function App() {
                     levels={snapshot.levels}
                     funModes={snapshot.funModes}
                     kingsState={snapshot.kingsState}
+                    carrotState={snapshot.carrotState}
                     roundNumber={snapshot.roundNumber}
                     playedCount={snapshot.playedCount}
                     wheelRotation={snapshot.wheelRotation}
@@ -1059,6 +1249,13 @@ export function App() {
                     onClearKingDareSpark={handleClearKingDareSpark}
                     onRevealCalledNumbers={handleRevealCalledNumbers}
                     onKingDareCompleted={handleKingDareCompleted}
+                    onOpenCarrotPeek={handleOpenCarrotPeek}
+                    onCloseCarrotPeek={handleCloseCarrotPeek}
+                    onDrawCarrotBluffSpark={handleDrawCarrotBluffSpark}
+                    onClearCarrotBluffSpark={handleClearCarrotBluffSpark}
+                    onChooseCarrotKeepOrSwap={handleChooseCarrotKeepOrSwap}
+                    onDealCarrotForfeit={handleDealCarrotForfeit}
+                    onContinueAfterCarrotReveal={handleContinueAfterCarrotReveal}
                     onGoToSetup={() => {
                       setIsTourOpen(false);
                       setScreen("setup");
@@ -1085,7 +1282,8 @@ export function App() {
                   Spin &amp; Know
                 </p>
                 <p className="footer-note">
-                  500 clean questions, 32 King's Game dares, 24 challenges, 48 harmless forfeits.
+                  500 clean questions, 32 King's Game dares, 32 Carrot bluff prompts, 24 challenges,
+                  48 harmless forfeits.
                 </p>
               </div>
             </footer>

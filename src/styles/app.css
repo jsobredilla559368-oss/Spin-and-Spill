@@ -256,6 +256,12 @@ button:disabled {
   border-color: var(--border-strong);
 }
 
+.btn-emerald {
+  background-color: var(--emerald);
+  color: var(--on-emerald);
+  border-color: var(--border-strong);
+}
+
 .btn-secondary {
   background-color: var(--bg-card);
   color: var(--text-primary);
@@ -660,7 +666,7 @@ button:disabled {
 /* Mode & Level Selector Grids */
 .mode-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -735,6 +741,11 @@ button:disabled {
   color: var(--on-gold);
 }
 
+.mode-tab[data-mode="carrot-in-a-box"][aria-pressed="true"] {
+  background-color: var(--emerald);
+  color: var(--on-emerald);
+}
+
 .level-tab[data-level="Getting Closer"][aria-pressed="true"] {
   background-color: var(--emerald);
   color: var(--on-emerald);
@@ -783,6 +794,10 @@ button:disabled {
 
 .tod-rules-card.is-kings {
   background-color: var(--gold-soft);
+}
+
+.tod-rules-card.is-carrot {
+  background-color: var(--emerald-soft);
 }
 
 /* Setup Showcase Panel */
@@ -1096,6 +1111,11 @@ button:disabled {
   color: var(--on-gold);
 }
 
+#btn-play-mode-carrot[aria-pressed="true"] {
+  background-color: var(--emerald);
+  color: var(--on-emerald);
+}
+
 /* Colorful Round Rail */
 .round-rail {
   background-color: var(--bg-card);
@@ -1216,6 +1236,271 @@ button:disabled {
 
 .card-kings-gold {
   border-top-color: var(--gold);
+}
+
+.card-carrot-emerald {
+  border-top-color: var(--emerald);
+}
+
+.card-carrot-winner {
+  border-top-color: var(--accent);
+}
+
+.card-carrot-empty {
+  border-top-color: var(--cobalt);
+}
+
+/* Carrot in a Box Stage */
+.carrot-matchup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.role-pill.is-bluffer {
+  background-color: var(--cobalt-soft);
+  color: var(--text-primary);
+}
+
+.role-pill.is-swapper {
+  background-color: var(--emerald-soft);
+  color: var(--text-primary);
+}
+
+.matchup-vs {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.carrot-boxes-arena {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 440px) {
+  .carrot-boxes-arena {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mystery-box-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 16px 12px;
+  background-color: var(--bg-subtle);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+}
+
+.mystery-box-tile.is-bluffer {
+  background-color: var(--cobalt-soft);
+}
+
+.mystery-box-tile.is-swapper {
+  background-color: var(--emerald-soft);
+}
+
+.mystery-box-tile.has-carrot {
+  background-color: var(--gold-soft);
+}
+
+.mystery-box-tile.is-empty {
+  background-color: var(--bg-subtle);
+}
+
+.carrot-box-svg,
+.carrot-reveal-svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.mystery-box-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.mystery-box-sub {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.carrot-peek-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background-color: var(--gold-soft);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+}
+
+@media (max-width: 480px) {
+  .carrot-peek-banner {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+.carrot-peek-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.375rem;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.carrot-secret-reveal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 18px 16px;
+  background-color: var(--bg-subtle);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.carrot-secret-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.625rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.carrot-spark-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bluff-spark-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background-color: var(--gold-soft);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--ink-shadow);
+}
+
+.bluff-spark-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-link-subtle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 2px 0 var(--ink-shadow);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  transition: transform 160ms var(--ease-bounce), box-shadow 160ms var(--ease-bounce);
+}
+
+.btn-link-subtle:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ink-shadow);
+}
+
+.btn-link-subtle:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ink-shadow);
+}
+
+.bluff-spark-copy {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+.carrot-decision-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .carrot-decision-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.carrot-result-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background-color: var(--emerald-soft);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.carrot-result-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.625rem;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.carrot-scoreboard-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: var(--bg-subtle);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 /* The King's Game Interactive Cards */
@@ -2157,7 +2442,8 @@ button:disabled {
   .tour-spotlight,
   .tour-bubble,
   .tour-skip-btn,
-  .tour-nav-btn {
+  .tour-nav-btn,
+  .btn-link-subtle {
     transition-property: opacity !important;
     transition-duration: 150ms !important;
     transition-timing-function: linear !important;

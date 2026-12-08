@@ -58,6 +58,8 @@ export function SetupStage({
   const prefersReducedMotion = useReducedMotion();
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
+  const isCarrot = gameMode === "carrot-in-a-box";
+  const isDualRing = isTod || isCarrot;
   const [nameInput, setNameInput] = useState("");
   const [genderInput, setGenderInput] = useState<string>(GENDERS[0]);
   const [formError, setFormError] = useState("");
@@ -135,7 +137,8 @@ export function SetupStage({
           <div className="levels-block">
             <h2 className="section-heading">Game mode</h2>
             <p className="section-hint">
-              Pick curated questions, live Truth or Dare, or classic King's Game royal slips.
+              Pick curated questions, live Truth or Dare, classic King's Game, or Carrot in a Box
+              bluffing duels.
             </p>
             <div id="setup-mode-grid" className="mode-grid" role="group" aria-label="Game mode">
               {(
@@ -157,6 +160,12 @@ export function SetupStage({
                     mode: "kings-game" as const,
                     title: "King's Game",
                     meta: "Secret numbers & royal dares (3+)"
+                  },
+                  {
+                    id: "btn-mode-carrot",
+                    mode: "carrot-in-a-box" as const,
+                    title: "Carrot in a Box",
+                    meta: "Twin-wheel bluff & box swap"
                   }
                 ] as const
               ).map(option => {
@@ -349,6 +358,18 @@ export function SetupStage({
                 dare aloud, then flips open who holds those numbers!
               </p>
             </div>
+          ) : isCarrot ? (
+            <div id="carrot-rules-card" className="tod-rules-card is-carrot">
+              <div className="section-row">
+                <h2 className="section-heading">How Carrot in a Box plays</h2>
+                <span className="tabular-meta">2+ players · Bluff duel</span>
+              </div>
+              <p className="section-hint">
+                One twin-wheel spin pairs a Bluffer (inner ring) and a Swapper (outer ring). Only
+                the Bluffer peeks inside Box A, then defends and bluffs live while the Swapper
+                decides whether to keep Box B or swap boxes. Whoever ends up with the carrot wins!
+              </p>
+            </div>
           ) : isTod ? (
             <div id="tod-rules-card" className="tod-rules-card">
               <div className="section-row">
@@ -404,9 +425,11 @@ export function SetupStage({
                 {canStart
                   ? isKings
                     ? `Start King's Game with ${players.length} players`
-                    : isTod
-                      ? `Start Truth or Dare with ${players.length} players`
-                      : `Start game with ${players.length} players`
+                    : isCarrot
+                      ? `Start Carrot in a Box with ${players.length} players`
+                      : isTod
+                        ? `Start Truth or Dare with ${players.length} players`
+                        : `Start game with ${players.length} players`
                   : isKings
                     ? "Start King's Game (need 3+ players)"
                     : "Start game (need 2+ players)"}
@@ -425,9 +448,11 @@ export function SetupStage({
           <span className="small-caps-label">
             {isKings
               ? "Secret numbers wheel preview"
-              : isTod
-                ? "Live twin-wheel preview"
-                : "Live table preview"}
+              : isCarrot
+                ? "Bluffer vs. Swapper twin wheel"
+                : isTod
+                  ? "Live twin-wheel preview"
+                  : "Live table preview"}
           </span>
           <span className="showcase-counter">
             {String(players.length).padStart(2, "0")}/{MAX_PLAYERS}
@@ -438,7 +463,9 @@ export function SetupStage({
           slices={wheelSlices}
           playerCount={players.length}
           activePlayerId={null}
-          dualRing={isTod}
+          dualRing={isDualRing}
+          outerRingLabel={isCarrot ? "Outer: Swapper" : "Outer: Answers"}
+          innerRingLabel={isCarrot ? "Inner: Bluffer" : "Inner: Asks"}
           innerSlices={askerSlices}
           targetRotation={0}
           innerTargetRotation={0}
@@ -454,7 +481,11 @@ export function SetupStage({
             ? players.length < 3
               ? "Add 3+ friends to preview the Secret Numbers Wheel (#1 to #N-1) for the King's Decree."
               : `1 King + secret numbers #1 through #${players.length - 1}. Spin during decrees to call mystery subjects.`
-            : isTod
+            : isCarrot
+              ? players.length < 2
+                ? "Inner ring chooses the Bluffer (peeks first) and outer ring chooses the Swapper (Keep or Swap). Add 2+ friends."
+                : `${players.length} friends fill both rings. Every spin deals a fresh 50/50 Carrot duel.`
+              : isTod
               ? players.length < 2
                 ? "Outer ring chooses Who Answers and inner ring chooses Who Asks. Add 2+ friends to spin."
                 : `${players.length} friends fill both rings. Every spin pairs two distinct players.`

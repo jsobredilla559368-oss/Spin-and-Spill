@@ -21,15 +21,18 @@ export function RoundRail({
 }: RoundRailProps) {
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
+  const isCarrot = gameMode === "carrot-in-a-box";
 
   return (
     <div className="round-rail">
       <div className="section-row">
         <h2 className="section-heading">
-          Round <span id="round-number">{roundNumber}</span> {isKings ? "crowns" : "turns"}
+          Round <span id="round-number">{roundNumber}</span>{" "}
+          {isKings ? "crowns" : isCarrot ? "duels" : "turns"}
         </h2>
         <span id="round-progress-count" className="tabular-meta">
-          {playedCount}/{players.length} {isKings ? "reigned" : isTod ? "answered" : "played"}
+          {playedCount}/{players.length}{" "}
+          {isKings ? "reigned" : isCarrot ? "faced boxes" : isTod ? "answered" : "played"}
         </span>
       </div>
 
@@ -55,19 +58,27 @@ export function RoundRail({
               : isDone
                 ? " (reigned)"
                 : ""
-            : isTod
+            : isCarrot
               ? isActive
-                ? " (answering)"
+                ? " (deciding)"
                 : isAsker
-                  ? " (asking)"
+                  ? " (bluffing)"
                   : isDone
                     ? " (done)"
                     : ""
-              : isActive
-                ? " (active)"
-                : isDone
-                  ? " (done)"
-                  : "";
+              : isTod
+                ? isActive
+                  ? " (answering)"
+                  : isAsker
+                    ? " (asking)"
+                    : isDone
+                      ? " (done)"
+                      : ""
+                : isActive
+                  ? " (active)"
+                  : isDone
+                    ? " (done)"
+                    : "";
 
           return (
             <li key={player.id} className={stepCls}>

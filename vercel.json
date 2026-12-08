@@ -14,7 +14,7 @@
       ]
     },
     {
-      "source": "/(questions|penalties|challenges|kingDares)\\.json",
+      "source": "/(questions|penalties|challenges|kingDares|carrotBluffs)\\.json",
       "headers": [
         {
           "key": "Cache-Control",
@@ -42,7 +42,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|questions\\.json|penalties\\.json|challenges\\.json|kingDares\\.json).*)",
+      "source": "/((?!assets/|questions\\.json|penalties\\.json|challenges\\.json|kingDares\\.json|carrotBluffs\\.json).*)",
       "destination": "/index.html"
     }
   ]
