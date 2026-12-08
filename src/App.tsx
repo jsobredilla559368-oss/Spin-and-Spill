@@ -45,7 +45,7 @@ interface StoredState extends Partial<SavedPreferences> {
   kingsTourCompleted?: boolean;
   carrotTourCompleted?: boolean;
   singTourCompleted?: boolean;
-  karaokeAutoplay?: boolean;
+  karaokeAutoplayEnabled?: boolean;
 }
 
 const SETUP_DECK_TOUR_STEPS: readonly TourStep[] = [
@@ -507,8 +507,8 @@ export function App() {
   const [singTourCompleted, setSingTourCompleted] = useState<boolean>(() =>
     Boolean(initialStorage.current?.singTourCompleted)
   );
-  const [karaokeAutoplay, setKaraokeAutoplay] = useState<boolean>(() =>
-    Boolean(initialStorage.current?.karaokeAutoplay)
+  const [karaokeAutoplay, setKaraokeAutoplay] = useState<boolean>(
+    () => initialStorage.current?.karaokeAutoplayEnabled !== false
   );
   const [isTourOpen, setIsTourOpen] = useState(false);
   const tourTimerRef = useRef<number | null>(null);
@@ -557,7 +557,7 @@ export function App() {
       kingsTourCompleted,
       carrotTourCompleted,
       singTourCompleted,
-      karaokeAutoplay
+      karaokeAutoplayEnabled: karaokeAutoplay
     });
   }, [
     theme,
@@ -582,7 +582,7 @@ export function App() {
       kingsTourCompleted,
       carrotTourCompleted,
       singTourCompleted,
-      karaokeAutoplay
+      karaokeAutoplayEnabled: karaokeAutoplay
     });
   }, [
     theme,

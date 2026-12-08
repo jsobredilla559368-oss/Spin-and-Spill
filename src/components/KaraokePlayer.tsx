@@ -33,10 +33,13 @@ export function KaraokePlayer({
   const [linkInput, setLinkInput] = useState("");
   const [linkError, setLinkError] = useState("");
   const linkInputRef = useRef<HTMLInputElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const prevAutoplayRef = useRef(autoplay);
+  const retryPlayTimerRef = useRef<number | null>(null);
 
   const activeVideoId = song.youtubeId ?? null;
 
-  // Snapshot autoplay per mounted video so toggling Autoplay mid-song never restarts playback
+  // Snapshot autoplay per mounted video so toggling Autoplay mid-song never reloads the iframe
   const autoplaySnapshotRef = useRef<{ videoId: string | null; autoplay: boolean }>({
     videoId: activeVideoId,
     autoplay
@@ -45,10 +48,55 @@ export function KaraokePlayer({
     autoplaySnapshotRef.current = { videoId: activeVideoId, autoplay };
   }
 
+  const pageOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
   const embedUrl = activeVideoId
-    ? buildYoutubeEmbedUrl(activeVideoId, { autoplay: autoplaySnapshotRef.current.autoplay })
+    ? buildYoutubeEmbedUrl(activeVideoId, {
+        autoplay: autoplaySnapshotRef.current.autoplay,
+        enableJsApi: true,
+        origin: pageOrigin
+      })
     : null;
   const searchUrl = buildYoutubeKaraokeSearchUrl(song.title, song.artist);
+
+  const sendYoutubeCommand = (func: "playVideo" | "pauseVideo") => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(
+        JSON.stringify({ event: "command", func, args: [] }),
+        "https://www.youtube.com"
+      );
+    } catch {
+      // Ignore cross-origin postMessage restrictions
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (retryPlayTimerRef.current !== null) {
+        window.clearTimeout(retryPlayTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!prevAutoplayRef.current && autoplay && embedUrl) {
+      sendYoutubeCommand("playVideo");
+    }
+    prevAutoplayRef.current = autoplay;
+  }, [autoplay, embedUrl]);
+
+  const handleIframeLoad = () => {
+    if (!autoplay) return;
+    sendYoutubeCommand("playVideo");
+    if (retryPlayTimerRef.current !== null) {
+      window.clearTimeout(retryPlayTimerRef.current);
+    }
+    retryPlayTimerRef.current = window.setTimeout(() => {
+      sendYoutubeCommand("playVideo");
+      retryPlayTimerRef.current = null;
+    }, 500);
+  };
 
   useEffect(() => {
     setShowLinkForm(false);
@@ -174,6 +222,7 @@ export function KaraokePlayer({
         <div className="karaoke-frame-box">
           {embedUrl && activeVideoId ? (
             <iframe
+              ref={iframeRef}
               key={activeVideoId}
               id="karaoke-youtube-iframe"
               className="karaoke-iframe"
@@ -182,6 +231,7 @@ export function KaraokePlayer({
               referrerPolicy="strict-origin-when-cross-origin"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
+              onLoad={handleIframeLoad}
             />
           ) : (
             <div className="karaoke-empty-fallback">

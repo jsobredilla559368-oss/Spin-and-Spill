@@ -32,6 +32,23 @@ describe("YouTube karaoke URL utilities", () => {
     expect(buildYoutubeEmbedUrl("dQw4w9WgXcQ", { autoplay: true })).toBe(
       "https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1&autoplay=1"
     );
+    expect(
+      buildYoutubeEmbedUrl("dQw4w9WgXcQ", {
+        autoplay: true,
+        enableJsApi: true,
+        origin: "https://spin-and-spill.vercel.app"
+      })
+    ).toBe(
+      "https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1&autoplay=1&enablejsapi=1&origin=https%3A%2F%2Fspin-and-spill.vercel.app"
+    );
+    expect(
+      buildYoutubeEmbedUrl("dQw4w9WgXcQ", {
+        enableJsApi: true,
+        origin: "javascript:alert(1)"
+      })
+    ).toBe(
+      "https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1&enablejsapi=1"
+    );
     expect(buildYoutubeEmbedUrl("invalid")).toBeNull();
     expect(buildYoutubeKaraokeSearchUrl("Shake It Off", "Taylor Swift")).toBe(
       "https://www.youtube.com/results?search_query=Shake%20It%20Off%20Taylor%20Swift%20karaoke%20lyrics"

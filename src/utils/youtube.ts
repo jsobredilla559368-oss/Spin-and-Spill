@@ -74,7 +74,7 @@ export function extractYoutubeVideoId(raw: string): string | null {
  */
 export function buildYoutubeEmbedUrl(
   videoId: string,
-  options: { autoplay?: boolean } = {}
+  options: { autoplay?: boolean; enableJsApi?: boolean; origin?: string } = {}
 ): string | null {
   const safeId = extractYoutubeVideoId(videoId);
   if (!safeId) return null;
@@ -85,6 +85,19 @@ export function buildYoutubeEmbedUrl(
   });
   if (options.autoplay) {
     params.set("autoplay", "1");
+  }
+  if (options.enableJsApi) {
+    params.set("enablejsapi", "1");
+    if (options.origin) {
+      try {
+        const parsed = new URL(options.origin);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          params.set("origin", parsed.origin);
+        }
+      } catch {
+        // Ignore invalid origin strings
+      }
+    }
   }
   return `https://www.youtube.com/embed/${safeId}?${params.toString()}`;
 }
