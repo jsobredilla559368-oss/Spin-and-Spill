@@ -58,10 +58,12 @@ const rootDir = process.cwd();
 const questionsPath = resolve(rootDir, "questions.json");
 const penaltiesPath = resolve(rootDir, "penalties.json");
 const challengesPath = resolve(rootDir, "challenges.json");
+const kingDaresPath = resolve(rootDir, "kingDares.json");
 
 const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
 const penalties = JSON.parse(readFileSync(penaltiesPath, "utf8"));
 const challenges = JSON.parse(readFileSync(challengesPath, "utf8"));
+const kingDares = JSON.parse(readFileSync(kingDaresPath, "utf8"));
 
 const errors = [];
 
@@ -73,6 +75,9 @@ if (!Array.isArray(penalties)) {
 }
 if (!Array.isArray(challenges)) {
   errors.push("challenges.json must be a top-level JSON array.");
+}
+if (!Array.isArray(kingDares)) {
+  errors.push("kingDares.json must be a top-level JSON array.");
 }
 
 // Validate questions
@@ -255,6 +260,75 @@ for (let i = 0; i < cTokenList.length; i++) {
   }
 }
 
+// Validate kingDares
+const seenKIds = new Set();
+const seenKNorm = new Map();
+const kingCats = new Set();
+const kTokenList = [];
+let kingSingleCount = 0;
+let kingPairCount = 0;
+
+for (let i = 0; i < kingDares.length; i++) {
+  const k = kingDares[i];
+  if (!k || typeof k !== "object") {
+    errors.push(`King dare index ${i} is not an object.`);
+    continue;
+  }
+  for (const key of ["id", "category", "text"]) {
+    if (typeof k[key] !== "string" || k[key].trim().length === 0) {
+      errors.push(`King dare index ${i} (${k.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (k.players !== 1 && k.players !== 2) {
+    errors.push(`King dare ${k.id} invalid players count "${k.players}" (expected 1 or 2).`);
+  } else if (k.players === 1) {
+    kingSingleCount++;
+    if (!k.text.includes("{A}")) {
+      errors.push(`King dare ${k.id} (1 player) must include "{A}" placeholder.`);
+    }
+  } else {
+    kingPairCount++;
+    if (!k.text.includes("{A}") || !k.text.includes("{B}")) {
+      errors.push(`King dare ${k.id} (2 players) must include "{A}" and "{B}" placeholders.`);
+    }
+  }
+
+  if (seenKIds.has(k.id)) errors.push(`Duplicate king dare id: ${k.id}`);
+  seenKIds.add(k.id);
+
+  if (k.text.includes("\u2014") || k.text.includes("\u2013")) {
+    errors.push(`King dare ${k.id} contains forbidden em/en dash.`);
+  }
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = k.text.match(rx);
+    if (m) errors.push(`King dare ${k.id} matched blocked term "${m[0]}": "${k.text}"`);
+  }
+  const norm = normalizeText(k.text);
+  if (seenKNorm.has(norm)) {
+    errors.push(`Exact duplicate king dare text: ${k.id} matches ${seenKNorm.get(norm)}`);
+  } else {
+    seenKNorm.set(norm, k.id);
+  }
+  kingCats.add(k.category);
+  kTokenList.push({ id: k.id, text: k.text, tokens: contentTokens(k.text) });
+}
+
+if (kingDares.length < 24) {
+  errors.push(`Total kingDares ${kingDares.length} is below expected 24.`);
+}
+if (kingSingleCount < 10 || kingPairCount < 10) {
+  errors.push(`Need balanced single (${kingSingleCount}) and pair (${kingPairCount}) king dares.`);
+}
+
+for (let i = 0; i < kTokenList.length; i++) {
+  for (let j = i + 1; j < kTokenList.length; j++) {
+    const sim = jaccard(kTokenList[i].tokens, kTokenList[j].tokens);
+    if (sim >= 0.72) {
+      errors.push(`Near-duplicate king dare (${sim.toFixed(2)}) ${kTokenList[i].id} vs ${kTokenList[j].id}`);
+    }
+  }
+}
+
 console.log("=== Spin & Know Content Validation Report ===");
 console.log(`Total questions: ${questions.length}`);
 for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
@@ -264,9 +338,10 @@ for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
 }
 console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, spoken: ${spokenCount})`);
 console.log(`Total challenges: ${challenges.length} | categories (${challengeCats.size}): ${[...challengeCats].join(", ")}`);
-console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length ? 0 : "FOUND"}`);
+console.log(`Total king dares: ${kingDares.length} (1-player: ${kingSingleCount}, 2-player: ${kingPairCount}) | categories (${kingCats.size}): ${[...kingCats].join(", ")}`);
+console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length && seenKIds.size === kingDares.length ? 0 : "FOUND"}`);
 const exactDupes = errors.filter(e => e.startsWith("Exact duplicate") || e.startsWith("Duplicate penalty")).length;
-console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges)`);
+console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges, ${kingDares.length} king dares)`);
 console.log(`Near-duplicate pairs (>= 0.72 Jaccard): ${nearDupes.length}`);
 console.log(`Errors found: ${errors.length}`);
 

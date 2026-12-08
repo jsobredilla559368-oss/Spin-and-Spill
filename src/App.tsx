@@ -7,6 +7,7 @@ import {
   type GameMode,
   type GameSnapshot,
   type IntensityLevel,
+  type KingDareItem,
   type PenaltyItem,
   type QuestionItem,
   type SavedPreferences,
@@ -34,6 +35,7 @@ interface StoredState extends Partial<SavedPreferences> {
   soundEnabled?: boolean;
   tourCompleted?: boolean;
   todTourCompleted?: boolean;
+  kingsTourCompleted?: boolean;
 }
 
 const SETUP_DECK_TOUR_STEPS: readonly TourStep[] = [
@@ -195,6 +197,82 @@ const PLAY_TOD_TOUR_STEPS: readonly TourStep[] = [
   }
 ];
 
+const SETUP_KINGS_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "setup-kings-mode",
+    selector: "#setup-mode-grid",
+    label: "King's Game",
+    title: "Classic King's Game mode",
+    body: "You picked The King's Game: secret slips, one King, and mystery numbered dares. Switch modes anytime here."
+  },
+  {
+    id: "setup-kings-players",
+    selector: "#player-form",
+    label: "King's Game",
+    title: "Seat at least 3 friends",
+    body: "Add 3 to 12 friends so there is 1 King plus at least two secret subjects (#1 and #2) for mystery dares."
+  },
+  {
+    id: "setup-kings-rules",
+    selector: "#kings-rules-card",
+    label: "King's Game",
+    title: "How royal rounds play",
+    body: "Pass the device to draw slips secretly, reveal who is King, call secret numbers before seeing names, then flip and act."
+  },
+  {
+    id: "setup-kings-fun-modes",
+    selector: ".fun-modes-block",
+    label: "King's Game",
+    title: "Active party twists",
+    body: "Group vote, Timer ring, and Royal Round Badges stay active. Question-deck wildcards and challenges pause automatically."
+  },
+  {
+    id: "setup-kings-preview",
+    selector: ".showcase-panel",
+    label: "King's Game",
+    title: "Secret Numbers Wheel",
+    body: "The wheel holds #1 to #N-1 with no player names. During a decree, the King can spin it to pick random mystery numbers."
+  },
+  {
+    id: "setup-kings-penalties",
+    selector: "#btn-toggle-penalties",
+    label: "Header",
+    title: "Refuse forfeits & Guide",
+    body: "Keep Penalties On so refusing a Royal Decree deals a harmless forfeit, or click Guide up top anytime to replay these tips."
+  }
+];
+
+const PLAY_KINGS_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "play-kings-mode",
+    selector: "#play-mode-switch",
+    label: "King's Game",
+    title: "Switch modes anytime",
+    body: "Hop between Question Deck, Truth or Dare, and King's Game between turns without losing your roster."
+  },
+  {
+    id: "play-kings-deck",
+    selector: ".deck-slot",
+    label: "King's Game",
+    title: "Draw, hide, decree, flip!",
+    body: "Pass the device so each player picks a face-down slip and hides it. Once the King is crowned, call secret numbers or tap Need a dare idea, then flip open who holds them."
+  },
+  {
+    id: "play-kings-wheel",
+    selector: ".wheel-stage-box",
+    label: "King's Game",
+    title: "Spin for mystery numbers",
+    body: "During the King's Decree, spin this Secret Numbers Wheel to randomly add #1..#N-1 to your dare without knowing who holds them."
+  },
+  {
+    id: "play-kings-rail",
+    selector: ".round-rail",
+    label: "King's Game",
+    title: "Track the crown cycle",
+    body: "See who holds the crown right now. Every player gets to reign as King once before the Round Complete celebration and Royal Badges."
+  }
+];
+
 function readStorage(): StoredState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -251,6 +329,9 @@ export function App() {
   const [todTourCompleted, setTodTourCompleted] = useState<boolean>(() =>
     Boolean(initialStorage.current?.todTourCompleted)
   );
+  const [kingsTourCompleted, setKingsTourCompleted] = useState<boolean>(() =>
+    Boolean(initialStorage.current?.kingsTourCompleted)
+  );
   const [isTourOpen, setIsTourOpen] = useState(false);
   const tourTimerRef = useRef<number | null>(null);
   const [confetti, setConfetti] = useState<{ key: number; intensity: "win" | "round" }>({
@@ -293,9 +374,10 @@ export function App() {
       theme,
       soundEnabled,
       tourCompleted,
-      todTourCompleted
+      todTourCompleted,
+      kingsTourCompleted
     });
-  }, [theme, soundEnabled, tourCompleted, todTourCompleted]);
+  }, [theme, soundEnabled, tourCompleted, todTourCompleted, kingsTourCompleted]);
 
   useEffect(() => {
     if (!engineRef.current) return;
@@ -304,9 +386,10 @@ export function App() {
       theme,
       soundEnabled,
       tourCompleted,
-      todTourCompleted
+      todTourCompleted,
+      kingsTourCompleted
     });
-  }, [theme, soundEnabled, tourCompleted, todTourCompleted]);
+  }, [theme, soundEnabled, tourCompleted, todTourCompleted, kingsTourCompleted]);
 
   const loadDeck = useCallback(async (stayOnIntro = true) => {
     setIsDeckLoading(true);
@@ -315,25 +398,32 @@ export function App() {
       setScreen("intro");
     }
     try {
-      const [qRes, pRes, cRes] = await Promise.all([
+      const [qRes, pRes, cRes, kRes] = await Promise.all([
         fetch("/questions.json", { cache: "no-store" }),
         fetch("/penalties.json", { cache: "no-store" }),
-        fetch("/challenges.json", { cache: "no-store" })
+        fetch("/challenges.json", { cache: "no-store" }),
+        fetch("/kingDares.json", { cache: "no-store" })
       ]);
-      if (!qRes.ok || !pRes.ok || !cRes.ok) {
-        throw new Error(`HTTP ${qRes.status} / ${pRes.status} / ${cRes.status}`);
+      if (!qRes.ok || !pRes.ok || !cRes.ok || !kRes.ok) {
+        throw new Error(`HTTP ${qRes.status} / ${pRes.status} / ${cRes.status} / ${kRes.status}`);
       }
-      const [questions, penalties, challenges] = (await Promise.all([
+      const [questions, penalties, challenges, kingDares] = (await Promise.all([
         qRes.json(),
         pRes.json(),
-        cRes.json()
-      ])) as [QuestionItem[], PenaltyItem[], ChallengeItem[]];
+        cRes.json(),
+        kRes.json()
+      ])) as [QuestionItem[], PenaltyItem[], ChallengeItem[], KingDareItem[]];
 
-      if (!Array.isArray(questions) || !Array.isArray(penalties) || !Array.isArray(challenges)) {
-        throw new Error("Question, penalty, or challenge file is not a valid JSON array.");
+      if (
+        !Array.isArray(questions) ||
+        !Array.isArray(penalties) ||
+        !Array.isArray(challenges) ||
+        !Array.isArray(kingDares)
+      ) {
+        throw new Error("A deck JSON file is not a valid JSON array.");
       }
 
-      const eng = createGameEngine({ questions, penalties, challenges });
+      const eng = createGameEngine({ questions, penalties, challenges, kingDares });
       if (initialStorage.current) {
         eng.hydratePrefs(initialStorage.current);
       }
@@ -379,6 +469,9 @@ export function App() {
     if (screen === "play" && snapshot?.gameMode === "truth-or-dare") {
       setTodTourCompleted(true);
     }
+    if (screen === "play" && snapshot?.gameMode === "kings-game") {
+      setKingsTourCompleted(true);
+    }
   }, [screen, snapshot?.gameMode]);
 
   const handleSelectGameMode = (mode: GameMode) => {
@@ -391,7 +484,11 @@ export function App() {
     soundEngine.playCardDeal();
     syncState();
 
-    if (screen === "play" && mode === "truth-or-dare" && !todTourCompleted) {
+    if (
+      screen === "play" &&
+      ((mode === "truth-or-dare" && !todTourCompleted) ||
+        (mode === "kings-game" && !kingsTourCompleted))
+    ) {
       if (tourTimerRef.current !== null) {
         window.clearTimeout(tourTimerRef.current);
       }
@@ -486,7 +583,11 @@ export function App() {
         );
       }
 
-      if (spin.asker && spin.winner) {
+      if (spin.pickedSecretNumber) {
+        setLiveAnnouncement(
+          `Secret Numbers Wheel landed on Number ${spin.pickedSecretNumber}.`
+        );
+      } else if (spin.asker && spin.winner) {
         setLiveAnnouncement(
           `${spin.asker.name} asks ${spin.winner.name}. ${spin.winner.name}, choose Truth or Dare.`
         );
@@ -547,6 +648,93 @@ export function App() {
       return;
     }
     finishTurn(outcome);
+  };
+
+  const handlePickKingSlip = (slipId: string) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.pickKingSlip(slipId);
+    if (res.ok) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleConfirmKingPeek = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.confirmKingSlipPeek();
+    if (!res.ok) return;
+    if (res.phase === "king-reveal" && res.king) {
+      soundEngine.playWinChime();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+      setLiveAnnouncement(
+        `${res.king.name} is the King! Everyone else keeps their secret number hidden.`
+      );
+    } else {
+      soundEngine.playCardDeal();
+    }
+    syncState();
+  };
+
+  const handleEnterKingDecree = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    if (eng.enterKingDecree()) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleToggleKingNumber = (secretNumber: number) => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    if (eng.toggleCalledNumber(secretNumber)) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleDrawKingDareSpark = () => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    eng.drawKingDareSpark();
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleClearKingDareSpark = () => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    eng.clearKingDareSpark();
+    syncState();
+  };
+
+  const handleRevealCalledNumbers = () => {
+    const eng = engineRef.current;
+    if (!eng || isSpinning) return;
+    const res = eng.revealCalledNumbers();
+    if (!res.ok) return;
+    soundEngine.playWinChime();
+    setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+    const summary = res.revealedPlayers
+      .map(r => `Number ${r.number} is ${r.player.name}`)
+      .join(", ");
+    setLiveAnnouncement(`Revealed subjects: ${summary}.`);
+    syncState();
+  };
+
+  const handleKingDareCompleted = () => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot) return;
+    if (snapshot.funModes.groupVote) {
+      pendingOutcomeRef.current = "king-completed";
+      eng.beginGroupVote();
+      soundEngine.playCardDeal();
+      syncState();
+      return;
+    }
+    finishTurn("king-completed");
   };
 
   const handleAnswered = () => {
@@ -688,17 +876,23 @@ export function App() {
   const currentGameMode: GameMode = snapshot?.gameMode ?? "question-deck";
   const activeTourSteps =
     screen === "play"
-      ? currentGameMode === "truth-or-dare"
-        ? PLAY_TOD_TOUR_STEPS
-        : PLAY_DECK_TOUR_STEPS
-      : currentGameMode === "truth-or-dare"
-        ? SETUP_TOD_TOUR_STEPS
-        : SETUP_DECK_TOUR_STEPS;
+      ? currentGameMode === "kings-game"
+        ? PLAY_KINGS_TOUR_STEPS
+        : currentGameMode === "truth-or-dare"
+          ? PLAY_TOD_TOUR_STEPS
+          : PLAY_DECK_TOUR_STEPS
+      : currentGameMode === "kings-game"
+        ? SETUP_KINGS_TOUR_STEPS
+        : currentGameMode === "truth-or-dare"
+          ? SETUP_TOD_TOUR_STEPS
+          : SETUP_DECK_TOUR_STEPS;
   const tourFinalLabel =
     screen === "play"
-      ? currentGameMode === "truth-or-dare"
-        ? "Ready to spin"
-        : "Back to the table"
+      ? currentGameMode === "kings-game"
+        ? "Deal the slips"
+        : currentGameMode === "truth-or-dare"
+          ? "Ready to spin"
+          : "Back to the table"
       : "Begin setting up";
 
   return (
@@ -777,6 +971,7 @@ export function App() {
                     levels={snapshot.levels}
                     funModes={snapshot.funModes}
                     canStart={snapshot.canStart}
+                    minPlayersRequired={snapshot.minPlayersRequired}
                     onSelectGameMode={handleSelectGameMode}
                     onAddPlayer={handleAddPlayer}
                     onRemovePlayer={handleRemovePlayer}
@@ -787,7 +982,10 @@ export function App() {
                       setReshuffleMessage("");
                       setScreen("play");
                       soundEngine.playCardDeal();
-                      if (snapshot.gameMode === "truth-or-dare" && !todTourCompleted) {
+                      const needsModeTour =
+                        (snapshot.gameMode === "truth-or-dare" && !todTourCompleted) ||
+                        (snapshot.gameMode === "kings-game" && !kingsTourCompleted);
+                      if (needsModeTour) {
                         if (tourTimerRef.current !== null) {
                           window.clearTimeout(tourTimerRef.current);
                         }
@@ -807,6 +1005,7 @@ export function App() {
                     askerSlices={snapshot.askerSlices}
                     levels={snapshot.levels}
                     funModes={snapshot.funModes}
+                    kingsState={snapshot.kingsState}
                     roundNumber={snapshot.roundNumber}
                     playedCount={snapshot.playedCount}
                     wheelRotation={snapshot.wheelRotation}
@@ -837,6 +1036,18 @@ export function App() {
                     onSelectLevel={handleSelectLevel}
                     onChooseTruthOrDare={handleChooseTruthOrDare}
                     onTruthOrDareCompleted={handleTruthOrDareCompleted}
+                    onPickKingSlip={handlePickKingSlip}
+                    onConfirmKingPeek={handleConfirmKingPeek}
+                    onEnterKingDecree={handleEnterKingDecree}
+                    onToggleKingNumber={handleToggleKingNumber}
+                    onDrawKingDareSpark={handleDrawKingDareSpark}
+                    onClearKingDareSpark={handleClearKingDareSpark}
+                    onRevealCalledNumbers={handleRevealCalledNumbers}
+                    onKingDareCompleted={handleKingDareCompleted}
+                    onGoToSetup={() => {
+                      setIsTourOpen(false);
+                      setScreen("setup");
+                    }}
                     onAssignPassedPlayer={handleAssignPassedPlayer}
                     onAnswered={handleAnswered}
                     onNextDoubleQuestion={handleNextDoubleQuestion}
@@ -859,7 +1070,7 @@ export function App() {
                   Spin &amp; Know
                 </p>
                 <p className="footer-note">
-                  500 clean questions, 24 challenges, 48 harmless penalties, offline tabletop deck.
+                  500 clean questions, 32 King's Game dares, 24 challenges, 48 harmless forfeits.
                 </p>
               </div>
             </footer>

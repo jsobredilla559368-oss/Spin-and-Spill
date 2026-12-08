@@ -660,11 +660,11 @@ button:disabled {
 /* Mode & Level Selector Grids */
 .mode-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
-@media (max-width: 440px) {
+@media (max-width: 639px) {
   .mode-grid {
     grid-template-columns: 1fr;
   }
@@ -730,6 +730,11 @@ button:disabled {
   color: var(--on-accent);
 }
 
+.mode-tab[data-mode="kings-game"][aria-pressed="true"] {
+  background-color: var(--gold);
+  color: var(--on-gold);
+}
+
 .level-tab[data-level="Getting Closer"][aria-pressed="true"] {
   background-color: var(--emerald);
   color: var(--on-emerald);
@@ -774,6 +779,10 @@ button:disabled {
 .tod-rules-card .section-hint,
 .tod-rules-card .tabular-meta {
   color: var(--text-primary);
+}
+
+.tod-rules-card.is-kings {
+  background-color: var(--gold-soft);
 }
 
 /* Setup Showcase Panel */
@@ -1082,6 +1091,11 @@ button:disabled {
   color: var(--on-accent);
 }
 
+#btn-play-mode-kings[aria-pressed="true"] {
+  background-color: var(--gold);
+  color: var(--on-gold);
+}
+
 /* Colorful Round Rail */
 .round-rail {
   background-color: var(--bg-card);
@@ -1114,6 +1128,7 @@ button:disabled {
 
 .rail-step.is-active,
 .rail-step.is-asker,
+.rail-step.is-king,
 .rail-step.is-done {
   color: var(--text-primary);
   font-weight: 700;
@@ -1148,6 +1163,11 @@ button:disabled {
 .rail-step.is-active .rail-num {
   background-color: var(--accent);
   color: var(--on-accent);
+}
+
+.rail-step.is-king .rail-num {
+  background-color: var(--gold);
+  color: var(--on-gold);
 }
 
 /* Game Prompt Cards (Category Color-Coded Top Bars) */
@@ -1185,8 +1205,231 @@ button:disabled {
 }
 
 .card-tod-choice,
-.card-tod-active[data-tod="dare"] {
+.card-tod-active[data-tod="dare"],
+.card-kings-act {
   border-top-color: var(--accent);
+}
+
+.card-kings-draw {
+  border-top-color: var(--cobalt);
+}
+
+.card-kings-gold {
+  border-top-color: var(--gold);
+}
+
+/* The King's Game Interactive Cards */
+.slip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.royal-slip {
+  min-height: 82px;
+  padding: 12px 10px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-strong);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+  background-color: var(--cobalt);
+  color: var(--on-cobalt);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 160ms var(--ease-bounce), box-shadow 160ms var(--ease-bounce), opacity 200ms;
+}
+
+.royal-slip:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 var(--ink-shadow);
+}
+
+.royal-slip:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink-shadow);
+}
+
+.royal-slip.is-taken {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  opacity: 0.55;
+  box-shadow: 0 2px 0 var(--ink-shadow);
+}
+
+.royal-slip-num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.royal-slip-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.peek-reveal-card.is-king {
+  border-top-color: var(--gold);
+  background-color: var(--gold-soft);
+}
+
+.peek-reveal-card.is-number {
+  border-top-color: var(--cobalt);
+  background-color: var(--cobalt-soft);
+}
+
+.peek-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 12px 8px;
+}
+
+.royal-crown-icon {
+  flex-shrink: 0;
+}
+
+.peek-number-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 86px;
+  min-height: 86px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  background-color: var(--cobalt);
+  color: var(--on-cobalt);
+  border: 3px solid var(--border-strong);
+  box-shadow: 0 5px 0 var(--ink-shadow);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2.5rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.peek-role-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.75rem, 3.8vw, 2.35rem);
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.peek-reveal-card .status-copy {
+  color: var(--text-primary);
+}
+
+.number-caller-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.number-chip-btn {
+  min-width: 58px;
+  min-height: 50px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-strong);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1875rem;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms var(--ease-bounce), box-shadow 160ms var(--ease-bounce), background-color 180ms;
+}
+
+.number-chip-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--ink-shadow);
+}
+
+.number-chip-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink-shadow);
+}
+
+.number-chip-btn[aria-pressed="true"] {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.dare-spark-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dare-spark-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dare-spark-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-strong);
+  background-color: var(--gold-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dare-spark-text {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.revealed-subjects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.revealed-subject-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-strong);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+  background-color: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.revealed-num-pill {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.revealed-player-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 .card-penalty {

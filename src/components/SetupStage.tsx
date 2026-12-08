@@ -23,6 +23,7 @@ interface SetupStageProps {
   levels: readonly LevelSummary[];
   funModes: FunModesConfig;
   canStart: boolean;
+  minPlayersRequired: number;
   onSelectGameMode: (mode: GameMode) => void;
   onAddPlayer: (name: string, gender: string) => { ok: boolean; error: string };
   onRemovePlayer: (playerId: string) => void;
@@ -46,6 +47,7 @@ export function SetupStage({
   levels,
   funModes,
   canStart,
+  minPlayersRequired,
   onSelectGameMode,
   onAddPlayer,
   onRemovePlayer,
@@ -55,6 +57,7 @@ export function SetupStage({
 }: SetupStageProps) {
   const prefersReducedMotion = useReducedMotion();
   const isTod = gameMode === "truth-or-dare";
+  const isKings = gameMode === "kings-game";
   const [nameInput, setNameInput] = useState("");
   const [genderInput, setGenderInput] = useState<string>(GENDERS[0]);
   const [formError, setFormError] = useState("");
@@ -132,7 +135,7 @@ export function SetupStage({
           <div className="levels-block">
             <h2 className="section-heading">Game mode</h2>
             <p className="section-hint">
-              Choose a curated question deck or spin the twin wheel for live Truth or Dare.
+              Pick curated questions, live Truth or Dare, or classic King's Game royal slips.
             </p>
             <div id="setup-mode-grid" className="mode-grid" role="group" aria-label="Game mode">
               {(
@@ -148,6 +151,12 @@ export function SetupStage({
                     mode: "truth-or-dare" as const,
                     title: "Truth or Dare",
                     meta: "Twin wheel pairs Asker & Answerer"
+                  },
+                  {
+                    id: "btn-mode-kings",
+                    mode: "kings-game" as const,
+                    title: "King's Game",
+                    meta: "Secret numbers & royal dares (3+)"
                   }
                 ] as const
               ).map(option => {
@@ -273,11 +282,11 @@ export function SetupStage({
               </h2>
             </div>
 
-            {players.length < 2 ? (
+            {players.length < minPlayersRequired ? (
               <p id="empty-roster-banner" className="empty-banner">
                 {players.length === 0
-                  ? "No players ready yet. Add at least 2 players above to unlock the wheel."
-                  : "1 player added. Add 1 more friend to unlock the wheel."}
+                  ? `No players ready yet. Add at least ${minPlayersRequired} players above to unlock ${isKings ? "The King's Game" : "the wheel"}.`
+                  : `${players.length} ${players.length === 1 ? "player" : "players"} added. Add ${minPlayersRequired - players.length} more ${minPlayersRequired - players.length === 1 ? "friend" : "friends"} to unlock ${isKings ? "The King's Game" : "the wheel"}.`}
               </p>
             ) : null}
 
@@ -328,7 +337,19 @@ export function SetupStage({
             </ul>
           </div>
 
-          {isTod ? (
+          {isKings ? (
+            <div id="kings-rules-card" className="tod-rules-card is-kings">
+              <div className="section-row">
+                <h2 className="section-heading">How The King's Game plays</h2>
+                <span className="tabular-meta">3+ players · Secret slips</span>
+              </div>
+              <p className="section-hint">
+                Pass the device to draw face-down slips privately (1 King + secret numbers #1 to
+                #N-1). The King calls numbers manually or spins the Secret Numbers Wheel, speaks a
+                dare aloud, then flips open who holds those numbers!
+              </p>
+            </div>
+          ) : isTod ? (
             <div id="tod-rules-card" className="tod-rules-card">
               <div className="section-row">
                 <h2 className="section-heading">Truth or Dare rules</h2>
@@ -381,10 +402,14 @@ export function SetupStage({
             >
               <span className="btn-label">
                 {canStart
-                  ? isTod
-                    ? `Start Truth or Dare with ${players.length} players`
-                    : `Start game with ${players.length} players`
-                  : "Start game (need 2+ players)"}
+                  ? isKings
+                    ? `Start King's Game with ${players.length} players`
+                    : isTod
+                      ? `Start Truth or Dare with ${players.length} players`
+                      : `Start game with ${players.length} players`
+                  : isKings
+                    ? "Start King's Game (need 3+ players)"
+                    : "Start game (need 2+ players)"}
               </span>
             </button>
           </div>
@@ -398,7 +423,11 @@ export function SetupStage({
       >
         <div className="showcase-header">
           <span className="small-caps-label">
-            {isTod ? "Live twin-wheel preview" : "Live table preview"}
+            {isKings
+              ? "Secret numbers wheel preview"
+              : isTod
+                ? "Live twin-wheel preview"
+                : "Live table preview"}
           </span>
           <span className="showcase-counter">
             {String(players.length).padStart(2, "0")}/{MAX_PLAYERS}
@@ -421,15 +450,19 @@ export function SetupStage({
         />
 
         <p className="showcase-caption">
-          {isTod
-            ? players.length < 2
-              ? "Outer ring chooses Who Answers and inner ring chooses Who Asks. Add 2+ friends to spin."
-              : `${players.length} friends fill both rings. Every spin pairs two distinct players.`
-            : players.length < 2
-              ? "Each friend you add claims an equal tonal slice on the wheel."
-              : wildcardCount > 0
-                ? `${players.length} equal player slices plus ${wildcardCount} Brass wildcard slice${wildcardCount > 1 ? "s" : ""}.`
-                : `${players.length} equal slices ready. Start whenever your table is set.`}
+          {isKings
+            ? players.length < 3
+              ? "Add 3+ friends to preview the Secret Numbers Wheel (#1 to #N-1) for the King's Decree."
+              : `1 King + secret numbers #1 through #${players.length - 1}. Spin during decrees to call mystery subjects.`
+            : isTod
+              ? players.length < 2
+                ? "Outer ring chooses Who Answers and inner ring chooses Who Asks. Add 2+ friends to spin."
+                : `${players.length} friends fill both rings. Every spin pairs two distinct players.`
+              : players.length < 2
+                ? "Each friend you add claims an equal slice on the wheel."
+                : wildcardCount > 0
+                  ? `${players.length} equal player slices plus ${wildcardCount} Gold wildcard slice${wildcardCount > 1 ? "s" : ""}.`
+                  : `${players.length} equal slices ready. Start whenever your table is set.`}
         </p>
       </motion.aside>
     </motion.section>

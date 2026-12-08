@@ -1,4 +1,4 @@
-export const GAME_MODES = ["question-deck", "truth-or-dare"] as const;
+export const GAME_MODES = ["question-deck", "truth-or-dare", "kings-game"] as const;
 
 export const LEVELS = [
   "Ice Breaker",
@@ -22,11 +22,13 @@ export const WILDCARD_KINDS = [
 ] as const;
 
 export const MIN_PLAYERS = 2;
+export const MIN_KINGS_GAME_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
 export const MAX_NAME_LENGTH = 20;
 
 export type GameMode = (typeof GAME_MODES)[number];
 export type TruthOrDareChoice = "truth" | "dare";
+export type KingsGamePhase = "draw" | "king-reveal" | "decree" | "act";
 export type IntensityLevel = (typeof LEVELS)[number];
 export type GenderOption = (typeof GENDERS)[number];
 export type SliceColorKey =
@@ -43,7 +45,8 @@ export type TurnOutcome =
   | "skipped"
   | "challenge-completed"
   | "truth-completed"
-  | "dare-completed";
+  | "dare-completed"
+  | "king-completed";
 export type WildcardKind = (typeof WILDCARD_KINDS)[number];
 
 export interface FunModesConfig {
@@ -71,6 +74,9 @@ export interface PlayerStats {
   truthsCompleted: number;
   daresCompleted: number;
   timesAsked: number;
+  timesKing: number;
+  timesCalled: number;
+  kingDaresCompleted: number;
   lovedVotes: number;
   currentStreak: number;
   bestStreak: number;
@@ -103,13 +109,42 @@ export interface ChallengeItem {
   text: string;
 }
 
+export interface KingDareItem {
+  id: string;
+  players: 1 | 2;
+  category: string;
+  text: string;
+}
+
+export interface KingSlip {
+  id: string;
+  slotNumber: number;
+  drawnByPlayerId: string | null;
+  role: "king" | "number" | null;
+  secretNumber: number | null;
+}
+
+export interface KingsGameState {
+  phase: KingsGamePhase;
+  slips: KingSlip[];
+  drawPlayerIndex: number;
+  currentDrawerId: string | null;
+  peekingSlipId: string | null;
+  kingPlayerId: string | null;
+  calledNumbers: number[];
+  currentDareSpark: KingDareItem | null;
+  formattedDareSpark: string | null;
+  decreeNumber: number;
+}
+
 export interface WheelSlice {
   id: string;
-  kind: "player" | "wildcard";
+  kind: "player" | "wildcard" | "number";
   label: string;
   fullLabel: string;
   playerId?: string;
   wildcardKind?: WildcardKind;
+  secretNumber?: number;
   colorKey: SliceColorKey;
 }
 
@@ -133,6 +168,7 @@ export interface RoundStats {
   challengesCompleted: number;
   truthsCompleted: number;
   daresCompleted: number;
+  decreesCompleted: number;
 }
 
 export interface VoteCounts {
@@ -169,6 +205,7 @@ export interface SpinResult {
   sliceAngle?: number;
   wheelRotation?: number;
   innerWheelRotation?: number;
+  pickedSecretNumber?: number | null;
   question?: QuestionItem | null;
   challenge?: ChallengeItem | null;
   remaining?: number;
@@ -221,9 +258,11 @@ export interface GameSnapshot {
   currentPenalty: PenaltyItem | null;
   awaitingVote: boolean;
   canStart: boolean;
+  minPlayersRequired: number;
   playedCount: number;
   turnStats: RoundStats;
   levels: LevelSummary[];
+  kingsState: KingsGameState | null;
 }
 
 export interface SavedPreferences {
@@ -252,10 +291,36 @@ function emptyPlayerStats(): PlayerStats {
     truthsCompleted: 0,
     daresCompleted: 0,
     timesAsked: 0,
+    timesKing: 0,
+    timesCalled: 0,
+    kingDaresCompleted: 0,
     lovedVotes: 0,
     currentStreak: 0,
     bestStreak: 0
   };
+}
+
+export function buildSecretNumberSlices(subjectCount: number): WheelSlice[] {
+  if (subjectCount <= 0) return [];
+  const colors = assignSliceColors(subjectCount);
+  return Array.from({ length: subjectCount }, (_, idx) => {
+    const num = idx + 1;
+    return {
+      id: `num-${num}`,
+      kind: "number" as const,
+      label: `#${num}`,
+      fullLabel: `Number ${num}`,
+      secretNumber: num,
+      colorKey: colors[idx]
+    };
+  });
+}
+
+function formatKingDareText(dare: KingDareItem | null, calledNumbers: readonly number[]): string | null {
+  if (!dare) return null;
+  const firstLabel = calledNumbers.length >= 1 ? `Number ${calledNumbers[0]}` : "Number ?";
+  const secondLabel = calledNumbers.length >= 2 ? `Number ${calledNumbers[1]}` : "another number";
+  return dare.text.replace(/\{A\}/g, firstLabel).replace(/\{B\}/g, secondLabel);
 }
 
 /**
@@ -493,6 +558,45 @@ export function computeRoundBadges(
     return badges;
   }
 
+  if (gameMode === "kings-game") {
+    addTopBadge(
+      "most-called",
+      "Most Called Subject",
+      p => p.stats.timesCalled,
+      1,
+      v => `${v} ${v === 1 ? "decree" : "decrees"}`
+    );
+    addTopBadge(
+      "fearless-subject",
+      "Fearless Subject",
+      p => p.stats.kingDaresCompleted,
+      1,
+      v => `${v} completed`
+    );
+    addTopBadge(
+      "crowd-favorite",
+      "Crowd Favorite",
+      p => p.stats.lovedVotes,
+      1,
+      v => `${v} loved votes`
+    );
+    addTopBadge(
+      "brave-skipper",
+      "Brave Skipper",
+      p => p.stats.penaltiesTaken,
+      1,
+      v => `${v} forfeits`
+    );
+    addTopBadge(
+      "unbroken-streak",
+      "Unbroken Streak",
+      p => p.stats.bestStreak,
+      2,
+      v => `${v} in a row`
+    );
+    return badges;
+  }
+
   addTopBadge(
     "most-open",
     "Most Open",
@@ -533,12 +637,14 @@ export function createGameEngine(options: {
   questions?: readonly QuestionItem[];
   penalties?: readonly PenaltyItem[];
   challenges?: readonly ChallengeItem[];
+  kingDares?: readonly KingDareItem[];
   randomInt?: (max: number) => number;
 } = {}) {
   const {
     questions = [],
     penalties = [],
     challenges = [],
+    kingDares = [],
     randomInt = defaultRandomInt
   } = options;
 
@@ -577,8 +683,68 @@ export function createGameEngine(options: {
     penaltiesTaken: 0,
     challengesCompleted: 0,
     truthsCompleted: 0,
-    daresCompleted: 0
+    daresCompleted: 0,
+    decreesCompleted: 0
   };
+
+  let kingsState: KingsGameState | null = null;
+  let kingDealAssignments = new Map<string, { role: "king" | "number"; secretNumber: number | null }>();
+  let kingDecreeSeq = 0;
+
+  let kingSingleDeck = shuffleArray(
+    kingDares.filter(d => d.players === 1),
+    randomInt
+  );
+  let kingPairDeck = shuffleArray(
+    kingDares.filter(d => d.players === 2),
+    randomInt
+  );
+
+  function startKingsDeal(): void {
+    if (players.length < MIN_KINGS_GAME_PLAYERS) {
+      kingsState = null;
+      kingDealAssignments = new Map();
+      return;
+    }
+
+    const uncrowned = players.filter(p => !p.playedThisRound);
+    const kingPool = uncrowned.length > 0 ? uncrowned : players;
+    const chosenKing = kingPool[randomInt(kingPool.length)];
+    const otherPlayers = players.filter(p => p.id !== chosenKing.id);
+    const secretNums = shuffleArray(
+      Array.from({ length: otherPlayers.length }, (_, i) => i + 1),
+      randomInt
+    );
+
+    const assignments = new Map<string, { role: "king" | "number"; secretNumber: number | null }>();
+    assignments.set(chosenKing.id, { role: "king", secretNumber: null });
+    otherPlayers.forEach((p, idx) => {
+      assignments.set(p.id, { role: "number", secretNumber: secretNums[idx] });
+    });
+    kingDealAssignments = assignments;
+    kingDecreeSeq++;
+
+    const slips: KingSlip[] = players.map((_, idx) => ({
+      id: `slip-${kingDecreeSeq}-${idx + 1}`,
+      slotNumber: idx + 1,
+      drawnByPlayerId: null,
+      role: null,
+      secretNumber: null
+    }));
+
+    kingsState = {
+      phase: "draw",
+      slips,
+      drawPlayerIndex: 0,
+      currentDrawerId: players[0]?.id ?? null,
+      peekingSlipId: null,
+      kingPlayerId: null,
+      calledNumbers: [],
+      currentDareSpark: null,
+      formattedDareSpark: null,
+      decreeNumber: kingDecreeSeq
+    };
+  }
 
   function clearTransientTurn(): void {
     activePlayerId = null;
@@ -621,6 +787,10 @@ export function createGameEngine(options: {
       stats: emptyPlayerStats()
     };
     players = [...players, player];
+    if (gameMode === "kings-game") {
+      clearTransientTurn();
+      startKingsDeal();
+    }
     return { ok: true, error: "", player };
   }
 
@@ -637,6 +807,10 @@ export function createGameEngine(options: {
     if (lastTodPair && (lastTodPair.askerId === playerId || lastTodPair.answererId === playerId)) {
       lastTodPair = null;
     }
+    if (gameMode === "kings-game") {
+      clearTransientTurn();
+      startKingsDeal();
+    }
     return players.length !== before;
   }
 
@@ -644,7 +818,173 @@ export function createGameEngine(options: {
     if (!(GAME_MODES as readonly string[]).includes(mode)) return false;
     gameMode = mode;
     clearTransientTurn();
+    if (mode === "kings-game") {
+      startKingsDeal();
+    } else {
+      kingsState = null;
+      kingDealAssignments = new Map();
+    }
     return true;
+  }
+
+  function pickKingSlip(slipId: string): { ok: boolean; slip: KingSlip | null } {
+    if (gameMode !== "kings-game" || !kingsState || kingsState.phase !== "draw") {
+      return { ok: false, slip: null };
+    }
+    if (kingsState.peekingSlipId) {
+      return { ok: false, slip: null };
+    }
+    const drawer = players[kingsState.drawPlayerIndex];
+    if (!drawer) return { ok: false, slip: null };
+    const targetSlip = kingsState.slips.find(s => s.id === slipId && s.drawnByPlayerId === null);
+    if (!targetSlip) return { ok: false, slip: null };
+
+    const assigned = kingDealAssignments.get(drawer.id);
+    if (!assigned) return { ok: false, slip: null };
+
+    const updatedSlip: KingSlip = {
+      ...targetSlip,
+      drawnByPlayerId: drawer.id,
+      role: assigned.role,
+      secretNumber: assigned.secretNumber
+    };
+
+    kingsState = {
+      ...kingsState,
+      slips: kingsState.slips.map(s => (s.id === slipId ? updatedSlip : s)),
+      peekingSlipId: slipId
+    };
+    return { ok: true, slip: updatedSlip };
+  }
+
+  function confirmKingSlipPeek(): { ok: boolean; phase: KingsGamePhase | null; king: Player | null } {
+    if (gameMode !== "kings-game" || !kingsState || kingsState.phase !== "draw" || !kingsState.peekingSlipId) {
+      return { ok: false, phase: kingsState?.phase ?? null, king: null };
+    }
+
+    const nextIdx = kingsState.drawPlayerIndex + 1;
+    if (nextIdx >= players.length) {
+      const kingSlip = kingsState.slips.find(s => s.role === "king") ?? null;
+      const kingId = kingSlip?.drawnByPlayerId ?? null;
+      const king = players.find(p => p.id === kingId) ?? null;
+      kingsState = {
+        ...kingsState,
+        phase: "king-reveal",
+        drawPlayerIndex: nextIdx,
+        currentDrawerId: null,
+        peekingSlipId: null,
+        kingPlayerId: kingId
+      };
+      return { ok: true, phase: "king-reveal", king };
+    }
+
+    kingsState = {
+      ...kingsState,
+      drawPlayerIndex: nextIdx,
+      currentDrawerId: players[nextIdx]?.id ?? null,
+      peekingSlipId: null
+    };
+    return { ok: true, phase: "draw", king: null };
+  }
+
+  function enterKingDecree(): boolean {
+    if (gameMode !== "kings-game" || !kingsState || kingsState.phase !== "king-reveal") {
+      return false;
+    }
+    kingsState = {
+      ...kingsState,
+      phase: "decree",
+      calledNumbers: [],
+      currentDareSpark: null,
+      formattedDareSpark: null
+    };
+    return true;
+  }
+
+  function toggleCalledNumber(secretNumber: number): boolean {
+    if (gameMode !== "kings-game" || !kingsState || kingsState.phase !== "decree") return false;
+    const maxNum = players.length - 1;
+    if (!Number.isInteger(secretNumber) || secretNumber < 1 || secretNumber > maxNum) return false;
+
+    const exists = kingsState.calledNumbers.includes(secretNumber);
+    const nextNumbers = exists
+      ? kingsState.calledNumbers.filter(n => n !== secretNumber)
+      : [...kingsState.calledNumbers, secretNumber].sort((a, b) => a - b);
+
+    kingsState = {
+      ...kingsState,
+      calledNumbers: nextNumbers,
+      formattedDareSpark: formatKingDareText(kingsState.currentDareSpark, nextNumbers)
+    };
+    return true;
+  }
+
+  function drawKingDareSpark(): { dare: KingDareItem | null; formatted: string | null } {
+    if (gameMode !== "kings-game" || !kingsState || kingsState.phase !== "decree") {
+      return { dare: null, formatted: null };
+    }
+    const wantPair = kingsState.calledNumbers.length >= 2;
+    const pairPool = kingDares.filter(d => d.players === 2);
+    const singlePool = kingDares.filter(d => d.players === 1);
+
+    let chosen: KingDareItem | null = null;
+    if (wantPair && pairPool.length > 0) {
+      if (kingPairDeck.length === 0) {
+        kingPairDeck = shuffleArray(pairPool, randomInt);
+      }
+      chosen = kingPairDeck.pop() ?? null;
+    } else if (singlePool.length > 0) {
+      if (kingSingleDeck.length === 0) {
+        kingSingleDeck = shuffleArray(singlePool, randomInt);
+      }
+      chosen = kingSingleDeck.pop() ?? null;
+    }
+
+    const formatted = formatKingDareText(chosen, kingsState.calledNumbers);
+    kingsState = {
+      ...kingsState,
+      currentDareSpark: chosen,
+      formattedDareSpark: formatted
+    };
+    return { dare: chosen, formatted };
+  }
+
+  function clearKingDareSpark(): void {
+    if (!kingsState) return;
+    kingsState = {
+      ...kingsState,
+      currentDareSpark: null,
+      formattedDareSpark: null
+    };
+  }
+
+  function revealCalledNumbers(): { ok: boolean; revealedPlayers: Array<{ number: number; player: Player }> } {
+    if (
+      gameMode !== "kings-game" ||
+      !kingsState ||
+      kingsState.phase !== "decree" ||
+      kingsState.calledNumbers.length === 0
+    ) {
+      return { ok: false, revealedPlayers: [] };
+    }
+
+    const revealedPlayers: Array<{ number: number; player: Player }> = [];
+    for (const num of kingsState.calledNumbers) {
+      const slip = kingsState.slips.find(s => s.secretNumber === num);
+      const holder = slip?.drawnByPlayerId
+        ? players.find(p => p.id === slip.drawnByPlayerId) ?? null
+        : null;
+      if (holder) {
+        revealedPlayers.push({ number: num, player: holder });
+      }
+    }
+
+    activePlayerId = revealedPlayers[0]?.player.id ?? null;
+    kingsState = {
+      ...kingsState,
+      phase: "act"
+    };
+    return { ok: true, revealedPlayers };
   }
 
   function chooseTruthOrDare(choice: TruthOrDareChoice): boolean {
@@ -655,8 +995,12 @@ export function createGameEngine(options: {
     return true;
   }
 
+  function getMinPlayersRequired(): number {
+    return gameMode === "kings-game" ? MIN_KINGS_GAME_PLAYERS : MIN_PLAYERS;
+  }
+
   function canStart(): boolean {
-    return players.length >= MIN_PLAYERS && players.length <= MAX_PLAYERS;
+    return players.length >= getMinPlayersRequired() && players.length <= MAX_PLAYERS;
   }
 
   function setLevel(level: IntensityLevel): boolean {
@@ -760,7 +1104,59 @@ export function createGameEngine(options: {
 
   function spinWheel(): SpinResult {
     if (!canStart()) {
-      return { ok: false, error: `Add at least ${MIN_PLAYERS} players to spin.` };
+      return { ok: false, error: `Add at least ${getMinPlayersRequired()} players to spin.` };
+    }
+
+    if (gameMode === "kings-game") {
+      if (!kingsState || kingsState.phase !== "decree") {
+        return { ok: false, error: "Finish drawing roles and enter the King's Decree before spinning." };
+      }
+      const subjectCount = players.length - 1;
+      const slices = buildSecretNumberSlices(subjectCount);
+      const unselected = slices.filter(
+        s => typeof s.secretNumber === "number" && !kingsState!.calledNumbers.includes(s.secretNumber)
+      );
+      const pool = unselected.length > 0 ? unselected : slices;
+      const pickedSlice = pool[randomInt(pool.length)];
+      const winnerSliceIndex = slices.findIndex(s => s.id === pickedSlice.id);
+      const pickedNumber = pickedSlice.secretNumber ?? winnerSliceIndex + 1;
+
+      const sliceAngle = 360 / slices.length;
+      const jitterPct = (randomInt(41) - 20) / 100;
+      const targetSliceAngle = (winnerSliceIndex + 0.5 + jitterPct) * sliceAngle;
+      const desiredMod = (360 - (targetSliceAngle % 360) + 360) % 360;
+      const currentMod = ((wheelRotation % 360) + 360) % 360;
+      const deltaMod = (desiredMod - currentMod + 360) % 360;
+      const fullSpins = (6 + randomInt(3)) * 360;
+      wheelRotation += fullSpins + deltaMod;
+
+      const nextNumbers = kingsState.calledNumbers.includes(pickedNumber)
+        ? kingsState.calledNumbers
+        : [...kingsState.calledNumbers, pickedNumber].sort((a, b) => a - b);
+
+      kingsState = {
+        ...kingsState,
+        calledNumbers: nextNumbers,
+        formattedDareSpark: formatKingDareText(kingsState.currentDareSpark, nextNumbers)
+      };
+
+      return {
+        ok: true,
+        winnerSliceIndex,
+        winnerSlice: pickedSlice,
+        winner: null,
+        pronouns: null,
+        wildcardKind: null,
+        pendingPassFrom: null,
+        sliceAngle,
+        wheelRotation,
+        pickedSecretNumber: pickedNumber,
+        question: null,
+        challenge: null,
+        remaining: 0,
+        total: 0,
+        reshuffled: false
+      };
     }
 
     if (gameMode === "truth-or-dare") {
@@ -1003,6 +1399,23 @@ export function createGameEngine(options: {
 
   function recordTurnVote(votes: VoteCounts): void {
     const loved = Math.max(0, Math.floor(votes.loved || 0));
+    if (gameMode === "kings-game" && kingsState && loved > 0) {
+      const calledPlayerIds = new Set(
+        kingsState.slips
+          .filter(s => s.secretNumber !== null && kingsState!.calledNumbers.includes(s.secretNumber))
+          .map(s => s.drawnByPlayerId)
+          .filter((id): id is string => Boolean(id))
+      );
+      if (calledPlayerIds.size > 0) {
+        players = players.map(p =>
+          calledPlayerIds.has(p.id)
+            ? { ...p, stats: { ...p.stats, lovedVotes: p.stats.lovedVotes + loved } }
+            : p
+        );
+      }
+      awaitingVote = false;
+      return;
+    }
     if (activePlayerId && loved > 0) {
       players = players.map(p =>
         p.id === activePlayerId
@@ -1025,11 +1438,63 @@ export function createGameEngine(options: {
     } else if (outcome === "dare-completed") {
       turnStats.answered++;
       turnStats.daresCompleted++;
+    } else if (outcome === "king-completed") {
+      turnStats.answered++;
+      turnStats.decreesCompleted++;
     } else if (outcome === "penalty") {
       turnStats.skipped++;
       turnStats.penaltiesTaken++;
     } else {
       turnStats.skipped++;
+    }
+
+    if (gameMode === "kings-game" && kingsState) {
+      const kingId = kingsState.kingPlayerId;
+      const calledPlayerIds = new Set(
+        kingsState.slips
+          .filter(s => s.secretNumber !== null && kingsState!.calledNumbers.includes(s.secretNumber))
+          .map(s => s.drawnByPlayerId)
+          .filter((id): id is string => Boolean(id))
+      );
+      const didComplete = outcome === "king-completed" || outcome === "answered";
+
+      players = players.map(p => {
+        const isKing = p.id === kingId;
+        const isCalled = calledPlayerIds.has(p.id);
+        if (!isKing && !isCalled) return p;
+
+        const nextStreak = isCalled ? (didComplete ? p.stats.currentStreak + 1 : 0) : p.stats.currentStreak;
+        return {
+          ...p,
+          playedThisRound: isKing ? true : p.playedThisRound,
+          stats: {
+            ...p.stats,
+            timesKing: p.stats.timesKing + (isKing ? 1 : 0),
+            timesCalled: p.stats.timesCalled + (isCalled ? 1 : 0),
+            kingDaresCompleted: p.stats.kingDaresCompleted + (isCalled && didComplete ? 1 : 0),
+            answered: p.stats.answered + (isCalled && didComplete ? 1 : 0),
+            penaltiesTaken: p.stats.penaltiesTaken + (isCalled && outcome === "penalty" ? 1 : 0),
+            currentStreak: nextStreak,
+            bestStreak: Math.max(p.stats.bestStreak, nextStreak)
+          }
+        };
+      });
+
+      clearTransientTurn();
+      const roundComplete =
+        players.length >= MIN_KINGS_GAME_PLAYERS && players.every(p => p.playedThisRound);
+      const badges = roundComplete && funModes.badges ? computeRoundBadges(players, gameMode) : [];
+      if (!roundComplete) {
+        startKingsDeal();
+      }
+      return {
+        roundNumber,
+        roundComplete,
+        playedCount: players.filter(p => p.playedThisRound).length,
+        totalPlayers: players.length,
+        turnStats: { ...turnStats },
+        badges
+      };
     }
 
     if (activePlayerId || activeAskerId) {
@@ -1095,7 +1560,8 @@ export function createGameEngine(options: {
       penaltiesTaken: 0,
       challengesCompleted: 0,
       truthsCompleted: 0,
-      daresCompleted: 0
+      daresCompleted: 0,
+      decreesCompleted: 0
     };
     players = players.map(p => ({
       ...p,
@@ -1104,6 +1570,9 @@ export function createGameEngine(options: {
     }));
     lastTodPair = null;
     clearTransientTurn();
+    if (gameMode === "kings-game") {
+      startKingsDeal();
+    }
     return roundNumber;
   }
 
@@ -1112,10 +1581,17 @@ export function createGameEngine(options: {
     const activeAsker = players.find(p => p.id === activeAskerId) || null;
     const pendingPassFrom = players.find(p => p.id === pendingPassFromId) || null;
     const isTod = gameMode === "truth-or-dare";
+    const isKings = gameMode === "kings-game";
+    const wheelSlices = isKings
+      ? players.length >= MIN_KINGS_GAME_PLAYERS
+        ? buildSecretNumberSlices(players.length - 1)
+        : []
+      : buildWheelSlices(players, isTod ? false : funModes.wildcards, roundNumber);
+
     return {
       gameMode,
       players: players.map(p => ({ ...p, stats: { ...p.stats } })),
-      wheelSlices: buildWheelSlices(players, isTod ? false : funModes.wildcards, roundNumber),
+      wheelSlices,
       askerSlices: isTod ? buildWheelSlices(players, false, roundNumber) : [],
       selectedLevel,
       penaltiesEnabled,
@@ -1135,9 +1611,17 @@ export function createGameEngine(options: {
       currentPenalty,
       awaitingVote,
       canStart: canStart(),
+      minPlayersRequired: getMinPlayersRequired(),
       playedCount: players.filter(p => p.playedThisRound).length,
       turnStats: { ...turnStats },
-      levels: getLevelSummary()
+      levels: getLevelSummary(),
+      kingsState: kingsState
+        ? {
+            ...kingsState,
+            slips: kingsState.slips.map(s => ({ ...s })),
+            calledNumbers: [...kingsState.calledNumbers]
+          }
+        : null
     };
   }
 
@@ -1153,9 +1637,6 @@ export function createGameEngine(options: {
 
   function hydratePrefs(saved: Partial<SavedPreferences> | null | undefined): void {
     if (!saved || typeof saved !== "object") return;
-    if (typeof saved.gameMode === "string" && (GAME_MODES as readonly string[]).includes(saved.gameMode)) {
-      gameMode = saved.gameMode as GameMode;
-    }
     if (Array.isArray(saved.players)) {
       players = [];
       for (const item of saved.players) {
@@ -1163,6 +1644,9 @@ export function createGameEngine(options: {
           addPlayer(item.name, item.gender);
         }
       }
+    }
+    if (typeof saved.gameMode === "string" && (GAME_MODES as readonly string[]).includes(saved.gameMode)) {
+      setGameMode(saved.gameMode as GameMode);
     }
     if (typeof saved.selectedLevel === "string" && (LEVELS as readonly string[]).includes(saved.selectedLevel)) {
       selectedLevel = saved.selectedLevel as IntensityLevel;
@@ -1181,6 +1665,14 @@ export function createGameEngine(options: {
     canStart,
     setGameMode,
     chooseTruthOrDare,
+    startKingsDeal,
+    pickKingSlip,
+    confirmKingSlipPeek,
+    enterKingDecree,
+    toggleCalledNumber,
+    drawKingDareSpark,
+    clearKingDareSpark,
+    revealCalledNumbers,
     setLevel,
     setPenaltiesEnabled,
     setFunModes,

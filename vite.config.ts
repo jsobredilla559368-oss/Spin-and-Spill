@@ -3,7 +3,12 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
-const ROOT_DATA_FILES = ["questions.json", "penalties.json", "challenges.json"] as const;
+const ROOT_DATA_FILES = [
+  "questions.json",
+  "penalties.json",
+  "challenges.json",
+  "kingDares.json"
+] as const;
 
 /**
  * Serves root questions.json and penalties.json in dev mode and copies them

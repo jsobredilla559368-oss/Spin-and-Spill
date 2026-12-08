@@ -1,0 +1,194 @@
+[
+  {
+    "id": "kd-001",
+    "players": 1,
+    "category": "Performance",
+    "text": "{A} delivers a 15-second acceptance speech for winning Best Late-Night Snack Architect."
+  },
+  {
+    "id": "kd-002",
+    "players": 1,
+    "category": "Performance",
+    "text": "{A} narrates the next 20 seconds of the room like a live nature documentary host."
+  },
+  {
+    "id": "kd-003",
+    "players": 1,
+    "category": "Performance",
+    "text": "{A} sings the chorus of any upbeat song using only the word 'banana'."
+  },
+  {
+    "id": "kd-004",
+    "players": 1,
+    "category": "Performance",
+    "text": "{A} reads the last food or snack label in the room in an overly dramatic movie-trailer voice."
+  },
+  {
+    "id": "kd-005",
+    "players": 1,
+    "category": "Speed",
+    "text": "{A} names five red fruits or snacks in under 8 seconds without repeating."
+  },
+  {
+    "id": "kd-006",
+    "players": 1,
+    "category": "Speed",
+    "text": "{A} recites the alphabet backwards from M to A as briskly as possible."
+  },
+  {
+    "id": "kd-007",
+    "players": 1,
+    "category": "Speed",
+    "text": "{A} lists six things found inside a backpack in 10 seconds flat."
+  },
+  {
+    "id": "kd-008",
+    "players": 1,
+    "category": "Speed",
+    "text": "{A} names four cities starting with the letter S before the group counts to 7."
+  },
+  {
+    "id": "kd-009",
+    "players": 1,
+    "category": "Silly",
+    "text": "{A} invents and demonstrates a brand-new celebratory victory pose for the group."
+  },
+  {
+    "id": "kd-010",
+    "players": 1,
+    "category": "Silly",
+    "text": "{A} speaks only in rhyming two-line couplets until the next royal decree begins."
+  },
+  {
+    "id": "kd-011",
+    "players": 1,
+    "category": "Silly",
+    "text": "{A} walks across the room in slow motion as if stepping on the moon."
+  },
+  {
+    "id": "kd-012",
+    "players": 1,
+    "category": "Silly",
+    "text": "{A} balances a lightweight object on the back of one hand while waving with the other for 10 seconds."
+  },
+  {
+    "id": "kd-013",
+    "players": 1,
+    "category": "Teamwork",
+    "text": "{A} gives a genuine, specific two-sentence compliment to the player sitting farthest away."
+  },
+  {
+    "id": "kd-014",
+    "players": 1,
+    "category": "Teamwork",
+    "text": "{A} leads the entire table in a synchronized three-clap, two-tap rhythm."
+  },
+  {
+    "id": "kd-015",
+    "players": 1,
+    "category": "Teamwork",
+    "text": "{A} invents a cheerful three-word team motto and gets everyone to chant it once."
+  },
+  {
+    "id": "kd-016",
+    "players": 1,
+    "category": "Teamwork",
+    "text": "{A} guesses the favorite breakfast of the player to the left in three tries."
+  },
+  {
+    "id": "kd-017",
+    "players": 2,
+    "category": "Teamwork",
+    "text": "{A} and {B} invent a three-move secret handshake together and perform it twice cleanly."
+  },
+  {
+    "id": "kd-018",
+    "players": 2,
+    "category": "Teamwork",
+    "text": "{A} hums a well-known tune for 10 seconds while {B} tries to guess the song title."
+  },
+  {
+    "id": "kd-019",
+    "players": 2,
+    "category": "Teamwork",
+    "text": "{A} and {B} build a four-sentence adventure story together by alternating one sentence each."
+  },
+  {
+    "id": "kd-020",
+    "players": 2,
+    "category": "Teamwork",
+    "text": "{A} draws an imaginary animal in the air while {B} guesses what creature it is."
+  },
+  {
+    "id": "kd-021",
+    "players": 2,
+    "category": "Performance",
+    "text": "{A} and {B} act out a 15-second commercial selling an invisible umbrella to the table."
+  },
+  {
+    "id": "kd-022",
+    "players": 2,
+    "category": "Performance",
+    "text": "{A} taps a steady tabletop beat while {B} performs a 10-second freestyle introduction."
+  },
+  {
+    "id": "kd-023",
+    "players": 2,
+    "category": "Performance",
+    "text": "{A} interviews {B} for 20 seconds as if {B} just returned from discovering a new island."
+  },
+  {
+    "id": "kd-024",
+    "players": 2,
+    "category": "Performance",
+    "text": "{A} delivers a dramatic weather forecast while {B} mimes the wind, sun, and rain."
+  },
+  {
+    "id": "kd-025",
+    "players": 2,
+    "category": "Speed",
+    "text": "{A} and {B} play a rapid best-of-three Rock Paper Scissors match right now."
+  },
+  {
+    "id": "kd-026",
+    "players": 2,
+    "category": "Speed",
+    "text": "{A} and {B} bounce back and forth naming pizza toppings until they hit eight without pausing."
+  },
+  {
+    "id": "kd-027",
+    "players": 2,
+    "category": "Speed",
+    "text": "{A} and {B} try to count to 10 together alternating turns without talking over each other."
+  },
+  {
+    "id": "kd-028",
+    "players": 2,
+    "category": "Speed",
+    "text": "{A} and {B} swap seats and return to their original spots before the table counts to 8."
+  },
+  {
+    "id": "kd-029",
+    "players": 2,
+    "category": "Silly",
+    "text": "{A} and {B} try to say the exact same animal at the same time on the count of three."
+  },
+  {
+    "id": "kd-030",
+    "players": 2,
+    "category": "Silly",
+    "text": "{A} becomes a mirror and copies every hand gesture {B} makes for 12 seconds."
+  },
+  {
+    "id": "kd-031",
+    "players": 2,
+    "category": "Silly",
+    "text": "{A} and {B} hold a 10-second staring contest where the first person to smile bows."
+  },
+  {
+    "id": "kd-032",
+    "players": 2,
+    "category": "Silly",
+    "text": "{A} gives {B} a royal nickname for the next round, and {B} must answer to it with a bow."
+  }
+]

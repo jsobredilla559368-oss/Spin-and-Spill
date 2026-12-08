@@ -5,6 +5,7 @@ interface RoundRailProps {
   players: readonly Player[];
   activePlayerId: string | null;
   activeAskerId?: string | null;
+  kingPlayerId?: string | null;
   gameMode?: GameMode;
   playedCount: number;
 }
@@ -14,48 +15,59 @@ export function RoundRail({
   players,
   activePlayerId,
   activeAskerId = null,
+  kingPlayerId = null,
   gameMode = "question-deck",
   playedCount
 }: RoundRailProps) {
   const isTod = gameMode === "truth-or-dare";
+  const isKings = gameMode === "kings-game";
 
   return (
     <div className="round-rail">
       <div className="section-row">
         <h2 className="section-heading">
-          Round <span id="round-number">{roundNumber}</span> turns
+          Round <span id="round-number">{roundNumber}</span> {isKings ? "crowns" : "turns"}
         </h2>
         <span id="round-progress-count" className="tabular-meta">
-          {playedCount}/{players.length} {isTod ? "answered" : "played"}
+          {playedCount}/{players.length} {isKings ? "reigned" : isTod ? "answered" : "played"}
         </span>
       </div>
 
       <ol id="play-roster-list" className="round-rail-list" aria-label="Round player progress">
         {players.map((player, index) => {
+          const isKing = Boolean(isKings && kingPlayerId && player.id === kingPlayerId);
           const isActive = player.id === activePlayerId;
           const isAsker = Boolean(activeAskerId && player.id === activeAskerId && !isActive);
           const isDone = player.playedThisRound;
-          const stepCls = isActive
-            ? "rail-step is-active"
-            : isAsker
-              ? "rail-step is-asker"
-              : isDone
-                ? "rail-step is-done"
-                : "rail-step";
-
-          const suffix = isTod
-            ? isActive
-              ? " (answering)"
+          const stepCls = isKing
+            ? "rail-step is-king"
+            : isActive
+              ? "rail-step is-active"
               : isAsker
-                ? " (asking)"
+                ? "rail-step is-asker"
+                : isDone
+                  ? "rail-step is-done"
+                  : "rail-step";
+
+          const suffix = isKings
+            ? isKing
+              ? " (King)"
+              : isDone
+                ? " (reigned)"
+                : ""
+            : isTod
+              ? isActive
+                ? " (answering)"
+                : isAsker
+                  ? " (asking)"
+                  : isDone
+                    ? " (done)"
+                    : ""
+              : isActive
+                ? " (active)"
                 : isDone
                   ? " (done)"
-                  : ""
-            : isActive
-              ? " (active)"
-              : isDone
-                ? " (done)"
-                : "";
+                  : "";
 
           return (
             <li key={player.id} className={stepCls}>

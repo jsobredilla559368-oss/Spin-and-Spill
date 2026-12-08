@@ -11,6 +11,7 @@ import {
   getPronouns,
   validatePlayerName,
   type ChallengeItem,
+  type KingDareItem,
   type PenaltyItem,
   type Player,
   type QuestionItem
@@ -27,6 +28,10 @@ const penalties = JSON.parse(
 const challenges = JSON.parse(
   readFileSync(resolve(process.cwd(), "challenges.json"), "utf8")
 ) as ChallengeItem[];
+
+const kingDares = JSON.parse(
+  readFileSync(resolve(process.cwd(), "kingDares.json"), "utf8")
+) as KingDareItem[];
 
 describe("Spin & Know gameEngine", () => {
   it("validates required, max-20, unique, and max-12 player names", () => {
@@ -65,6 +70,9 @@ describe("Spin & Know gameEngine", () => {
       truthsCompleted: 0,
       daresCompleted: 0,
       timesAsked: 0,
+      timesKing: 0,
+      timesCalled: 0,
+      kingDaresCompleted: 0,
       lovedVotes: 0,
       currentStreak: 0,
       bestStreak: 0
@@ -356,8 +364,115 @@ describe("Spin & Know gameEngine", () => {
     // Preferences round-trip persists gameMode
     const prefs = engine.exportPrefs();
     expect(prefs.gameMode).toBe("truth-or-dare");
-    const restored = createGameEngine({ questions, penalties, challenges });
+    const restored = createGameEngine({ questions, penalties, challenges, kingDares });
     restored.hydratePrefs(prefs);
     expect(restored.getSnapshot().gameMode).toBe("truth-or-dare");
+  });
+
+  it("runs The King's Game end-to-end: 3+ min, pass-and-peek privacy, secret numbers wheel, dare sparks, refuse forfeit, and fair crown cycle", () => {
+    let seq = 0;
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      randomInt: max => (seq++) % max
+    });
+
+    engine.setGameMode("kings-game");
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+    expect(engine.canStart()).toBe(false);
+    expect(engine.getSnapshot().minPlayersRequired).toBe(3);
+
+    engine.addPlayer("Sam", "Non-binary");
+    engine.addPlayer("Riley", "Prefer not to say");
+    expect(engine.canStart()).toBe(true);
+
+    // Wheel slices show only secret numbers (#1..#3), never player names
+    const initialSnap = engine.getSnapshot();
+    expect(initialSnap.wheelSlices.map(s => s.label)).toEqual(["#1", "#2", "#3"]);
+    expect(initialSnap.kingsState?.phase).toBe("draw");
+
+    const crownedIds = new Set<string>();
+
+    // Complete a full 4-King cycle so every player reigns once
+    for (let decree = 0; decree < 4; decree++) {
+      const snapDraw = engine.getSnapshot();
+      expect(snapDraw.kingsState?.phase).toBe("draw");
+      expect(snapDraw.kingsState?.slips).toHaveLength(4);
+
+      for (let i = 0; i < 4; i++) {
+        const cur = engine.getSnapshot().kingsState!;
+        const undrawn = cur.slips.find(s => s.drawnByPlayerId === null)!;
+        const pick = engine.pickKingSlip(undrawn.id);
+        expect(pick.ok).toBe(true);
+        expect(pick.slip?.role).not.toBeNull();
+        // Cannot pick another slip while peeking
+        expect(engine.pickKingSlip(undrawn.id).ok).toBe(false);
+        const confirm = engine.confirmKingSlipPeek();
+        expect(confirm.ok).toBe(true);
+      }
+
+      const revealSnap = engine.getSnapshot().kingsState!;
+      expect(revealSnap.phase).toBe("king-reveal");
+      expect(revealSnap.kingPlayerId).not.toBeNull();
+      crownedIds.add(revealSnap.kingPlayerId!);
+
+      // Verify exactly 1 King and unique secret numbers 1..3
+      const kings = revealSnap.slips.filter(s => s.role === "king");
+      const numbers = revealSnap.slips
+        .filter(s => s.role === "number")
+        .map(s => s.secretNumber)
+        .sort((a, b) => (a ?? 0) - (b ?? 0));
+      expect(kings).toHaveLength(1);
+      expect(numbers).toEqual([1, 2, 3]);
+
+      expect(engine.enterKingDecree()).toBe(true);
+
+      // Spin secret numbers wheel to pick first number
+      const spin = engine.spinWheel();
+      expect(spin.ok).toBe(true);
+      expect(spin.pickedSecretNumber).toBeGreaterThanOrEqual(1);
+      expect(spin.pickedSecretNumber).toBeLessThanOrEqual(3);
+
+      // Add a second number manually so dare spark draws a 2-player prompt
+      const otherNum = spin.pickedSecretNumber === 1 ? 2 : 1;
+      expect(engine.toggleCalledNumber(otherNum)).toBe(true);
+      const spark = engine.drawKingDareSpark();
+      expect(spark.dare?.players).toBe(2);
+      expect(spark.formatted).toContain(`Number ${Math.min(spin.pickedSecretNumber!, otherNum)}`);
+      expect(spark.formatted).toContain(`Number ${Math.max(spin.pickedSecretNumber!, otherNum)}`);
+
+      const revealed = engine.revealCalledNumbers();
+      expect(revealed.ok).toBe(true);
+      expect(revealed.revealedPlayers).toHaveLength(2);
+      expect(engine.getSnapshot().kingsState?.phase).toBe("act");
+
+      if (decree === 2) {
+        // Test refuse -> harmless forfeit path
+        const pen = engine.drawPenalty();
+        expect(pen.penalty).not.toBeNull();
+        const res = engine.completeTurn("penalty");
+        expect(res.turnStats.penaltiesTaken).toBe(1);
+      } else {
+        engine.beginGroupVote();
+        engine.recordTurnVote({ loved: 2, interesting: 1, wantMore: 0 });
+        const res = engine.completeTurn("king-completed");
+        if (decree === 3) {
+          expect(res.roundComplete).toBe(true);
+          expect(res.turnStats.decreesCompleted).toBe(3);
+          expect(res.badges.some(b => b.id === "most-called")).toBe(true);
+          expect(res.badges.some(b => b.id === "fearless-subject")).toBe(true);
+          expect(res.badges.some(b => b.id === "crowd-favorite")).toBe(true);
+          expect(res.badges.some(b => b.id === "brave-skipper")).toBe(true);
+        } else {
+          expect(res.roundComplete).toBe(false);
+        }
+      }
+    }
+
+    // Fair-crown bag ensured all 4 distinct players wore the crown once
+    expect(crownedIds.size).toBe(4);
   });
 });

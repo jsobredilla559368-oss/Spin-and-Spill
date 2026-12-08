@@ -4,6 +4,7 @@ import type {
   FunModesConfig,
   GameMode,
   IntensityLevel,
+  KingsGameState,
   LevelSummary,
   PenaltyItem,
   Player,
@@ -16,6 +17,7 @@ import type {
 } from "../engine/gameEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { CardDeck } from "./CardDeck";
+import { KingsGameStage } from "./KingsGameStage";
 import { RoundRail } from "./RoundRail";
 import { SpinWheel } from "./SpinWheel";
 
@@ -26,6 +28,7 @@ interface PlayStageProps {
   askerSlices: readonly WheelSlice[];
   levels: readonly LevelSummary[];
   funModes: FunModesConfig;
+  kingsState: KingsGameState | null;
   roundNumber: number;
   playedCount: number;
   wheelRotation: number;
@@ -56,6 +59,15 @@ interface PlayStageProps {
   onSelectLevel: (level: IntensityLevel) => void;
   onChooseTruthOrDare: (choice: TruthOrDareChoice) => void;
   onTruthOrDareCompleted: (choice: TruthOrDareChoice) => void;
+  onPickKingSlip: (slipId: string) => void;
+  onConfirmKingPeek: () => void;
+  onEnterKingDecree: () => void;
+  onToggleKingNumber: (secretNumber: number) => void;
+  onDrawKingDareSpark: () => void;
+  onClearKingDareSpark: () => void;
+  onRevealCalledNumbers: () => void;
+  onKingDareCompleted: () => void;
+  onGoToSetup: () => void;
   onAssignPassedPlayer: (playerId: string) => void;
   onAnswered: () => void;
   onNextDoubleQuestion: () => void;
@@ -76,6 +88,7 @@ export function PlayStage({
   askerSlices,
   levels,
   funModes,
+  kingsState,
   roundNumber,
   playedCount,
   wheelRotation,
@@ -106,6 +119,15 @@ export function PlayStage({
   onSelectLevel,
   onChooseTruthOrDare,
   onTruthOrDareCompleted,
+  onPickKingSlip,
+  onConfirmKingPeek,
+  onEnterKingDecree,
+  onToggleKingNumber,
+  onDrawKingDareSpark,
+  onClearKingDareSpark,
+  onRevealCalledNumbers,
+  onKingDareCompleted,
+  onGoToSetup,
   onAssignPassedPlayer,
   onAnswered,
   onNextDoubleQuestion,
@@ -120,6 +142,30 @@ export function PlayStage({
 }: PlayStageProps) {
   const prefersReducedMotion = useReducedMotion();
   const isTod = gameMode === "truth-or-dare";
+  const isKings = gameMode === "kings-game";
+  const canSpinNow = isKings
+    ? Boolean(canStart && kingsState && kingsState.phase === "decree")
+    : canStart;
+
+  const spinButtonLabel = isKings
+    ? !canStart
+      ? "Need 3+ players for King's Game"
+      : isSpinning
+        ? "Spinning secret numbers…"
+        : kingsState?.phase === "decree"
+          ? "Spin for a mystery number"
+          : kingsState?.phase === "draw"
+            ? "Finish drawing slips first"
+            : kingsState?.phase === "king-reveal"
+              ? "Start decree to spin numbers"
+              : "Numbers revealed for this decree"
+    : isSpinning
+      ? isTod
+        ? "Spinning rings…"
+        : "Spinning…"
+      : isTod
+        ? "Spin the twin wheel"
+        : "Spin the wheel";
 
   const enterSeq = (delaySec: number) =>
     prefersReducedMotion
@@ -149,10 +195,12 @@ export function PlayStage({
       <motion.div {...enterSeq(0)}>
         <div className="play-header-row">
           <h1 id="play-heading" className="play-heading">
-            Round {roundNumber}: {isTod ? "Spin to pair" : "Spin to deal"}
+            Round {roundNumber}:{" "}
+            {isKings ? "The King's Game" : isTod ? "Spin to pair" : "Spin to deal"}
           </h1>
           <span className="tabular-meta">
-            {playedCount} of {players.length} {isTod ? "answered" : "players finished"} this round
+            {playedCount} of {players.length}{" "}
+            {isKings ? "reigned as King" : isTod ? "answered" : "players finished"} this round
           </span>
         </div>
         <motion.div
@@ -184,7 +232,7 @@ export function PlayStage({
             isSpinning={isSpinning}
             interactive
             brassPointer
-            canSpin={canStart}
+            canSpin={canSpinNow}
             onSpinClick={onSpinClick}
             onSpinComplete={onSpinComplete}
             onInnerSpinComplete={onInnerSpinComplete}
@@ -198,18 +246,10 @@ export function PlayStage({
             type="button"
             id="btn-spin"
             className="btn btn-primary btn-block"
-            disabled={isSpinning || !canStart}
+            disabled={isSpinning || !canSpinNow}
             onClick={onSpinClick}
           >
-            <span className="btn-label">
-              {isSpinning
-                ? isTod
-                  ? "Spinning rings…"
-                  : "Spinning…"
-                : isTod
-                  ? "Spin the twin wheel"
-                  : "Spin the wheel"}
-            </span>
+            <span className="btn-label">{spinButtonLabel}</span>
           </button>
         </motion.div>
 
@@ -237,6 +277,16 @@ export function PlayStage({
               >
                 <span className="btn-label">Truth or Dare</span>
               </button>
+              <button
+                type="button"
+                id="btn-play-mode-kings"
+                className="control-pill"
+                aria-pressed={gameMode === "kings-game"}
+                disabled={isSpinning}
+                onClick={() => onSelectGameMode("kings-game")}
+              >
+                <span className="btn-label">King's Game</span>
+              </button>
             </div>
           </motion.div>
 
@@ -244,14 +294,15 @@ export function PlayStage({
             <RoundRail
               roundNumber={roundNumber}
               players={players}
-              activePlayerId={activePlayer ? activePlayer.id : null}
+              activePlayerId={isKings ? null : activePlayer ? activePlayer.id : null}
               activeAskerId={isTod ? (activeAsker ? activeAsker.id : null) : null}
+              kingPlayerId={isKings ? (kingsState?.kingPlayerId ?? null) : null}
               gameMode={gameMode}
               playedCount={playedCount}
             />
           </motion.div>
 
-          {!isTod ? (
+          {!isTod && !isKings ? (
             <motion.div className="levels-block" {...enterSeq(0.46)}>
               <h2 className="section-heading">Intensity level</h2>
               <div id="play-level-grid" className="level-grid" role="group" aria-label="Switch intensity level">
@@ -273,44 +324,70 @@ export function PlayStage({
             </motion.div>
           ) : null}
 
-          {reshuffleMessage && !isTod ? (
+          {reshuffleMessage && !isTod && !isKings ? (
             <div id="reshuffle-banner" className="status-banner" role="status" aria-live="polite">
               {reshuffleMessage}
             </div>
           ) : null}
 
           <motion.div {...enterSeq(0.58)}>
-            <CardDeck
-              gameMode={gameMode}
-              players={players}
-              activePlayer={activePlayer}
-              activeAsker={activeAsker}
-              activePronouns={activePronouns}
-              activeWildcard={activeWildcard}
-              doubleRemaining={doubleRemaining}
-              pendingPassFrom={pendingPassFrom}
-              truthOrDareChoice={truthOrDareChoice}
-              currentQuestion={currentQuestion}
-              currentChallenge={currentChallenge}
-              currentPenalty={currentPenalty}
-              awaitingVote={awaitingVote}
-              isSpinning={isSpinning}
-              penaltiesEnabled={penaltiesEnabled}
-              funModes={funModes}
-              onChooseTruthOrDare={onChooseTruthOrDare}
-              onTruthOrDareCompleted={onTruthOrDareCompleted}
-              onAssignPassedPlayer={onAssignPassedPlayer}
-              onAnswered={onAnswered}
-              onNextDoubleQuestion={onNextDoubleQuestion}
-              onCantAnswer={onCantAnswer}
-              onNewQuestion={onNewQuestion}
-              onChallengeCompleted={onChallengeCompleted}
-              onSwitchChallengeToQuestion={onSwitchChallengeToQuestion}
-              onCompleteVote={onCompleteVote}
-              onSkipVote={onSkipVote}
-              onPenaltyDone={onPenaltyDone}
-              onSwapPenalty={onSwapPenalty}
-            />
+            {isKings ? (
+              <KingsGameStage
+                players={players}
+                kingsState={kingsState}
+                currentPenalty={currentPenalty}
+                awaitingVote={awaitingVote}
+                isSpinning={isSpinning}
+                penaltiesEnabled={penaltiesEnabled}
+                funModes={funModes}
+                onPickSlip={onPickKingSlip}
+                onConfirmPeek={onConfirmKingPeek}
+                onEnterDecree={onEnterKingDecree}
+                onToggleNumber={onToggleKingNumber}
+                onDrawDareSpark={onDrawKingDareSpark}
+                onClearDareSpark={onClearKingDareSpark}
+                onRevealCalled={onRevealCalledNumbers}
+                onDareCompleted={onKingDareCompleted}
+                onRefuse={onCantAnswer}
+                onCompleteVote={onCompleteVote}
+                onSkipVote={onSkipVote}
+                onPenaltyDone={onPenaltyDone}
+                onSwapPenalty={onSwapPenalty}
+                onGoToSetup={onGoToSetup}
+              />
+            ) : (
+              <CardDeck
+                gameMode={gameMode}
+                players={players}
+                activePlayer={activePlayer}
+                activeAsker={activeAsker}
+                activePronouns={activePronouns}
+                activeWildcard={activeWildcard}
+                doubleRemaining={doubleRemaining}
+                pendingPassFrom={pendingPassFrom}
+                truthOrDareChoice={truthOrDareChoice}
+                currentQuestion={currentQuestion}
+                currentChallenge={currentChallenge}
+                currentPenalty={currentPenalty}
+                awaitingVote={awaitingVote}
+                isSpinning={isSpinning}
+                penaltiesEnabled={penaltiesEnabled}
+                funModes={funModes}
+                onChooseTruthOrDare={onChooseTruthOrDare}
+                onTruthOrDareCompleted={onTruthOrDareCompleted}
+                onAssignPassedPlayer={onAssignPassedPlayer}
+                onAnswered={onAnswered}
+                onNextDoubleQuestion={onNextDoubleQuestion}
+                onCantAnswer={onCantAnswer}
+                onNewQuestion={onNewQuestion}
+                onChallengeCompleted={onChallengeCompleted}
+                onSwitchChallengeToQuestion={onSwitchChallengeToQuestion}
+                onCompleteVote={onCompleteVote}
+                onSkipVote={onSkipVote}
+                onPenaltyDone={onPenaltyDone}
+                onSwapPenalty={onSwapPenalty}
+              />
+            )}
           </motion.div>
         </div>
       </div>

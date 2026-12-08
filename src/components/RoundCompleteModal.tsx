@@ -80,10 +80,18 @@ export function RoundCompleteModal({
           >
             <p className="prompt-meta">Round complete</p>
             <h2 id="round-dialog-title" className="dialog-title">
-              Everyone took a turn
+              {gameMode === "kings-game"
+                ? "Everyone wore the crown"
+                : "Everyone took a turn"}
             </h2>
             <p id="round-summary-text" className="status-copy">
-              {gameMode === "truth-or-dare" ? (
+              {gameMode === "kings-game" ? (
+                <>
+                  All {summary.totalPlayers} players reigned as King in Round {summary.roundNumber}.
+                  Decrees completed: {summary.turnStats.decreesCompleted}, Refused:{" "}
+                  {summary.turnStats.skipped}, Forfeits taken: {summary.turnStats.penaltiesTaken}.
+                </>
+              ) : gameMode === "truth-or-dare" ? (
                 <>
                   All {summary.totalPlayers} players answered in Round {summary.roundNumber}. Truths:{" "}
                   {summary.turnStats.truthsCompleted}, Dares: {summary.turnStats.daresCompleted},

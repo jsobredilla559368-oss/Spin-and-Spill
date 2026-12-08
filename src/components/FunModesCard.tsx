@@ -9,6 +9,8 @@ interface FunModesCardProps {
 
 export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunModesCardProps) {
   const isTod = gameMode === "truth-or-dare";
+  const isKings = gameMode === "kings-game";
+  const isNonDeck = isTod || isKings;
 
   const toggleItems: Array<{
     key: keyof Pick<FunModesConfig, "wildcards" | "groupVote" | "timer" | "challenges" | "badges">;
@@ -22,47 +24,53 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
       id: "toggle-mode-wildcards",
       label: "Wildcard slices",
       deckOnly: true,
-      description: isTod
-        ? "Paused in Truth or Dare so both wheel rings stay 100% players."
-        : playerCount < 3
-          ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
-          : "Adds up to 3 special Brass slices alongside equal player slices."
+      description: isKings
+        ? "Paused in The King's Game so the wheel holds secret numbers only."
+        : isTod
+          ? "Paused in Truth or Dare so both wheel rings stay 100% players."
+          : playerCount < 3
+            ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
+            : "Adds up to 3 Gold wildcard slices alongside equal player slices."
     },
     {
       key: "groupVote",
       id: "toggle-mode-vote",
       label: "Group vote",
       deckOnly: false,
-      description: "After an answer or dare, everyone taps a rating with a tally reveal."
+      description: "After an answer or dare, everyone taps a reaction with a tally reveal."
     },
     {
       key: "timer",
       id: "toggle-mode-timer",
       label: "Timer ring",
       deckOnly: false,
-      description: "Optional 30s or 60s Brass countdown around each prompt. Never auto-skips."
+      description: "Optional 30s or 60s countdown ring around prompts and dares. Never auto-skips."
     },
     {
       key: "challenges",
       id: "toggle-mode-challenges",
       label: "Challenge cards",
       deckOnly: true,
-      description: isTod
-        ? "Paused in Truth or Dare since players invent prompts live."
-        : "Mixes occasional clean tabletop dares and speed prompts into spins."
+      description: isKings
+        ? "Paused in The King's Game; use the optional Dare Spark button instead."
+        : isTod
+          ? "Paused in Truth or Dare since players invent prompts live."
+          : "Mixes occasional clean tabletop dares and speed prompts into spins."
     },
     {
       key: "badges",
       id: "toggle-mode-badges",
       label: "Streaks & badges",
       deckOnly: false,
-      description: isTod
-        ? "Awards Daredevil, Truth Seeker, Crowd Favorite, and Unbroken Streak at round end."
-        : "Awards end-of-round honors based strictly on real turn counts."
+      description: isKings
+        ? "Awards Most Called Subject, Fearless Subject, and Crowd Favorite once everyone reigns."
+        : isTod
+          ? "Awards Daredevil, Truth Seeker, Crowd Favorite, and Unbroken Streak at round end."
+          : "Awards end-of-round honors based strictly on real turn counts."
     }
   ];
 
-  const activeItems = toggleItems.filter(item => !isTod || !item.deckOnly);
+  const activeItems = toggleItems.filter(item => !isNonDeck || !item.deckOnly);
   const activeCount = activeItems.filter(item => funModes[item.key]).length;
 
   return (
@@ -76,7 +84,7 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
 
       <div className="fun-modes-list">
         {toggleItems.map(item => {
-          const paused = isTod && item.deckOnly;
+          const paused = isNonDeck && item.deckOnly;
           const isOn = !paused && funModes[item.key];
           return (
             <div key={item.key} className={paused ? "fun-mode-item is-paused" : "fun-mode-item"}>

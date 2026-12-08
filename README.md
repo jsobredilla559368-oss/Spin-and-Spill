@@ -47,13 +47,22 @@ Switch between **Question Deck** and **Truth or Dare** in Setup or between spins
 - **Live Truth or Dare + Refuse forfeits:** The Answerer picks **Truth** or **Dare** while the Asker delivers the prompt live. Refusing draws a harmless forfeit from `penalties.json` (or skips cleanly if Penalties are Off).
 - **Mode-aware Fun modes:** **Group vote**, **Timer ring**, and **Truth/Dare round badges** (`Daredevil`, `Truth Seeker`, `Crowd Favorite`, `Brave Skipper`, `Unbroken Streak`) stay active while **Wildcard slices** and **Challenge cards** pause automatically so both wheel rings stay 100% players.
 
-## How to add questions, penalties, or challenges
+## The King's Game mode (Secret Slips & Numbers Wheel)
 
-`questions.json`, `penalties.json`, and `challenges.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
+Switch to **King's Game** with 3 to 12 players in Setup or at the table:
+
+- **Private pass-and-peek slip draw:** Shuffles `N` face-down royal slips (`1 King` + secret numbers `#1` to `#(N-1)`). Each player picks a card privately, peeks, and taps **Hide & pass** before the next player looks.
+- **King's Decree & Secret Numbers Wheel:** Once everyone draws, the King is revealed while all numbers stay secret. The King taps secret numbers manually or spins the **Secret Numbers Wheel** (`#1..#(N-1)`), speaks a dare aloud (with an optional **Need a dare idea?** spark from `kingDares.json`), and flips open who holds the called numbers.
+- **Fair crown rotation & forfeits:** Refusing a decree draws a harmless forfeit from `penalties.json` (when Penalties are On). After each decree, slips reshuffle for a new King until every player has worn the crown once, awarding Royal Round Badges (`Most Called Subject`, `Fearless Subject`, `Crowd Favorite`, `Brave Skipper`, `Unbroken Streak`).
+
+## How to add questions, penalties, challenges, or King dares
+
+`questions.json`, `penalties.json`, `challenges.json`, and `kingDares.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
 
 - **Questions (`questions.json`):** `{ "id": "ib-121", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly", "category": "...", "text": "..." }`
 - **Penalties (`penalties.json`):** `{ "id": "pen-049", "type": "physical" | "spoken", "text": "..." }`
 - **Challenges (`challenges.json`):** `{ "id": "ch-025", "category": "Speed Round" | "Storyteller" | "Tabletop Twist" | "Group Play", "text": "..." }`
+- **King Dares (`kingDares.json`):** `{ "id": "kd-033", "players": 1 | 2, "category": "Performance" | "Teamwork" | "Speed" | "Silly", "text": "{A} ... {B} ..." }`
 
 Keep all entries strictly clean (no insults, indecency, discrimination, trauma, health, religion, politics, money, or sexuality) and avoid em dashes.
 
