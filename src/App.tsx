@@ -1601,7 +1601,7 @@ export function App() {
                   Spin &amp; Know
                 </p>
                 <p className="footer-note">
-                  500 clean questions, 104 sing-along songs, 40 vocal twists, 32 King dares, 32
+                  500 clean questions, 104 sing-along songs, 84 vocal twists, 32 King dares, 32
                   Carrot bluffs, 24 challenges, 48 forfeits.
                 </p>
               </div>

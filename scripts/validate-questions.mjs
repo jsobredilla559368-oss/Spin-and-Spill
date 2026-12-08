@@ -518,12 +518,12 @@ for (let i = 0; i < singTwists.length; i++) {
   twistTokenList.push({ id: t.id, text: t.text, tokens: contentTokens(t.text) });
 }
 
-if (singTwists.length < 30) {
-  errors.push(`Total singTwists ${singTwists.length} is below expected 30.`);
+if (singTwists.length < 80) {
+  errors.push(`Total singTwists ${singTwists.length} is below expected 80.`);
 }
 for (const cat of VALID_TWIST_CATS) {
-  if ((twistCatCounts[cat] || 0) < 8) {
-    errors.push(`Sing twist category "${cat}" has only ${twistCatCounts[cat] || 0} items (target >= 8).`);
+  if ((twistCatCounts[cat] || 0) < 24) {
+    errors.push(`Sing twist category "${cat}" has only ${twistCatCounts[cat] || 0} items (target >= 24).`);
   }
 }
 

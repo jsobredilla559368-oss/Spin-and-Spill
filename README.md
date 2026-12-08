@@ -81,7 +81,7 @@ Switch to **Sing with a Twist** with 2 to 12 players in Setup or between turns a
 - **King Dares (`kingDares.json`):** `{ "id": "kd-033", "players": 1 | 2, "category": "Performance" | "Teamwork" | "Speed" | "Silly", "text": "{A} ... {B} ..." }`
 - **Carrot Bluffs (`carrotBluffs.json`):** `{ "id": "cb-033", "role": "swapper" | "bluffer", "category": "Interrogation" | "Bluff Tactic", "text": "..." }`
 - **Sing Songs (`singSongs.json`):** `{ "id": "ss-105", "title": "...", "artist": "...", "vibe": "Pop Anthems" | "Throwbacks" | "Disney & Movies" | "Karaoke Classics" | "Indie & Alt Pop" | "OPM Hits", "era": "2020s", "youtubeId": "<11-char-YouTube-ID>" }`
-- **Sing Twists (`singTwists.json`):** `{ "id": "st-041", "category": "Vocal Style" | "Acting & Stage" | "Crowd Play", "title": "...", "text": "..." }`
+- **Sing Twists (`singTwists.json`):** `{ "id": "st-085", "category": "Vocal Style" | "Acting & Stage" | "Crowd Play", "title": "...", "text": "..." }`
 
 Keep all entries strictly clean (no insults, indecency, discrimination, trauma, health, religion, politics, money, or sexuality) and avoid em dashes.
 
