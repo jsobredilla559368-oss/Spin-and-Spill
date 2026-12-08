@@ -349,7 +349,7 @@ export function IntroSplash({
             >
               {isLoading
                 ? "Shuffling the tabletop deck…"
-                : `${questions.length} clean prompts, ${challengesCount} dares & challenges, ${penaltiesCount} forfeits, plus live Truth or Dare.`}
+                : `${questions.length} clean prompts, ${challengesCount} challenges, ${penaltiesCount} forfeits, and 6 party modes including Sing with a Twist & The Impressionalist.`}
             </motion.p>
 
             <motion.div className="deck-slot intro-preview-tilt" {...staggerItem(0.18)}>

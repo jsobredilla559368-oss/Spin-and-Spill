@@ -71,9 +71,17 @@ Switch to **Sing with a Twist** with 2 to 12 players in Setup or between turns a
 - **104 Iconic Hits with Embedded YouTube Karaoke Lyrics, Custom Songs & Free Song Re-Roll:** Filter across `All Vibes`, `Pop Anthems`, `Throwbacks`, `Disney & Movies`, `Karaoke Classics`, `Indie & Alt Pop`, or `OPM Hits` in Setup, and add up to 30 **Custom Songs** with optional YouTube URLs (saved in `localStorage`). Once both slot reels lock, a 16:9 **YouTube Karaoke with Lyrics** player slides open and starts playing automatically with the rolled **Twist** pinned directly above the video, an optional **Autoplay** pill (`On` by default), an **Expand theater** view that widens the lyrics without restarting playback, and a quick **Use another YouTube link** / **Find another version on YouTube** fallback. Don't know the rolled song? Every singer gets **1 free Re-roll Song** lifeline that re-spins only Reel 1 while keeping the rolled Twist locked.
 - **Crowd Applause, Stage Fright Forfeits & Karaoke Badges:** Tap **Nailed it!** for Group Vote applause and confetti, or **Stage fright!** to draw a harmless forfeit when Penalties are On. Round Complete awards Karaoke Badges (`Showstopper`, `First-Take Pro`, `Crowd Favorite`, `Brave Skipper`, `Unbroken Streak`).
 
-## How to add questions, penalties, challenges, King dares, Carrot bluffs, or Sing decks
+## The Impressionalist mode (Movie Clapperboard & Casting Call Spotlight)
 
-`questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, `carrotBluffs.json`, `singSongs.json`, and `singTwists.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
+Switch to **The Impressionalist** with 2 to 12 players in Setup or between turns at the table:
+
+- **Star Wheel -> Stage Spotlight -> Movie Clapperboard:** Spin the wheel to cast who steps onto the set, then watch the wheel dock smoothly aside while an interactive Pop-Arcade **Movie Clapperboard** takes center stage. Snap the slate shut (`playClapperSnap()` wooden clack SFX) to reveal a Casting Call Spotlight Card with a real local actor/actress portrait, character, movie or series, iconic line, and Director's delivery cue.
+- **100 Cast Cards Across 3 Filterable Packs (`All Casts` = 100):** Filter by `All Casts`, `Hollywood Movies` (40), `TV & Streaming Series` (30, including *The Summer I Turned Pretty*, *Wednesday*, *Stranger Things*, *Bridgerton*, *Euphoria*, *The Bear*, *Squid Game*, *Breaking Bad*, *The Office*, *Friends*, and more), or `Pinoy Cinema & Series` (30 classic & modern Filipino hits). All actor portraits are hosted locally in `public/actors/` with Wikimedia Commons open-license attribution and an automatic Cinema Star Monogram fallback.
+- **1 Free Re-cast, YouTube Reference Scene & Optional Director's Twist:** Every player gets **1 free Re-cast** per turn if they do not know the scene, a one-tap **Watch reference scene on YouTube** link, and an optional **Add Director's Twist** modifier (18 comedic acting constraints). Tap **Oscar-worthy!** for Group Vote applause and confetti, or **Cut! (Forfeit)** to draw a harmless forfeit. Round Complete awards Cinema Badges (`Oscar Winner`, `One-Take Wonder`, `Crowd Favorite`, `Brave Skipper`, `Unbroken Streak`).
+
+## How to add questions, penalties, challenges, King dares, Carrot bluffs, Sing decks, or Impressions
+
+`questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, `carrotBluffs.json`, `singSongs.json`, `singTwists.json`, and `impressions.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
 
 - **Questions (`questions.json`):** `{ "id": "ib-121", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly", "category": "...", "text": "..." }`
 - **Penalties (`penalties.json`):** `{ "id": "pen-049", "type": "physical" | "spoken", "text": "..." }`
@@ -82,6 +90,7 @@ Switch to **Sing with a Twist** with 2 to 12 players in Setup or between turns a
 - **Carrot Bluffs (`carrotBluffs.json`):** `{ "id": "cb-033", "role": "swapper" | "bluffer", "category": "Interrogation" | "Bluff Tactic", "text": "..." }`
 - **Sing Songs (`singSongs.json`):** `{ "id": "ss-105", "title": "...", "artist": "...", "vibe": "Pop Anthems" | "Throwbacks" | "Disney & Movies" | "Karaoke Classics" | "Indie & Alt Pop" | "OPM Hits", "era": "2020s", "youtubeId": "<11-char-YouTube-ID>" }`
 - **Sing Twists (`singTwists.json`):** `{ "id": "st-085", "category": "Vocal Style" | "Acting & Stage" | "Crowd Play", "title": "...", "text": "..." }`
+- **Impressions (`impressions.json`):** `{ "id": "imp-101", "pack": "Hollywood Movies" | "TV & Streaming Series" | "Pinoy Cinema & Series", "actor": "...", "character": "...", "work": "...", "year": "2022", "line": "...", "deliveryCue": "...", "imagePath": "/actors/...", "imageCredit": "Photo via Wikimedia Commons" }`
 
 Keep all entries strictly clean (no insults, indecency, discrimination, trauma, health, religion, politics, money, or sexuality) and avoid em dashes.
 

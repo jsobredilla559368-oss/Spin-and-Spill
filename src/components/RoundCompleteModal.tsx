@@ -86,7 +86,9 @@ export function RoundCompleteModal({
                   ? "Everyone faced the boxes"
                   : gameMode === "sing-with-a-twist"
                     ? "Everyone took the mic"
-                    : "Everyone took a turn"}
+                    : gameMode === "the-impressionalist"
+                      ? "Everyone hit their mark"
+                      : "Everyone took a turn"}
             </h2>
             <p id="round-summary-text" className="status-copy">
               {gameMode === "kings-game" ? (
@@ -108,6 +110,13 @@ export function RoundCompleteModal({
                   All {summary.totalPlayers} players took the mic in Round {summary.roundNumber}.
                   Songs nailed: {summary.turnStats.songsCompleted}, Song re-rolls:{" "}
                   {summary.turnStats.songRerollsUsed}, Stage fright passes:{" "}
+                  {summary.turnStats.skipped}, Forfeits taken: {summary.turnStats.penaltiesTaken}.
+                </>
+              ) : gameMode === "the-impressionalist" ? (
+                <>
+                  All {summary.totalPlayers} players stepped onto the set in Round{" "}
+                  {summary.roundNumber}. Scenes nailed: {summary.turnStats.impressionsCompleted},
+                  Re-casts: {summary.turnStats.impressionRecastsUsed}, Cuts/passes:{" "}
                   {summary.turnStats.skipped}, Forfeits taken: {summary.turnStats.penaltiesTaken}.
                 </>
               ) : gameMode === "truth-or-dare" ? (

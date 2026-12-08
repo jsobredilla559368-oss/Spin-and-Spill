@@ -9,6 +9,8 @@ import {
   type FunModesConfig,
   type GameMode,
   type GameSnapshot,
+  type ImpressionItem,
+  type ImpressionPack,
   type IntensityLevel,
   type KingDareItem,
   type PenaltyItem,
@@ -45,6 +47,7 @@ interface StoredState extends Partial<SavedPreferences> {
   kingsTourCompleted?: boolean;
   carrotTourCompleted?: boolean;
   singTourCompleted?: boolean;
+  impressionTourCompleted?: boolean;
   karaokeAutoplayEnabled?: boolean;
 }
 
@@ -435,6 +438,82 @@ const PLAY_SING_TOUR_STEPS: readonly TourStep[] = [
   }
 ];
 
+const SETUP_IMPRESSION_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "setup-imp-mode",
+    selector: "#setup-mode-grid",
+    label: "The Impressionalist",
+    title: "Cinema impression party mode",
+    body: "You picked The Impressionalist: spin to cast a star, snap open the Movie Clapperboard, and act out iconic movie and series lines."
+  },
+  {
+    id: "setup-imp-players",
+    selector: "#player-form",
+    label: "The Impressionalist",
+    title: "Seat your cast",
+    body: "Add 2 to 12 friends here. Everyone gets a spotlight scene on set before the round finishes."
+  },
+  {
+    id: "setup-imp-packs",
+    selector: "#impression-setup-card",
+    label: "The Impressionalist",
+    title: "Choose your casting pack",
+    body: "Play All Casts (100 roles) or filter by Hollywood Movies, TV & Streaming Series, or Pinoy Cinema & Series."
+  },
+  {
+    id: "setup-imp-fun-modes",
+    selector: ".fun-modes-block",
+    label: "The Impressionalist",
+    title: "Active cinema rules",
+    body: "Group vote, optional Timer ring, and Cinema Round Badges (Oscar Winner, One-Take Wonder, Crowd Favorite) stay active."
+  },
+  {
+    id: "setup-imp-preview",
+    selector: ".showcase-panel",
+    label: "The Impressionalist",
+    title: "Preview the casting wheel",
+    body: "Spin picks who steps onto the set, then the wheel docks aside so the Movie Clapperboard and actor portrait take center stage."
+  },
+  {
+    id: "setup-imp-penalties",
+    selector: "#btn-toggle-penalties",
+    label: "Header",
+    title: "Stage cut forfeits & Guide",
+    body: "Keep Penalties On so anyone who calls Cut draws a harmless forfeit, or tap Guide up top anytime."
+  }
+];
+
+const PLAY_IMPRESSION_TOUR_STEPS: readonly TourStep[] = [
+  {
+    id: "play-imp-mode",
+    selector: "#play-mode-switch",
+    label: "The Impressionalist",
+    title: "Switch modes between scenes",
+    body: "Jump between all six game modes anytime between turns without losing your players."
+  },
+  {
+    id: "play-imp-wheel",
+    selector: ".wheel-stage-box",
+    label: "The Impressionalist",
+    title: "Spin to cast the next star",
+    body: "Tap Spin to pick who steps onto the set. Once they land, the wheel docks aside for the Clapperboard spotlight."
+  },
+  {
+    id: "play-imp-clapper",
+    selector: ".deck-slot",
+    label: "The Impressionalist",
+    title: "Snap the slate & deliver the line",
+    body: "Tap the Movie Clapperboard to reveal your actor portrait, character, and iconic quote. Use 1 free Re-cast, open a YouTube reference clip, or add an optional Director's Twist!"
+  },
+  {
+    id: "play-imp-rail",
+    selector: ".round-rail",
+    label: "The Impressionalist",
+    title: "Track the scene slate",
+    body: "Once every friend acts a scene, Round Complete crowns Oscar Winner, One-Take Wonder, and Crowd Favorite."
+  }
+];
+
 function readStorage(): StoredState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -507,6 +586,9 @@ export function App() {
   const [singTourCompleted, setSingTourCompleted] = useState<boolean>(() =>
     Boolean(initialStorage.current?.singTourCompleted)
   );
+  const [impressionTourCompleted, setImpressionTourCompleted] = useState<boolean>(() =>
+    Boolean(initialStorage.current?.impressionTourCompleted)
+  );
   const [karaokeAutoplay, setKaraokeAutoplay] = useState<boolean>(
     () => initialStorage.current?.karaokeAutoplayEnabled !== false
   );
@@ -557,6 +639,7 @@ export function App() {
       kingsTourCompleted,
       carrotTourCompleted,
       singTourCompleted,
+      impressionTourCompleted,
       karaokeAutoplayEnabled: karaokeAutoplay
     });
   }, [
@@ -567,6 +650,7 @@ export function App() {
     kingsTourCompleted,
     carrotTourCompleted,
     singTourCompleted,
+    impressionTourCompleted,
     karaokeAutoplay
   ]);
 
@@ -582,6 +666,7 @@ export function App() {
       kingsTourCompleted,
       carrotTourCompleted,
       singTourCompleted,
+      impressionTourCompleted,
       karaokeAutoplayEnabled: karaokeAutoplay
     });
   }, [
@@ -592,6 +677,7 @@ export function App() {
     kingsTourCompleted,
     carrotTourCompleted,
     singTourCompleted,
+    impressionTourCompleted,
     karaokeAutoplay
   ]);
 
@@ -602,38 +688,58 @@ export function App() {
       setScreen("intro");
     }
     try {
-      const [qRes, pRes, cRes, kRes, cbRes, ssRes, stRes] = await Promise.all([
+      const [qRes, pRes, cRes, kRes, cbRes, ssRes, stRes, impRes] = await Promise.all([
         fetch("/questions.json", { cache: "no-store" }),
         fetch("/penalties.json", { cache: "no-store" }),
         fetch("/challenges.json", { cache: "no-store" }),
         fetch("/kingDares.json", { cache: "no-store" }),
         fetch("/carrotBluffs.json", { cache: "no-store" }),
         fetch("/singSongs.json", { cache: "no-store" }),
-        fetch("/singTwists.json", { cache: "no-store" })
+        fetch("/singTwists.json", { cache: "no-store" }),
+        fetch("/impressions.json", { cache: "no-store" })
       ]);
-      if (!qRes.ok || !pRes.ok || !cRes.ok || !kRes.ok || !cbRes.ok || !ssRes.ok || !stRes.ok) {
+      if (
+        !qRes.ok ||
+        !pRes.ok ||
+        !cRes.ok ||
+        !kRes.ok ||
+        !cbRes.ok ||
+        !ssRes.ok ||
+        !stRes.ok ||
+        !impRes.ok
+      ) {
         throw new Error(
-          `HTTP ${qRes.status} / ${pRes.status} / ${cRes.status} / ${kRes.status} / ${cbRes.status} / ${ssRes.status} / ${stRes.status}`
+          `HTTP ${qRes.status} / ${pRes.status} / ${cRes.status} / ${kRes.status} / ${cbRes.status} / ${ssRes.status} / ${stRes.status} / ${impRes.status}`
         );
       }
-      const [questions, penalties, challenges, kingDares, carrotBluffs, singSongs, singTwists] =
-        (await Promise.all([
-          qRes.json(),
-          pRes.json(),
-          cRes.json(),
-          kRes.json(),
-          cbRes.json(),
-          ssRes.json(),
-          stRes.json()
-        ])) as [
-          QuestionItem[],
-          PenaltyItem[],
-          ChallengeItem[],
-          KingDareItem[],
-          CarrotBluffItem[],
-          SingSongItem[],
-          SingTwistItem[]
-        ];
+      const [
+        questions,
+        penalties,
+        challenges,
+        kingDares,
+        carrotBluffs,
+        singSongs,
+        singTwists,
+        impressions
+      ] = (await Promise.all([
+        qRes.json(),
+        pRes.json(),
+        cRes.json(),
+        kRes.json(),
+        cbRes.json(),
+        ssRes.json(),
+        stRes.json(),
+        impRes.json()
+      ])) as [
+        QuestionItem[],
+        PenaltyItem[],
+        ChallengeItem[],
+        KingDareItem[],
+        CarrotBluffItem[],
+        SingSongItem[],
+        SingTwistItem[],
+        ImpressionItem[]
+      ];
 
       if (
         !Array.isArray(questions) ||
@@ -642,7 +748,8 @@ export function App() {
         !Array.isArray(kingDares) ||
         !Array.isArray(carrotBluffs) ||
         !Array.isArray(singSongs) ||
-        !Array.isArray(singTwists)
+        !Array.isArray(singTwists) ||
+        !Array.isArray(impressions)
       ) {
         throw new Error("A deck JSON file is not a valid JSON array.");
       }
@@ -654,7 +761,8 @@ export function App() {
         kingDares,
         carrotBluffs,
         singSongs,
-        singTwists
+        singTwists,
+        impressions
       });
       if (initialStorage.current) {
         eng.hydratePrefs(initialStorage.current);
@@ -712,6 +820,9 @@ export function App() {
     if (screen === "play" && snapshot?.gameMode === "sing-with-a-twist") {
       setSingTourCompleted(true);
     }
+    if (screen === "play" && snapshot?.gameMode === "the-impressionalist") {
+      setImpressionTourCompleted(true);
+    }
   }, [screen, snapshot?.gameMode]);
 
   const handleSelectGameMode = (mode: GameMode) => {
@@ -729,7 +840,8 @@ export function App() {
       ((mode === "truth-or-dare" && !todTourCompleted) ||
         (mode === "kings-game" && !kingsTourCompleted) ||
         (mode === "carrot-in-a-box" && !carrotTourCompleted) ||
-        (mode === "sing-with-a-twist" && !singTourCompleted))
+        (mode === "sing-with-a-twist" && !singTourCompleted) ||
+        (mode === "the-impressionalist" && !impressionTourCompleted))
     ) {
       if (tourTimerRef.current !== null) {
         window.clearTimeout(tourTimerRef.current);
@@ -858,6 +970,13 @@ export function App() {
       } else if (spin.winner && engineRef.current?.getSnapshot().gameMode === "sing-with-a-twist") {
         setLiveAnnouncement(
           `${spin.winner.name} takes the mic! Pull the arcade slot lever to roll a song and a twist.`
+        );
+      } else if (
+        spin.winner &&
+        engineRef.current?.getSnapshot().gameMode === "the-impressionalist"
+      ) {
+        setLiveAnnouncement(
+          `${spin.winner.name} steps onto the set! Snap the Movie Clapperboard to reveal your actor and iconic line.`
         );
       }
       soundEngine.playWinChime();
@@ -1214,6 +1333,70 @@ export function App() {
     finishTurn("sing-completed");
   };
 
+  const handleSelectImpressionPack = (pack: ImpressionPack) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    if (eng.setImpressionPack(pack)) {
+      soundEngine.playCardDeal();
+      syncState();
+    }
+  };
+
+  const handleSnapClapper = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.snapClapperboard();
+    if (!res.ok || !res.card) return;
+    soundEngine.playClapperSnap();
+    setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+    setLiveAnnouncement(
+      `Action! Impersonate ${res.card.actor} as ${res.card.character} in ${res.card.work}. Line: ${res.card.line}`
+    );
+    syncState();
+  };
+
+  const handleRecastImpression = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.recastImpression();
+    if (!res.ok || !res.card) return;
+    soundEngine.playClapperSnap();
+    setLiveAnnouncement(
+      `Re-cast! Impersonate ${res.card.actor} as ${res.card.character} in ${res.card.work}. Line: ${res.card.line}`
+    );
+    syncState();
+  };
+
+  const handleDrawDirectorTwist = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const twist = eng.drawDirectorTwist();
+    if (!twist) return;
+    soundEngine.playCardDeal();
+    setLiveAnnouncement(`Director's Twist: ${twist.title}. ${twist.text}`);
+    syncState();
+  };
+
+  const handleClearDirectorTwist = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.clearDirectorTwist();
+    syncState();
+  };
+
+  const handleImpressionOscarWorthy = () => {
+    const eng = engineRef.current;
+    if (!eng || !snapshot) return;
+    if (snapshot.funModes.groupVote) {
+      pendingOutcomeRef.current = "impression-completed";
+      eng.beginGroupVote();
+      soundEngine.playCardDeal();
+      syncState();
+      return;
+    }
+    finishTurn("impression-completed");
+  };
+
   const handleAnswered = () => {
     const eng = engineRef.current;
     if (!eng || !snapshot) return;
@@ -1359,18 +1542,22 @@ export function App() {
           ? PLAY_CARROT_TOUR_STEPS
           : currentGameMode === "sing-with-a-twist"
             ? PLAY_SING_TOUR_STEPS
-            : currentGameMode === "truth-or-dare"
-              ? PLAY_TOD_TOUR_STEPS
-              : PLAY_DECK_TOUR_STEPS
+            : currentGameMode === "the-impressionalist"
+              ? PLAY_IMPRESSION_TOUR_STEPS
+              : currentGameMode === "truth-or-dare"
+                ? PLAY_TOD_TOUR_STEPS
+                : PLAY_DECK_TOUR_STEPS
       : currentGameMode === "kings-game"
         ? SETUP_KINGS_TOUR_STEPS
         : currentGameMode === "carrot-in-a-box"
           ? SETUP_CARROT_TOUR_STEPS
           : currentGameMode === "sing-with-a-twist"
             ? SETUP_SING_TOUR_STEPS
-            : currentGameMode === "truth-or-dare"
-              ? SETUP_TOD_TOUR_STEPS
-              : SETUP_DECK_TOUR_STEPS;
+            : currentGameMode === "the-impressionalist"
+              ? SETUP_IMPRESSION_TOUR_STEPS
+              : currentGameMode === "truth-or-dare"
+                ? SETUP_TOD_TOUR_STEPS
+                : SETUP_DECK_TOUR_STEPS;
   const tourFinalLabel =
     screen === "play"
       ? currentGameMode === "kings-game"
@@ -1379,9 +1566,11 @@ export function App() {
           ? "Start bluffing"
           : currentGameMode === "sing-with-a-twist"
             ? "Grab the mic"
-            : currentGameMode === "truth-or-dare"
-              ? "Ready to spin"
-              : "Back to the table"
+            : currentGameMode === "the-impressionalist"
+              ? "Lights, camera, action"
+              : currentGameMode === "truth-or-dare"
+                ? "Ready to spin"
+                : "Back to the table"
       : "Begin setting up";
 
   return (
@@ -1470,6 +1659,8 @@ export function App() {
                     selectedSingVibe={snapshot.selectedSingVibe}
                     customSongs={snapshot.customSongs}
                     activeSongPoolCount={snapshot.activeSongPoolCount}
+                    selectedImpressionPack={snapshot.selectedImpressionPack}
+                    activeImpressionPoolCount={snapshot.activeImpressionPoolCount}
                     canStart={snapshot.canStart}
                     minPlayersRequired={snapshot.minPlayersRequired}
                     onSelectGameMode={handleSelectGameMode}
@@ -1479,6 +1670,7 @@ export function App() {
                     onUpdateFunModes={handleUpdateFunModes}
                     onSetCarrotTimerSeconds={handleSetCarrotTimerSeconds}
                     onSelectSingVibe={handleSelectSingVibe}
+                    onSelectImpressionPack={handleSelectImpressionPack}
                     onAddCustomSong={handleAddCustomSong}
                     onRemoveCustomSong={handleRemoveCustomSong}
                     onStartGame={() => {
@@ -1490,7 +1682,8 @@ export function App() {
                         (snapshot.gameMode === "truth-or-dare" && !todTourCompleted) ||
                         (snapshot.gameMode === "kings-game" && !kingsTourCompleted) ||
                         (snapshot.gameMode === "carrot-in-a-box" && !carrotTourCompleted) ||
-                        (snapshot.gameMode === "sing-with-a-twist" && !singTourCompleted);
+                        (snapshot.gameMode === "sing-with-a-twist" && !singTourCompleted) ||
+                        (snapshot.gameMode === "the-impressionalist" && !impressionTourCompleted);
                       if (needsModeTour) {
                         if (tourTimerRef.current !== null) {
                           window.clearTimeout(tourTimerRef.current);
@@ -1520,6 +1713,9 @@ export function App() {
                     selectedSingVibe={snapshot.selectedSingVibe}
                     activeSongPoolCount={snapshot.activeSongPoolCount}
                     karaokeAutoplay={karaokeAutoplay}
+                    impressionState={snapshot.impressionState}
+                    selectedImpressionPack={snapshot.selectedImpressionPack}
+                    activeImpressionPoolCount={snapshot.activeImpressionPoolCount}
                     roundNumber={snapshot.roundNumber}
                     playedCount={snapshot.playedCount}
                     wheelRotation={snapshot.wheelRotation}
@@ -1575,6 +1771,11 @@ export function App() {
                     onToggleKaraokeAutoplay={handleToggleKaraokeAutoplay}
                     onOverrideSingYoutubeLink={handleOverrideSingYoutubeLink}
                     onSingNailedIt={handleSingNailedIt}
+                    onSnapClapper={handleSnapClapper}
+                    onRecastImpression={handleRecastImpression}
+                    onDrawDirectorTwist={handleDrawDirectorTwist}
+                    onClearDirectorTwist={handleClearDirectorTwist}
+                    onImpressionOscarWorthy={handleImpressionOscarWorthy}
                     onGoToSetup={() => {
                       setIsTourOpen(false);
                       setScreen("setup");
@@ -1601,8 +1802,8 @@ export function App() {
                   Spin &amp; Know
                 </p>
                 <p className="footer-note">
-                  500 clean questions, 104 sing-along songs, 84 vocal twists, 32 King dares, 32
-                  Carrot bluffs, 24 challenges, 48 forfeits.
+                  500 clean questions, 104 sing-along songs, 84 vocal twists, 100 movie &amp; series
+                  impressions, 32 King dares, 32 Carrot bluffs, 24 challenges, 48 forfeits.
                 </p>
               </div>
             </footer>

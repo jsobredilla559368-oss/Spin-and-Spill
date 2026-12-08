@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   GENDERS,
+  IMPRESSION_PACKS,
   MAX_CUSTOM_SONGS,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
@@ -10,6 +11,7 @@ import {
   type CarrotTimerSeconds,
   type FunModesConfig,
   type GameMode,
+  type ImpressionPack,
   type IntensityLevel,
   type LevelSummary,
   type Player,
@@ -32,6 +34,8 @@ interface SetupStageProps {
   selectedSingVibe: SingVibe;
   customSongs: readonly SingSongItem[];
   activeSongPoolCount: number;
+  selectedImpressionPack: ImpressionPack;
+  activeImpressionPoolCount: number;
   canStart: boolean;
   minPlayersRequired: number;
   onSelectGameMode: (mode: GameMode) => void;
@@ -41,6 +45,7 @@ interface SetupStageProps {
   onUpdateFunModes: (patch: Partial<FunModesConfig>) => void;
   onSetCarrotTimerSeconds: (seconds: CarrotTimerSeconds) => void;
   onSelectSingVibe: (vibe: SingVibe) => void;
+  onSelectImpressionPack: (pack: ImpressionPack) => void;
   onAddCustomSong: (
     title: string,
     artist: string,
@@ -68,6 +73,8 @@ export function SetupStage({
   selectedSingVibe,
   customSongs,
   activeSongPoolCount,
+  selectedImpressionPack,
+  activeImpressionPoolCount,
   canStart,
   minPlayersRequired,
   onSelectGameMode,
@@ -77,6 +84,7 @@ export function SetupStage({
   onUpdateFunModes,
   onSetCarrotTimerSeconds,
   onSelectSingVibe,
+  onSelectImpressionPack,
   onAddCustomSong,
   onRemoveCustomSong,
   onStartGame
@@ -86,6 +94,7 @@ export function SetupStage({
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
   const isSing = gameMode === "sing-with-a-twist";
+  const isImpression = gameMode === "the-impressionalist";
   const isDualRing = isTod || isCarrot;
   const [nameInput, setNameInput] = useState("");
   const [genderInput, setGenderInput] = useState<string>(GENDERS[0]);
@@ -181,8 +190,8 @@ export function SetupStage({
           <div className="levels-block">
             <h2 className="section-heading">Game mode</h2>
             <p className="section-hint">
-              Pick curated questions, live Truth or Dare, King's Game, Carrot in a Box, or Sing
-              with a Twist arcade karaoke.
+              Pick curated questions, live Truth or Dare, King's Game, Carrot in a Box, Sing with a
+              Twist karaoke, or The Impressionalist cinema challenge.
             </p>
             <div id="setup-mode-grid" className="mode-grid" role="group" aria-label="Game mode">
               {(
@@ -216,6 +225,12 @@ export function SetupStage({
                     mode: "sing-with-a-twist" as const,
                     title: "Sing with a Twist",
                     meta: "2-reel arcade slot rolls Song + wild Twist"
+                  },
+                  {
+                    id: "btn-mode-impressionalist",
+                    mode: "the-impressionalist" as const,
+                    title: "The Impressionalist",
+                    meta: "100 iconic movie & series roles"
                   }
                 ] as const
               ).map(option => {
@@ -549,6 +564,40 @@ export function SetupStage({
                 </ul>
               ) : null}
             </div>
+          ) : isImpression ? (
+            <div id="impression-setup-card" className="tod-rules-card is-impressionalist">
+              <div className="section-row">
+                <h2 className="section-heading">How The Impressionalist plays</h2>
+                <span className="tabular-meta">{activeImpressionPoolCount} roles in deck</span>
+              </div>
+              <p className="section-hint">
+                Spin the wheel to cast who steps onto the set, snap open the Movie Clapperboard to
+                reveal a real actor portrait and iconic movie or series line, and deliver your best
+                impression! Every star gets 1 free Re-cast plus an optional Director's Twist.
+              </p>
+
+              <div className="sing-vibe-block">
+                <span className="small-caps-label">Casting pack filter</span>
+                <div
+                  className="impression-pack-pills"
+                  role="group"
+                  aria-label="Casting pack filter"
+                >
+                  {IMPRESSION_PACKS.map(pack => (
+                    <button
+                      key={pack}
+                      type="button"
+                      id={`btn-impression-pack-${pack.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                      className="control-pill"
+                      aria-pressed={selectedImpressionPack === pack}
+                      onClick={() => onSelectImpressionPack(pack)}
+                    >
+                      <span className="btn-label">{pack}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           ) : isTod ? (
             <div id="tod-rules-card" className="tod-rules-card">
               <div className="section-row">
@@ -608,9 +657,11 @@ export function SetupStage({
                       ? `Start Carrot in a Box with ${players.length} players`
                       : isSing
                         ? `Start Sing with a Twist with ${players.length} players`
-                        : isTod
-                          ? `Start Truth or Dare with ${players.length} players`
-                          : `Start game with ${players.length} players`
+                        : isImpression
+                          ? `Start The Impressionalist with ${players.length} players`
+                          : isTod
+                            ? `Start Truth or Dare with ${players.length} players`
+                            : `Start game with ${players.length} players`
                   : isKings
                     ? "Start King's Game (need 3+ players)"
                     : "Start game (need 2+ players)"}
@@ -633,9 +684,11 @@ export function SetupStage({
                 ? "Bluffer vs. Swapper twin wheel"
                 : isSing
                   ? "Singer wheel preview"
-                  : isTod
-                    ? "Live twin-wheel preview"
-                    : "Live table preview"}
+                  : isImpression
+                    ? "Star spotlight wheel preview"
+                    : isTod
+                      ? "Live twin-wheel preview"
+                      : "Live table preview"}
           </span>
           <span className="showcase-counter">
             {String(players.length).padStart(2, "0")}/{MAX_PLAYERS}
@@ -672,7 +725,11 @@ export function SetupStage({
                 ? players.length < 2
                   ? "Add 2+ friends to spin for who grabs the mic before pulling the Song + Twist slot lever."
                   : `${players.length} singers ready. Spin picks the mic, then the 2-reel arcade slot rolls Song + Twist.`
-                : isTod
+                : isImpression
+                  ? players.length < 2
+                    ? "Add 2+ friends to spin for who steps onto the set and snaps open the Movie Clapperboard."
+                    : `${players.length} stars ready. Spin picks the actor, then the Clapperboard reveals an iconic movie or series line.`
+                  : isTod
               ? players.length < 2
                 ? "Outer ring chooses Who Answers and inner ring chooses Who Asks. Add 2+ friends to spin."
                 : `${players.length} friends fill both rings. Every spin pairs two distinct players.`

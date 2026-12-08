@@ -5,8 +5,37 @@ export const GAME_MODES = [
   "truth-or-dare",
   "kings-game",
   "carrot-in-a-box",
-  "sing-with-a-twist"
+  "sing-with-a-twist",
+  "the-impressionalist"
 ] as const;
+
+export const IMPRESSION_PACKS = [
+  "All Casts",
+  "Hollywood Movies",
+  "TV & Streaming Series",
+  "Pinoy Cinema & Series"
+] as const;
+
+export const DIRECTOR_TWISTS: readonly { id: string; title: string; text: string }[] = [
+  { id: "dt-01", title: "Whispered Secret", text: "Deliver the entire line in a tense, dramatic library whisper." },
+  { id: "dt-02", title: "Overacted Soap Opera", text: "Gasp loudly, clutch your chest, and look dramatically off to the side mid-line." },
+  { id: "dt-03", title: "Double-Speed Rush", text: "Deliver the whole line at frantic auctioneer speed like you are late for a flight." },
+  { id: "dt-04", title: "Slow-Motion Cinema", text: "Stretch every syllable to half speed with epic movie-finale hand gestures." },
+  { id: "dt-05", title: "Stone-Face Drama", text: "Keep zero facial expression while pouring 100% drama into your voice." },
+  { id: "dt-06", title: "Happy Tears", text: "Act like you are bursting with joyful tears while saying every single word." },
+  { id: "dt-07", title: "Suspense Trailer", text: "Deliver the quote like a booming deep-voiced blockbuster trailer narrator." },
+  { id: "dt-08", title: "Holding Back Laughter", text: "Try to deliver the line seriously while fighting back bursts of giggles." },
+  { id: "dt-09", title: "Back-Row Broadway", text: "Project to the farthest wall with huge theatrical stage arms and grand flair." },
+  { id: "dt-10", title: "Breaking News Read", text: "Deliver the quote like a serious evening anchor reading urgent headline news." },
+  { id: "dt-11", title: "Hype Commercial", text: "Pitch the movie line like an overexcited late-night infomercial host." },
+  { id: "dt-12", title: "Eye-Contact Lock", text: "Hold unblinking, dead-serious eye contact with the friend across from you." },
+  { id: "dt-13", title: "Prop Spotlight", text: "Grab any random nearby object and treat it like a dramatic movie prop." },
+  { id: "dt-14", title: "Whisper-to-Shout", text: "Start tiny and timid on the opening words, then finish at full stadium volume." },
+  { id: "dt-15", title: "One-Foot Balance", text: "Act out the entire scene while balancing gracefully on one foot." },
+  { id: "dt-16", title: "Action-Hero Poses", text: "Strike three bold superhero poses while delivering your line." },
+  { id: "dt-17", title: "Royal Tea Accent", text: "Perform the quote like a posh period-drama aristocrat sipping invisible tea." },
+  { id: "dt-18", title: "Silent-Film Flair", text: "Over-exaggerate every emotion with giant classic silent-cinema hand gestures." }
+];
 
 export const SING_VIBES = [
   "All Vibes",
@@ -55,6 +84,8 @@ export type CarrotBoxOwner = "bluffer" | "swapper";
 export type CarrotTimerSeconds = 15 | 30 | 60;
 export type SingVibe = (typeof SING_VIBES)[number];
 export type SingPhase = "idle" | "ready-to-pull" | "rolling" | "perform";
+export type ImpressionPack = (typeof IMPRESSION_PACKS)[number];
+export type ImpressionPhase = "idle" | "clapper" | "perform";
 export type IntensityLevel = (typeof LEVELS)[number];
 export type GenderOption = (typeof GENDERS)[number];
 export type SliceColorKey =
@@ -74,7 +105,8 @@ export type TurnOutcome =
   | "dare-completed"
   | "king-completed"
   | "carrot-completed"
-  | "sing-completed";
+  | "sing-completed"
+  | "impression-completed";
 export type WildcardKind = (typeof WILDCARD_KINDS)[number];
 
 export interface FunModesConfig {
@@ -110,6 +142,8 @@ export interface PlayerStats {
   successfulReads: number;
   songsCompleted: number;
   firstTakeSongs: number;
+  impressionsCompleted: number;
+  oneTakeImpressions: number;
   lovedVotes: number;
   currentStreak: number;
   bestStreak: number;
@@ -202,6 +236,34 @@ export interface SingTwistState {
   performanceNumber: number;
 }
 
+export interface ImpressionItem {
+  id: string;
+  pack: Exclude<ImpressionPack, "All Casts">;
+  actor: string;
+  character: string;
+  work: string;
+  year: string;
+  line: string;
+  deliveryCue: string;
+  imagePath: string | null;
+  imageCredit: string | null;
+}
+
+export interface DirectorTwistItem {
+  id: string;
+  title: string;
+  text: string;
+}
+
+export interface ImpressionState {
+  phase: ImpressionPhase;
+  performerId: string | null;
+  currentCard: ImpressionItem | null;
+  currentDirectorTwist: DirectorTwistItem | null;
+  recastsLeft: number;
+  sceneNumber: number;
+}
+
 export interface KingSlip {
   id: string;
   slotNumber: number;
@@ -260,6 +322,8 @@ export interface RoundStats {
   successfulBluffs: number;
   songsCompleted: number;
   songRerollsUsed: number;
+  impressionsCompleted: number;
+  impressionRecastsUsed: number;
 }
 
 export interface VoteCounts {
@@ -360,6 +424,9 @@ export interface GameSnapshot {
   selectedSingVibe: SingVibe;
   customSongs: SingSongItem[];
   activeSongPoolCount: number;
+  impressionState: ImpressionState | null;
+  selectedImpressionPack: ImpressionPack;
+  activeImpressionPoolCount: number;
 }
 
 export interface SavedPreferences {
@@ -371,6 +438,7 @@ export interface SavedPreferences {
   carrotTimerSeconds?: CarrotTimerSeconds;
   selectedSingVibe?: SingVibe;
   customSongs?: Array<{ title: string; artist?: string; youtubeId?: string }>;
+  selectedImpressionPack?: ImpressionPack;
 }
 
 const SLICE_KEYS: readonly SliceColorKey[] = ["coral", "gold", "cobalt", "emerald", "berry", "teal"];
@@ -399,6 +467,8 @@ function emptyPlayerStats(): PlayerStats {
     successfulReads: 0,
     songsCompleted: 0,
     firstTakeSongs: 0,
+    impressionsCompleted: 0,
+    oneTakeImpressions: 0,
     lovedVotes: 0,
     currentStreak: 0,
     bestStreak: 0
@@ -780,6 +850,45 @@ export function computeRoundBadges(
     return badges;
   }
 
+  if (gameMode === "the-impressionalist") {
+    addTopBadge(
+      "oscar-winner",
+      "Oscar Winner",
+      p => p.stats.impressionsCompleted,
+      1,
+      v => `${v} ${v === 1 ? "role" : "roles"}`
+    );
+    addTopBadge(
+      "one-take-wonder",
+      "One-Take Wonder",
+      p => p.stats.oneTakeImpressions,
+      1,
+      v => `${v} one-take`
+    );
+    addTopBadge(
+      "crowd-favorite",
+      "Crowd Favorite",
+      p => p.stats.lovedVotes,
+      1,
+      v => `${v} loved votes`
+    );
+    addTopBadge(
+      "brave-skipper",
+      "Brave Skipper",
+      p => p.stats.penaltiesTaken,
+      1,
+      v => `${v} forfeits`
+    );
+    addTopBadge(
+      "unbroken-streak",
+      "Unbroken Streak",
+      p => p.stats.bestStreak,
+      2,
+      v => `${v} in a row`
+    );
+    return badges;
+  }
+
   addTopBadge(
     "most-open",
     "Most Open",
@@ -824,6 +933,7 @@ export function createGameEngine(options: {
   carrotBluffs?: readonly CarrotBluffItem[];
   singSongs?: readonly SingSongItem[];
   singTwists?: readonly SingTwistItem[];
+  impressions?: readonly ImpressionItem[];
   randomInt?: (max: number) => number;
 } = {}) {
   const {
@@ -834,6 +944,7 @@ export function createGameEngine(options: {
     carrotBluffs = [],
     singSongs = [],
     singTwists = [],
+    impressions = [],
     randomInt = defaultRandomInt
   } = options;
 
@@ -878,7 +989,9 @@ export function createGameEngine(options: {
     carrotSwaps: 0,
     successfulBluffs: 0,
     songsCompleted: 0,
-    songRerollsUsed: 0
+    songRerollsUsed: 0,
+    impressionsCompleted: 0,
+    impressionRecastsUsed: 0
   };
 
   let kingsState: KingsGameState | null = null;
@@ -939,6 +1052,29 @@ export function createGameEngine(options: {
       rollNonce: 0,
       lastRollScope: "both",
       performanceNumber: singPerformanceSeq
+    };
+  }
+
+  let impressionState: ImpressionState | null = null;
+  let selectedImpressionPack: ImpressionPack = "All Casts";
+  let impressionSceneSeq = 0;
+
+  function getActiveImpressionPool(): ImpressionItem[] {
+    if (selectedImpressionPack === "All Casts") return [...impressions];
+    return impressions.filter(item => item.pack === selectedImpressionPack);
+  }
+
+  let impressionDeck: ImpressionItem[] = shuffleArray(getActiveImpressionPool(), randomInt);
+  let directorTwistDeck: DirectorTwistItem[] = shuffleArray(DIRECTOR_TWISTS, randomInt);
+
+  function resetImpressionIdle(): void {
+    impressionState = {
+      phase: "idle",
+      performerId: null,
+      currentCard: null,
+      currentDirectorTwist: null,
+      recastsLeft: 1,
+      sceneNumber: impressionSceneSeq
     };
   }
 
@@ -1077,6 +1213,13 @@ export function createGameEngine(options: {
     } else if (gameMode === "sing-with-a-twist" && singState && singState.singerId === playerId) {
       clearTransientTurn();
       resetSingIdle();
+    } else if (
+      gameMode === "the-impressionalist" &&
+      impressionState &&
+      impressionState.performerId === playerId
+    ) {
+      clearTransientTurn();
+      resetImpressionIdle();
     }
     return players.length !== before;
   }
@@ -1089,21 +1232,31 @@ export function createGameEngine(options: {
       startKingsDeal();
       carrotState = null;
       singState = null;
+      impressionState = null;
     } else if (mode === "carrot-in-a-box") {
       kingsState = null;
       kingDealAssignments = new Map();
       resetCarrotIdle();
       singState = null;
+      impressionState = null;
     } else if (mode === "sing-with-a-twist") {
       kingsState = null;
       kingDealAssignments = new Map();
       carrotState = null;
       resetSingIdle();
+      impressionState = null;
+    } else if (mode === "the-impressionalist") {
+      kingsState = null;
+      kingDealAssignments = new Map();
+      carrotState = null;
+      singState = null;
+      resetImpressionIdle();
     } else {
       kingsState = null;
       kingDealAssignments = new Map();
       carrotState = null;
       singState = null;
+      impressionState = null;
     }
     return true;
   }
@@ -1726,6 +1879,99 @@ export function createGameEngine(options: {
     return true;
   }
 
+  function setImpressionPack(pack: ImpressionPack): boolean {
+    if (!(IMPRESSION_PACKS as readonly string[]).includes(pack)) return false;
+    selectedImpressionPack = pack;
+    impressionDeck = shuffleArray(getActiveImpressionPool(), randomInt);
+    return true;
+  }
+
+  function drawImpressionCard(excludeId?: string | null): ImpressionItem | null {
+    const pool = getActiveImpressionPool();
+    if (pool.length === 0) return null;
+    if (impressionDeck.length === 0) {
+      impressionDeck = shuffleArray(pool, randomInt);
+    }
+    let next = impressionDeck.pop() ?? null;
+    if (excludeId && next && next.id === excludeId && pool.length > 1) {
+      if (impressionDeck.length === 0) {
+        impressionDeck = shuffleArray(pool, randomInt);
+      }
+      const alt = impressionDeck.pop() ?? null;
+      impressionDeck.unshift(next);
+      next = alt;
+    }
+    return next;
+  }
+
+  function snapClapperboard(): { ok: boolean; card: ImpressionItem | null } {
+    if (gameMode !== "the-impressionalist" || !impressionState || impressionState.phase !== "clapper") {
+      return { ok: false, card: null };
+    }
+    const card = drawImpressionCard(null);
+    if (!card) return { ok: false, card: null };
+    impressionState = {
+      ...impressionState,
+      phase: "perform",
+      currentCard: card,
+      currentDirectorTwist: null
+    };
+    return { ok: true, card };
+  }
+
+  function recastImpression(): { ok: boolean; card: ImpressionItem | null } {
+    if (
+      gameMode !== "the-impressionalist" ||
+      !impressionState ||
+      impressionState.phase !== "perform" ||
+      impressionState.recastsLeft <= 0
+    ) {
+      return { ok: false, card: null };
+    }
+    const nextCard = drawImpressionCard(impressionState.currentCard?.id ?? null);
+    if (!nextCard) return { ok: false, card: null };
+    turnStats.impressionRecastsUsed++;
+    impressionState = {
+      ...impressionState,
+      currentCard: nextCard,
+      currentDirectorTwist: null,
+      recastsLeft: impressionState.recastsLeft - 1
+    };
+    return { ok: true, card: nextCard };
+  }
+
+  function drawDirectorTwist(): DirectorTwistItem | null {
+    if (gameMode !== "the-impressionalist" || !impressionState || impressionState.phase !== "perform") {
+      return null;
+    }
+    if (directorTwistDeck.length === 0) {
+      directorTwistDeck = shuffleArray(DIRECTOR_TWISTS, randomInt);
+    }
+    let next = directorTwistDeck.pop() ?? null;
+    const currentId = impressionState.currentDirectorTwist?.id;
+    if (currentId && next && next.id === currentId && DIRECTOR_TWISTS.length > 1) {
+      if (directorTwistDeck.length === 0) {
+        directorTwistDeck = shuffleArray(DIRECTOR_TWISTS, randomInt);
+      }
+      const alt = directorTwistDeck.pop() ?? null;
+      directorTwistDeck.unshift(next);
+      next = alt;
+    }
+    impressionState = {
+      ...impressionState,
+      currentDirectorTwist: next
+    };
+    return next;
+  }
+
+  function clearDirectorTwist(): void {
+    if (!impressionState) return;
+    impressionState = {
+      ...impressionState,
+      currentDirectorTwist: null
+    };
+  }
+
   function getMinPlayersRequired(): number {
     return gameMode === "kings-game" ? MIN_KINGS_GAME_PLAYERS : MIN_PLAYERS;
   }
@@ -2093,6 +2339,61 @@ export function createGameEngine(options: {
       };
     }
 
+    if (gameMode === "the-impressionalist") {
+      if (impressionState && impressionState.phase !== "idle") {
+        return {
+          ok: false,
+          error: "Finish the current Impressionalist scene before spinning again."
+        };
+      }
+      const slices = buildWheelSlices(players, false, roundNumber);
+      const unplayedIndices = players
+        .map((p, i) => (!p.playedThisRound ? i : -1))
+        .filter(i => i >= 0);
+      const pool = unplayedIndices.length > 0 ? unplayedIndices : slices.map((_, i) => i);
+      const winnerSliceIndex = pool[randomInt(pool.length)];
+      const winnerSlice = slices[winnerSliceIndex];
+      const performer = players[winnerSliceIndex];
+
+      const sliceAngle = 360 / slices.length;
+      const jitterPct = (randomInt(41) - 20) / 100;
+      const targetSliceAngle = (winnerSliceIndex + 0.5 + jitterPct) * sliceAngle;
+      const desiredMod = (360 - (targetSliceAngle % 360) + 360) % 360;
+      const currentMod = ((wheelRotation % 360) + 360) % 360;
+      const deltaMod = (desiredMod - currentMod + 360) % 360;
+      const fullSpins = (7 + randomInt(3)) * 360;
+      wheelRotation += fullSpins + deltaMod;
+
+      clearTransientTurn();
+      activePlayerId = performer.id;
+      impressionSceneSeq++;
+      impressionState = {
+        phase: "clapper",
+        performerId: performer.id,
+        currentCard: null,
+        currentDirectorTwist: null,
+        recastsLeft: 1,
+        sceneNumber: impressionSceneSeq
+      };
+
+      return {
+        ok: true,
+        winnerSliceIndex,
+        winnerSlice,
+        winner: performer,
+        pronouns: getPronouns(performer.gender),
+        wildcardKind: null,
+        pendingPassFrom: null,
+        sliceAngle,
+        wheelRotation,
+        question: null,
+        challenge: null,
+        remaining: 0,
+        total: 0,
+        reshuffled: false
+      };
+    }
+
     const slices = buildWheelSlices(players, funModes.wildcards, roundNumber);
     const winnerSliceIndex = randomInt(slices.length);
     const winnerSlice = slices[winnerSliceIndex];
@@ -2398,6 +2699,56 @@ export function createGameEngine(options: {
       };
     }
 
+    if (gameMode === "the-impressionalist" && impressionState) {
+      const performerId = impressionState.performerId ?? activePlayerId;
+      const didPerform = outcome === "impression-completed" || outcome === "answered";
+      const usedNoRecast = impressionState.recastsLeft > 0;
+
+      if (didPerform) {
+        turnStats.answered++;
+        turnStats.impressionsCompleted++;
+      } else if (outcome === "penalty") {
+        turnStats.skipped++;
+        turnStats.penaltiesTaken++;
+      } else {
+        turnStats.skipped++;
+      }
+
+      if (performerId) {
+        players = players.map(p => {
+          if (p.id !== performerId) return p;
+          const nextStreak = didPerform ? p.stats.currentStreak + 1 : 0;
+          return {
+            ...p,
+            playedThisRound: true,
+            stats: {
+              ...p.stats,
+              answered: p.stats.answered + (didPerform ? 1 : 0),
+              impressionsCompleted: p.stats.impressionsCompleted + (didPerform ? 1 : 0),
+              oneTakeImpressions: p.stats.oneTakeImpressions + (didPerform && usedNoRecast ? 1 : 0),
+              penaltiesTaken: p.stats.penaltiesTaken + (outcome === "penalty" ? 1 : 0),
+              currentStreak: nextStreak,
+              bestStreak: Math.max(p.stats.bestStreak, nextStreak)
+            }
+          };
+        });
+      }
+
+      clearTransientTurn();
+      resetImpressionIdle();
+      const roundComplete = players.length >= MIN_PLAYERS && players.every(p => p.playedThisRound);
+      const badges = roundComplete && funModes.badges ? computeRoundBadges(players, gameMode) : [];
+
+      return {
+        roundNumber,
+        roundComplete,
+        playedCount: players.filter(p => p.playedThisRound).length,
+        totalPlayers: players.length,
+        turnStats: { ...turnStats },
+        badges
+      };
+    }
+
     if (outcome === "answered") {
       turnStats.answered++;
     } else if (outcome === "challenge-completed") {
@@ -2587,7 +2938,9 @@ export function createGameEngine(options: {
       carrotSwaps: 0,
       successfulBluffs: 0,
       songsCompleted: 0,
-      songRerollsUsed: 0
+      songRerollsUsed: 0,
+      impressionsCompleted: 0,
+      impressionRecastsUsed: 0
     };
     players = players.map(p => ({
       ...p,
@@ -2603,6 +2956,8 @@ export function createGameEngine(options: {
       resetCarrotIdle();
     } else if (gameMode === "sing-with-a-twist") {
       resetSingIdle();
+    } else if (gameMode === "the-impressionalist") {
+      resetImpressionIdle();
     }
     return roundNumber;
   }
@@ -2613,7 +2968,8 @@ export function createGameEngine(options: {
     const pendingPassFrom = players.find(p => p.id === pendingPassFromId) || null;
     const isDualRing = gameMode === "truth-or-dare" || gameMode === "carrot-in-a-box";
     const isKings = gameMode === "kings-game";
-    const isNoWildcard = isDualRing || gameMode === "sing-with-a-twist";
+    const isNoWildcard =
+      isDualRing || gameMode === "sing-with-a-twist" || gameMode === "the-impressionalist";
     const wheelSlices = isKings
       ? players.length >= MIN_KINGS_GAME_PLAYERS
         ? buildSecretNumberSlices(players.length - 1)
@@ -2673,7 +3029,18 @@ export function createGameEngine(options: {
         : null,
       selectedSingVibe,
       customSongs: customSongs.map(s => ({ ...s })),
-      activeSongPoolCount: getActiveSongPool().length
+      activeSongPoolCount: getActiveSongPool().length,
+      impressionState: impressionState
+        ? {
+            ...impressionState,
+            currentCard: impressionState.currentCard ? { ...impressionState.currentCard } : null,
+            currentDirectorTwist: impressionState.currentDirectorTwist
+              ? { ...impressionState.currentDirectorTwist }
+              : null
+          }
+        : null,
+      selectedImpressionPack,
+      activeImpressionPoolCount: getActiveImpressionPool().length
     };
   }
 
@@ -2688,7 +3055,8 @@ export function createGameEngine(options: {
       selectedSingVibe,
       customSongs: customSongs.map(({ title, artist, youtubeId }) =>
         youtubeId ? { title, artist, youtubeId } : { title, artist }
-      )
+      ),
+      selectedImpressionPack
     };
   }
 
@@ -2714,6 +3082,13 @@ export function createGameEngine(options: {
       }
     }
     singSongDeck = shuffleArray(getActiveSongPool(), randomInt);
+    if (
+      typeof saved.selectedImpressionPack === "string" &&
+      (IMPRESSION_PACKS as readonly string[]).includes(saved.selectedImpressionPack)
+    ) {
+      selectedImpressionPack = saved.selectedImpressionPack as ImpressionPack;
+    }
+    impressionDeck = shuffleArray(getActiveImpressionPool(), randomInt);
     if (typeof saved.gameMode === "string" && (GAME_MODES as readonly string[]).includes(saved.gameMode)) {
       setGameMode(saved.gameMode as GameMode);
     }
@@ -2757,6 +3132,11 @@ export function createGameEngine(options: {
     pullSingSlotLever,
     rerollSingSong,
     finishSingSlotRoll,
+    setImpressionPack,
+    snapClapperboard,
+    recastImpression,
+    drawDirectorTwist,
+    clearDirectorTwist,
     startKingsDeal,
     pickKingSlip,
     confirmKingSlipPeek,

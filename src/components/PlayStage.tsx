@@ -6,6 +6,8 @@ import type {
   ChallengeItem,
   FunModesConfig,
   GameMode,
+  ImpressionPack,
+  ImpressionState,
   IntensityLevel,
   KingsGameState,
   LevelSummary,
@@ -25,6 +27,7 @@ import type {
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { CardDeck } from "./CardDeck";
 import { CarrotBoxStage } from "./CarrotBoxStage";
+import { ImpressionalistStage } from "./ImpressionalistStage";
 import { KingsGameStage } from "./KingsGameStage";
 import { RoundRail } from "./RoundRail";
 import { SingTwistStage } from "./SingTwistStage";
@@ -46,6 +49,9 @@ interface PlayStageProps {
   selectedSingVibe: SingVibe;
   activeSongPoolCount: number;
   karaokeAutoplay: boolean;
+  impressionState: ImpressionState | null;
+  selectedImpressionPack: ImpressionPack;
+  activeImpressionPoolCount: number;
   roundNumber: number;
   playedCount: number;
   wheelRotation: number;
@@ -101,6 +107,11 @@ interface PlayStageProps {
   onToggleKaraokeAutoplay: () => void;
   onOverrideSingYoutubeLink: (rawInput: string) => { ok: boolean; error: string };
   onSingNailedIt: () => void;
+  onSnapClapper: () => void;
+  onRecastImpression: () => void;
+  onDrawDirectorTwist: () => void;
+  onClearDirectorTwist: () => void;
+  onImpressionOscarWorthy: () => void;
   onGoToSetup: () => void;
   onAssignPassedPlayer: (playerId: string) => void;
   onAnswered: () => void;
@@ -131,6 +142,9 @@ export function PlayStage({
   selectedSingVibe,
   activeSongPoolCount,
   karaokeAutoplay,
+  impressionState,
+  selectedImpressionPack,
+  activeImpressionPoolCount,
   roundNumber,
   playedCount,
   wheelRotation,
@@ -186,6 +200,11 @@ export function PlayStage({
   onToggleKaraokeAutoplay,
   onOverrideSingYoutubeLink,
   onSingNailedIt,
+  onSnapClapper,
+  onRecastImpression,
+  onDrawDirectorTwist,
+  onClearDirectorTwist,
+  onImpressionOscarWorthy,
   onGoToSetup,
   onAssignPassedPlayer,
   onAnswered,
@@ -204,6 +223,7 @@ export function PlayStage({
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
   const isSing = gameMode === "sing-with-a-twist";
+  const isImpression = gameMode === "the-impressionalist";
   const isDualRing = isTod || isCarrot;
   const isCarrotSpotlight = Boolean(
     isCarrot && !isSpinning && carrotState && carrotState.phase !== "idle"
@@ -211,14 +231,19 @@ export function PlayStage({
   const isSingSpotlight = Boolean(
     isSing && !isSpinning && singState && singState.phase !== "idle"
   );
-  const isStageSpotlight = isCarrotSpotlight || isSingSpotlight;
+  const isImpressionSpotlight = Boolean(
+    isImpression && !isSpinning && impressionState && impressionState.phase !== "idle"
+  );
+  const isStageSpotlight = isCarrotSpotlight || isSingSpotlight || isImpressionSpotlight;
   const canSpinNow = isKings
     ? Boolean(canStart && kingsState && kingsState.phase === "decree")
     : isCarrot
       ? Boolean(canStart && (!carrotState || carrotState.phase === "idle"))
       : isSing
         ? Boolean(canStart && (!singState || singState.phase === "idle"))
-        : canStart;
+        : isImpression
+          ? Boolean(canStart && (!impressionState || impressionState.phase === "idle"))
+          : canStart;
 
   const spinButtonLabel = isKings
     ? !canStart
@@ -244,13 +269,19 @@ export function PlayStage({
           : singState && singState.phase !== "idle"
             ? "Finish performance first"
             : "Spin for next singer"
-        : isSpinning
-          ? isTod
-            ? "Spinning rings…"
-            : "Spinning…"
-          : isTod
-            ? "Spin the twin wheel"
-            : "Spin the wheel";
+        : isImpression
+          ? isSpinning
+            ? "Casting next star…"
+            : impressionState && impressionState.phase !== "idle"
+              ? "Finish scene first"
+              : "Spin for next star"
+          : isSpinning
+            ? isTod
+              ? "Spinning rings…"
+              : "Spinning…"
+            : isTod
+              ? "Spin the twin wheel"
+              : "Spin the wheel";
 
   const enterSeq = (delaySec: number) =>
     prefersReducedMotion
@@ -287,9 +318,11 @@ export function PlayStage({
                 ? "Carrot in a Box"
                 : isSing
                   ? "Sing with a Twist"
-                  : isTod
-                    ? "Spin to pair"
-                    : "Spin to deal"}
+                  : isImpression
+                    ? "The Impressionalist"
+                    : isTod
+                      ? "Spin to pair"
+                      : "Spin to deal"}
           </h1>
           <span className="tabular-meta">
             {playedCount} of {players.length}{" "}
@@ -299,9 +332,11 @@ export function PlayStage({
                 ? "faced the boxes"
                 : isSing
                   ? "took the mic"
-                  : isTod
-                    ? "answered"
-                    : "players finished"}{" "}
+                  : isImpression
+                    ? "acted a scene"
+                    : isTod
+                      ? "answered"
+                      : "players finished"}{" "}
             this round
           </span>
         </div>
@@ -362,6 +397,13 @@ export function PlayStage({
             ) : isSingSpotlight && activePlayer ? (
               <div className="dock-matchup-note">
                 <span className="small-caps-label">On the mic</span>
+                <p className="dock-matchup-names">
+                  <strong>{activePlayer.name}</strong>
+                </p>
+              </div>
+            ) : isImpressionSpotlight && activePlayer ? (
+              <div className="dock-matchup-note">
+                <span className="small-caps-label">On set</span>
                 <p className="dock-matchup-names">
                   <strong>{activePlayer.name}</strong>
                 </p>
@@ -443,6 +485,16 @@ export function PlayStage({
               >
                 <span className="btn-label">Sing with a Twist</span>
               </button>
+              <button
+                type="button"
+                id="btn-play-mode-impressionalist"
+                className="control-pill"
+                aria-pressed={gameMode === "the-impressionalist"}
+                disabled={isSpinning || singState?.phase === "rolling"}
+                onClick={() => onSelectGameMode("the-impressionalist")}
+              >
+                <span className="btn-label">The Impressionalist</span>
+              </button>
             </div>
           </motion.div>
 
@@ -451,7 +503,7 @@ export function PlayStage({
               roundNumber={roundNumber}
               players={players}
               activePlayerId={
-                isKings || ((isCarrot || isSing) && isSpinning)
+                isKings || ((isCarrot || isSing || isImpression) && isSpinning)
                   ? null
                   : activePlayer
                     ? activePlayer.id
@@ -470,7 +522,7 @@ export function PlayStage({
             />
           </motion.div>
 
-          {!isTod && !isKings && !isCarrot && !isSing ? (
+          {!isTod && !isKings && !isCarrot && !isSing && !isImpression ? (
             <motion.div className="levels-block" {...enterSeq(0.46)}>
               <h2 className="section-heading">Intensity level</h2>
               <div id="play-level-grid" className="level-grid" role="group" aria-label="Switch intensity level">
@@ -492,7 +544,7 @@ export function PlayStage({
             </motion.div>
           ) : null}
 
-          {reshuffleMessage && !isTod && !isKings && !isCarrot && !isSing ? (
+          {reshuffleMessage && !isTod && !isKings && !isCarrot && !isSing && !isImpression ? (
             <div id="reshuffle-banner" className="status-banner" role="status" aria-live="polite">
               {reshuffleMessage}
             </div>
@@ -571,6 +623,28 @@ export function PlayStage({
                 onOverrideYoutubeLink={onOverrideSingYoutubeLink}
                 onNailedIt={onSingNailedIt}
                 onStageFright={onCantAnswer}
+                onCompleteVote={onCompleteVote}
+                onSkipVote={onSkipVote}
+                onPenaltyDone={onPenaltyDone}
+                onSwapPenalty={onSwapPenalty}
+              />
+            ) : isImpression ? (
+              <ImpressionalistStage
+                players={players}
+                impressionState={impressionState}
+                selectedImpressionPack={selectedImpressionPack}
+                activeImpressionPoolCount={activeImpressionPoolCount}
+                currentPenalty={currentPenalty}
+                awaitingVote={awaitingVote}
+                isSpinning={isSpinning}
+                penaltiesEnabled={penaltiesEnabled}
+                funModes={funModes}
+                onSnapClapper={onSnapClapper}
+                onRecast={onRecastImpression}
+                onDrawDirectorTwist={onDrawDirectorTwist}
+                onClearDirectorTwist={onClearDirectorTwist}
+                onOscarWorthy={onImpressionOscarWorthy}
+                onCutForfeit={onCantAnswer}
                 onCompleteVote={onCompleteVote}
                 onSkipVote={onSkipVote}
                 onPenaltyDone={onPenaltyDone}

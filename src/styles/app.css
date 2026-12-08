@@ -262,6 +262,12 @@ button:disabled {
   border-color: var(--border-strong);
 }
 
+.btn-teal {
+  background-color: var(--teal);
+  color: var(--on-teal);
+  border-color: var(--border-strong);
+}
+
 .btn-secondary {
   background-color: var(--bg-card);
   color: var(--text-primary);
@@ -757,6 +763,11 @@ button:disabled {
   color: var(--on-berry);
 }
 
+.mode-tab[data-mode="the-impressionalist"][aria-pressed="true"] {
+  background-color: var(--teal);
+  color: var(--on-teal);
+}
+
 .level-tab[data-level="Getting Closer"][aria-pressed="true"] {
   background-color: var(--emerald);
   color: var(--on-emerald);
@@ -814,6 +825,22 @@ button:disabled {
 .tod-rules-card.is-sing {
   background-color: var(--berry-soft);
   gap: 12px;
+}
+
+.tod-rules-card.is-impressionalist {
+  background-color: var(--teal-soft);
+  gap: 12px;
+}
+
+.impression-pack-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.impression-pack-pills .control-pill[aria-pressed="true"] {
+  background-color: var(--teal);
+  color: var(--on-teal);
 }
 
 .sing-vibe-block {
@@ -1214,6 +1241,11 @@ button:disabled {
 #btn-play-mode-sing[aria-pressed="true"] {
   background-color: var(--berry);
   color: var(--on-berry);
+}
+
+#btn-play-mode-impressionalist[aria-pressed="true"] {
+  background-color: var(--teal);
+  color: var(--on-teal);
 }
 
 /* Colorful Round Rail */
@@ -3951,6 +3983,475 @@ button:disabled {
   }
 }
 
+/* ============================================================================
+   The Impressionalist: Movie Clapperboard & Casting Call Spotlight Stage
+   ============================================================================ */
+
+.card-impressionalist {
+  border-top-color: var(--teal);
+}
+
+.card-impressionalist .prompt-meta {
+  color: var(--teal-text);
+}
+
+.impression-performer-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: var(--teal);
+  color: var(--on-teal);
+  border: 2px solid var(--border-strong);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.impression-star-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.impression-star-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.625rem, 3.2vw, 2.25rem);
+  line-height: 1.12;
+  color: var(--text-primary);
+}
+
+.clapperboard-trigger {
+  width: 100%;
+  padding: 18px 8px 6px;
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+}
+
+.clapperboard-trigger:focus-visible .clapperboard-stage {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 6px;
+}
+
+.clapper-tap-cue {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  background-color: var(--gold);
+  color: var(--on-gold);
+  border: 2px solid var(--border-strong);
+  box-shadow: 0 3px 0 var(--ink-shadow);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.clapperboard-stage {
+  position: relative;
+  width: min(100%, 420px);
+  margin: 14px auto 4px;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.clapperboard-stage.is-preview {
+  width: min(100%, 350px);
+  margin: 8px auto 4px;
+}
+
+.clapper-top-arm {
+  position: relative;
+  height: 34px;
+  width: 100%;
+  border-radius: 10px 10px 4px 4px;
+  border: 3px solid #18181B;
+  background: repeating-linear-gradient(
+    -55deg,
+    #18181B 0,
+    #18181B 18px,
+    #FFFDF8 18px,
+    #FFFDF8 36px
+  );
+  transform-origin: 18px 100%;
+  box-shadow: 0 3px 0 rgba(24, 24, 27, 0.28);
+  z-index: 3;
+}
+
+.clapper-hinge-rivet {
+  position: absolute;
+  left: 11px;
+  bottom: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background-color: var(--gold);
+  border: 2px solid #18181B;
+}
+
+.clapper-base-bar {
+  height: 24px;
+  width: 100%;
+  margin-top: -2px;
+  border: 3px solid #18181B;
+  border-bottom: 0;
+  background: repeating-linear-gradient(
+    55deg,
+    #18181B 0,
+    #18181B 18px,
+    #FFFDF8 18px,
+    #FFFDF8 36px
+  );
+  z-index: 2;
+}
+
+.clapper-slate {
+  background-color: #18181B;
+  color: #FFFDF8;
+  border: 3px solid #18181B;
+  border-top: 3px solid var(--teal);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  box-shadow: 0 7px 0 var(--ink-shadow);
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="dark"] .clapper-slate {
+  border-color: var(--teal);
+  border-top-color: var(--gold);
+}
+
+.clapper-slate-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid rgba(255, 253, 248, 0.2);
+}
+
+.clapper-slate-row.is-star {
+  padding-bottom: 0;
+  border-bottom: 0;
+  align-items: center;
+}
+
+.clapper-field-label {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #2DD4BF;
+  flex-shrink: 0;
+}
+
+.clapper-prod-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  letter-spacing: 0.06em;
+  color: #FFFDF8;
+  text-align: right;
+}
+
+.clapper-slate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 74px)) minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid rgba(255, 253, 248, 0.2);
+}
+
+.clapper-slate-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.clapper-field-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.375rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #FFC933;
+}
+
+.clapper-field-value.is-compact {
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  color: #FFFDF8;
+  overflow-wrap: anywhere;
+}
+
+.clapper-star-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.12;
+  color: #FFC933;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Casting Call Spotlight Card */
+.casting-card-layout {
+  display: grid;
+  grid-template-columns: minmax(175px, 215px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.actor-portrait-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.actor-portrait-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-md);
+  border: 3px solid var(--border-strong);
+  box-shadow: 0 6px 0 var(--ink-shadow);
+  overflow: hidden;
+  background-color: var(--teal-soft);
+}
+
+.actor-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.actor-portrait-tag {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background-color: #18181B;
+  color: #FFFDF8;
+  border: 2px solid #FFFDF8;
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.actor-monogram-fallback {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(155deg, #0F766E 0%, #0D5D56 100%);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.actor-monogram-star {
+  width: 36px;
+  height: 36px;
+  color: #FFC933;
+}
+
+.actor-monogram-initials {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 3rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+.actor-credit-caption {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.casting-role-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.casting-role-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.casting-actor-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.casting-character-line {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.38;
+}
+
+.casting-work-title {
+  font-weight: 800;
+  color: var(--teal-text);
+}
+
+.movie-line-quote {
+  margin: 0;
+  padding: 14px 18px;
+  background-color: var(--bg-elevated);
+  border: 2.5px solid var(--border-strong);
+  border-left: 8px solid var(--teal);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.movie-line-kicker {
+  color: var(--teal-text);
+}
+
+.movie-line-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+  line-height: 1.24;
+  color: var(--text-primary);
+}
+
+.delivery-cue-box {
+  padding: 10px 14px;
+  background-color: var(--teal-soft);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.delivery-cue-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.casting-utility-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.director-twist-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  background-color: var(--gold-soft);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+}
+
+.director-twist-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.director-twist-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.director-twist-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.director-twist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .casting-card-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .actor-portrait-col {
+    max-width: 210px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .director-twist-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .director-twist-actions {
+    width: 100%;
+  }
+
+  .director-twist-actions .control-pill {
+    flex: 1 1 120px;
+  }
+
+  .clapper-slate-grid {
+    grid-template-columns: repeat(2, minmax(0, 62px)) minmax(0, 1fr);
+  }
+}
+
 /* Reduced Motion: simple 150ms opacity transitions only */
 @media (prefers-reduced-motion: reduce) {
   .btn,
@@ -3968,7 +4469,9 @@ button:disabled {
   .tour-skip-btn,
   .tour-nav-btn,
   .btn-link-subtle,
-  .mystery-box-btn {
+  .mystery-box-btn,
+  .clapperboard-trigger,
+  .clapper-top-arm {
     transition-property: opacity !important;
     transition-duration: 150ms !important;
     transition-timing-function: linear !important;

@@ -45,6 +45,9 @@
   --on-berry: #FFFFFF;
 
   --teal: #0F766E;
+  --teal-lip: #0D5D56;
+  --teal-soft: #CCFBF1;
+  --teal-text: #0F766E;
   --on-teal: #FFFFFF;
 
   --fill-hover-bg: #18181B;
@@ -121,6 +124,9 @@
   --on-berry: #111322;
 
   --teal: #14B8A6;
+  --teal-lip: #0F766E;
+  --teal-soft: #133A3A;
+  --teal-text: #2DD4BF;
   --on-teal: #111322;
 
   --fill-hover-bg: #FFC933;

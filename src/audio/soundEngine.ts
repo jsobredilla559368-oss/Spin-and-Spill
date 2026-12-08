@@ -466,6 +466,62 @@ export class SoundEngine {
       osc.stop(start + 0.34);
     });
   }
+
+  /**
+   * Crisp wooden movie clapperboard snap ("ACTION!") for The Impressionalist.
+   */
+  playClapperSnap(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Short filtered noise burst for the wooden slate clack
+    const bufferSize = Math.floor(ctx.sampleRate * 0.055);
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const channelData = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      channelData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.012));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1650, now);
+    filter.Q.setValueAtTime(1.4, now);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.65, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(out);
+    noise.start(now);
+
+    // Punchy wood resonance knock
+    const wood = ctx.createOscillator();
+    const woodGain = ctx.createGain();
+    wood.type = "triangle";
+    wood.frequency.setValueAtTime(420, now);
+    wood.frequency.exponentialRampToValueAtTime(145, now + 0.045);
+    woodGain.gain.setValueAtTime(0.45, now);
+    woodGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    wood.connect(woodGain);
+    woodGain.connect(out);
+    wood.start(now);
+    wood.stop(now + 0.06);
+
+    // Quick spotlight sparkle chime a beat after the clack
+    const chime = ctx.createOscillator();
+    const chimeGain = ctx.createGain();
+    chime.type = "sine";
+    chime.frequency.setValueAtTime(880, now + 0.065);
+    chimeGain.gain.setValueAtTime(0.22, now + 0.065);
+    chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    chime.connect(chimeGain);
+    chimeGain.connect(out);
+    chime.start(now + 0.065);
+    chime.stop(now + 0.3);
+  }
 }
 
 export const soundEngine = new SoundEngine();

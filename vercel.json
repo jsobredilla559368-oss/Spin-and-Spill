@@ -14,7 +14,16 @@
       ]
     },
     {
-      "source": "/(questions|penalties|challenges|kingDares|carrotBluffs|singSongs|singTwists)\\.json",
+      "source": "/actors/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(questions|penalties|challenges|kingDares|carrotBluffs|singSongs|singTwists|impressions)\\.json",
       "headers": [
         {
           "key": "Cache-Control",
@@ -42,7 +51,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|questions\\.json|penalties\\.json|challenges\\.json|kingDares\\.json|carrotBluffs\\.json|singSongs\\.json|singTwists\\.json).*)",
+      "source": "/((?!assets/|actors/|questions\\.json|penalties\\.json|challenges\\.json|kingDares\\.json|carrotBluffs\\.json|singSongs\\.json|singTwists\\.json|impressions\\.json).*)",
       "destination": "/index.html"
     }
   ]

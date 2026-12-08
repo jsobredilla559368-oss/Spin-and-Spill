@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildYoutubeEmbedUrl,
   buildYoutubeKaraokeSearchUrl,
+  buildYoutubeSceneSearchUrl,
   extractYoutubeVideoId
 } from "./youtube";
 
@@ -55,6 +56,9 @@ describe("YouTube karaoke URL utilities", () => {
     );
     expect(buildYoutubeKaraokeSearchUrl("Tala", "House Pick")).toBe(
       "https://www.youtube.com/results?search_query=Tala%20karaoke%20lyrics"
+    );
+    expect(buildYoutubeSceneSearchUrl("Lola Tung", "The Summer I Turned Pretty", "Belly Conklin")).toBe(
+      "https://www.youtube.com/results?search_query=Lola%20Tung%20Belly%20Conklin%20The%20Summer%20I%20Turned%20Pretty%20scene%20clip"
     );
   });
 });

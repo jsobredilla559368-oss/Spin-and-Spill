@@ -111,3 +111,18 @@ export function buildYoutubeKaraokeSearchUrl(title: string, artist = ""): string
   const query = `${title.trim()} ${cleanArtist} karaoke lyrics`.replace(/\s+/g, " ").trim();
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
+
+/**
+ * Build an external YouTube scene clip search link so players in The Impressionalist
+ * can hear the actor's original voice and delivery in one tap.
+ */
+export function buildYoutubeSceneSearchUrl(
+  actor: string,
+  work: string,
+  character = ""
+): string {
+  const query = `${actor.trim()} ${character.trim()} ${work.trim()} scene clip`
+    .replace(/\s+/g, " ")
+    .trim();
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}

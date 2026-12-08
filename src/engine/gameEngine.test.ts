@@ -12,6 +12,7 @@ import {
   validatePlayerName,
   type CarrotBluffItem,
   type ChallengeItem,
+  type ImpressionItem,
   type KingDareItem,
   type PenaltyItem,
   type Player,
@@ -47,6 +48,10 @@ const singSongs = JSON.parse(
 const singTwists = JSON.parse(
   readFileSync(resolve(process.cwd(), "singTwists.json"), "utf8")
 ) as SingTwistItem[];
+
+const impressions = JSON.parse(
+  readFileSync(resolve(process.cwd(), "impressions.json"), "utf8")
+) as ImpressionItem[];
 
 describe("Spin & Know gameEngine", () => {
   it("validates required, max-20, unique, and max-12 player names", () => {
@@ -93,6 +98,8 @@ describe("Spin & Know gameEngine", () => {
       successfulReads: 0,
       songsCompleted: 0,
       firstTakeSongs: 0,
+      impressionsCompleted: 0,
+      oneTakeImpressions: 0,
       lovedVotes: 0,
       currentStreak: 0,
       bestStreak: 0
@@ -814,5 +821,113 @@ describe("Spin & Know gameEngine", () => {
     expect(swapped.ok).toBe(true);
     expect(swapped.youtubeId).toBe("AP0gaRflGJI");
     expect(engine.getSnapshot().singState?.currentSong?.youtubeId).toBe("AP0gaRflGJI");
+  });
+
+  it("supports The Impressionalist: pack filtering (40/30/30/100), clapperboard snap, 1-per-turn re-cast, Director's Twist, forfeits, and Cinema Badges", () => {
+    let seq = 0;
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists,
+      impressions,
+      randomInt: max => (seq++) % max
+    });
+
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+    engine.addPlayer("Sam", "Non-binary");
+    expect(engine.setGameMode("the-impressionalist")).toBe(true);
+
+    // Pack pool counts
+    expect(engine.getSnapshot().activeImpressionPoolCount).toBe(100);
+    expect(engine.setImpressionPack("Hollywood Movies")).toBe(true);
+    expect(engine.getSnapshot().activeImpressionPoolCount).toBe(40);
+    expect(engine.setImpressionPack("TV & Streaming Series")).toBe(true);
+    expect(engine.getSnapshot().activeImpressionPoolCount).toBe(30);
+    expect(engine.setImpressionPack("Pinoy Cinema & Series")).toBe(true);
+    expect(engine.getSnapshot().activeImpressionPoolCount).toBe(30);
+
+    const performersSeen = new Set<string>();
+
+    for (let turn = 0; turn < 3; turn++) {
+      const spin = engine.spinWheel();
+      expect(spin.ok).toBe(true);
+      expect(spin.winner).not.toBeNull();
+      performersSeen.add(spin.winner!.id);
+      expect(engine.getSnapshot().impressionState?.phase).toBe("clapper");
+      // Cannot spin again while a scene is active
+      expect(engine.spinWheel().ok).toBe(false);
+
+      // Snap clapperboard -> reveals cast card from active pack
+      const snap = engine.snapClapperboard();
+      expect(snap.ok).toBe(true);
+      expect(snap.card).not.toBeNull();
+      expect(snap.card?.pack).toBe("Pinoy Cinema & Series");
+      expect(engine.getSnapshot().impressionState?.phase).toBe("perform");
+
+      if (turn === 0) {
+        // Draw & clear optional Director's Twist
+        const twist = engine.drawDirectorTwist();
+        expect(twist).not.toBeNull();
+        expect(engine.getSnapshot().impressionState?.currentDirectorTwist?.id).toBe(twist!.id);
+        engine.clearDirectorTwist();
+        expect(engine.getSnapshot().impressionState?.currentDirectorTwist).toBeNull();
+
+        // Use 1 free Re-cast lifeline
+        const firstId = snap.card!.id;
+        const recast = engine.recastImpression();
+        expect(recast.ok).toBe(true);
+        expect(recast.card?.id).not.toBe(firstId);
+        // Second re-cast rejected
+        expect(engine.recastImpression().ok).toBe(false);
+
+        engine.beginGroupVote();
+        engine.recordTurnVote({ loved: 3, interesting: 1, wantMore: 0 });
+        const res = engine.completeTurn("impression-completed");
+        expect(res.turnStats.impressionsCompleted).toBe(1);
+        expect(res.turnStats.impressionRecastsUsed).toBe(1);
+        expect(res.roundComplete).toBe(false);
+      } else if (turn === 1) {
+        // Cut! -> forfeit path
+        const pen = engine.drawPenalty();
+        expect(pen.penalty).not.toBeNull();
+        const res = engine.completeTurn("penalty");
+        expect(res.turnStats.penaltiesTaken).toBe(1);
+        expect(res.roundComplete).toBe(false);
+      } else {
+        // One-take impression completing Round 1
+        const res = engine.completeTurn("impression-completed");
+        expect(res.roundComplete).toBe(true);
+        expect(res.turnStats.impressionsCompleted).toBe(2);
+        expect(res.badges.some(b => b.id === "oscar-winner")).toBe(true);
+        expect(res.badges.some(b => b.id === "one-take-wonder")).toBe(true);
+        expect(res.badges.some(b => b.id === "crowd-favorite")).toBe(true);
+        expect(res.badges.some(b => b.id === "brave-skipper")).toBe(true);
+      }
+    }
+
+    expect(performersSeen.size).toBe(3);
+
+    // Preferences round-trip persists mode and casting pack
+    const prefs = engine.exportPrefs();
+    expect(prefs.gameMode).toBe("the-impressionalist");
+    expect(prefs.selectedImpressionPack).toBe("Pinoy Cinema & Series");
+    const restored = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists,
+      impressions
+    });
+    restored.hydratePrefs(prefs);
+    expect(restored.getSnapshot().gameMode).toBe("the-impressionalist");
+    expect(restored.getSnapshot().selectedImpressionPack).toBe("Pinoy Cinema & Series");
   });
 });
