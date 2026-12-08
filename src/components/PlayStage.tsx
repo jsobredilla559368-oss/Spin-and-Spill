@@ -175,6 +175,9 @@ export function PlayStage({
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
   const isDualRing = isTod || isCarrot;
+  const isCarrotSpotlight = Boolean(
+    isCarrot && !isSpinning && carrotState && carrotState.phase !== "idle"
+  );
   const canSpinNow = isKings
     ? Boolean(canStart && kingsState && kingsState.phase === "decree")
     : isCarrot
@@ -268,8 +271,12 @@ export function PlayStage({
         />
       </motion.div>
 
-      <div className="play-grid">
-        <motion.div className="wheel-column" {...enterSeq(0.18)}>
+      <div className={isCarrotSpotlight ? "play-grid is-carrot-spotlight" : "play-grid"}>
+        <motion.div
+          layout={!prefersReducedMotion}
+          className={isCarrotSpotlight ? "wheel-column is-mini-dock" : "wheel-column"}
+          {...enterSeq(0.18)}
+        >
           <SpinWheel
             slices={wheelSlices}
             playerCount={players.length}
@@ -286,6 +293,7 @@ export function PlayStage({
             spinNonce={spinNonce}
             isSpinning={isSpinning}
             interactive
+            mini={isCarrotSpotlight}
             brassPointer
             canSpin={canSpinNow}
             onSpinClick={onSpinClick}
@@ -297,19 +305,39 @@ export function PlayStage({
             {liveAnnouncement}
           </p>
 
-          <button
-            type="button"
-            id="btn-spin"
-            className="btn btn-primary btn-block"
-            disabled={isSpinning || !canSpinNow}
-            onClick={onSpinClick}
-          >
-            <span className="btn-label">{spinButtonLabel}</span>
-          </button>
+          <div className={isCarrotSpotlight ? "wheel-dock-meta is-spotlight" : "wheel-dock-meta"}>
+            {isCarrotSpotlight && activeAsker && activePlayer ? (
+              <div className="dock-matchup-note">
+                <span className="small-caps-label">Active duel</span>
+                <p className="dock-matchup-names">
+                  <strong>{activeAsker.name}</strong> vs <strong>{activePlayer.name}</strong>
+                </p>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              id="btn-spin"
+              className={
+                isCarrotSpotlight
+                  ? "btn btn-secondary btn-block btn-spin-docked"
+                  : "btn btn-primary btn-block"
+              }
+              disabled={isSpinning || !canSpinNow}
+              onClick={onSpinClick}
+            >
+              <span className="btn-label">{spinButtonLabel}</span>
+            </button>
+          </div>
         </motion.div>
 
-        <div className="deck-column">
-          <motion.div className="play-mode-bar" id="play-mode-switch" role="group" aria-label="Switch game mode" {...enterSeq(0.28)}>
+        <div className={isCarrotSpotlight ? "deck-column is-spotlight-deck" : "deck-column"}>
+          <motion.div
+            className="play-mode-bar play-mode-slot"
+            id="play-mode-switch"
+            role="group"
+            aria-label="Switch game mode"
+            {...enterSeq(0.28)}
+          >
             <span className="small-caps-label">Mode</span>
             <div className="play-mode-pills">
               <button
@@ -355,7 +383,7 @@ export function PlayStage({
             </div>
           </motion.div>
 
-          <motion.div {...enterSeq(0.34)}>
+          <motion.div className="play-rail-slot" {...enterSeq(0.34)}>
             <RoundRail
               roundNumber={roundNumber}
               players={players}
@@ -403,7 +431,7 @@ export function PlayStage({
             </div>
           ) : null}
 
-          <motion.div {...enterSeq(0.58)}>
+          <motion.div className="play-deck-slot" {...enterSeq(0.58)}>
             {isKings ? (
               <KingsGameStage
                 players={players}
@@ -433,6 +461,7 @@ export function PlayStage({
                 players={players}
                 carrotState={carrotState}
                 carrotTimerSeconds={carrotTimerSeconds}
+                spotlight={isCarrotSpotlight}
                 currentPenalty={currentPenalty}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}

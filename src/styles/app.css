@@ -2544,6 +2544,616 @@ button:disabled {
   }
 }
 
+/* ============================================================================
+   Carrot in a Box: Dynamic Stage Spotlight + Interactive 3D Pop-Arcade Boxes
+   ============================================================================ */
+
+.wheel-dock-meta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dock-matchup-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dock-matchup-names {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+.btn-spin-docked {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 0.875rem;
+}
+
+/* Mobile Mini-Dock (keeps giant 3D boxes above the fold) */
+.wheel-column.is-mini-dock {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  background-color: var(--bg-card);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.wheel-column.is-mini-dock .wheel-assembly.is-mini {
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.wheel-stage-box.is-mini {
+  width: 132px;
+}
+
+.wheel-stage-box.is-mini .wheel-pointer-hinge {
+  top: -8px;
+  margin-left: -12px;
+  width: 24px;
+  height: 30px;
+}
+
+.wheel-stage-box.is-mini .wheel-center-btn,
+.wheel-stage-box.is-mini .wheel-center-btn.is-dual {
+  width: 46px;
+  height: 46px;
+  font-size: 0.7rem;
+  border-width: 2px;
+  box-shadow: 0 3px 0 #18181B;
+}
+
+.wheel-assembly.is-mini .wheel-ring-legend {
+  gap: 4px;
+}
+
+.wheel-assembly.is-mini .legend-pill {
+  padding: 3px 8px;
+  font-size: 0.7rem;
+}
+
+.wheel-column.is-mini-dock .wheel-dock-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 390px) {
+  .wheel-stage-box.is-mini {
+    width: 112px;
+  }
+}
+
+/* Put Hero 3D Box Stage above Round Rail during Spotlight */
+.deck-column.is-spotlight-deck .play-mode-slot {
+  order: 1;
+}
+
+.deck-column.is-spotlight-deck .play-deck-slot {
+  order: 2;
+}
+
+.deck-column.is-spotlight-deck .play-rail-slot {
+  order: 3;
+}
+
+@media (min-width: 960px) {
+  .play-grid.is-carrot-spotlight {
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .wheel-column.is-mini-dock {
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 14px;
+  }
+
+  .wheel-stage-box.is-mini {
+    width: 214px;
+  }
+
+  .wheel-stage-box.is-mini .wheel-pointer-hinge {
+    top: -10px;
+    margin-left: -14px;
+    width: 28px;
+    height: 34px;
+  }
+
+  .wheel-stage-box.is-mini .wheel-center-btn,
+  .wheel-stage-box.is-mini .wheel-center-btn.is-dual {
+    width: 52px;
+    height: 52px;
+    font-size: 0.75rem;
+  }
+
+  .wheel-column.is-mini-dock .dock-matchup-note {
+    text-align: center;
+  }
+}
+
+@media (min-width: 1240px) {
+  .play-grid.is-carrot-spotlight {
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .wheel-stage-box.is-mini {
+    width: 236px;
+  }
+}
+
+/* Peek & Spotlight Pedestal Layout */
+.carrot-peek-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 20px 18px 22px;
+  background-color: var(--bg-subtle);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.carrot-peek-stage.is-guard {
+  background-color: var(--gold-soft);
+}
+
+.carrot-peek-copy {
+  max-width: 48ch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.carrot-peek-pedestal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.carrot-boxes-arena.is-spotlight {
+  gap: 18px;
+}
+
+@media (max-width: 520px) {
+  .carrot-boxes-arena.is-spotlight {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+.carrot-boxes-arena.is-spotlight .carrot-seat-owner {
+  display: inline-flex;
+  align-self: center;
+  padding: 4px 12px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+}
+
+.mystery-box-tile.is-3d-pedestal {
+  min-height: 280px;
+  padding: 20px 14px 18px;
+  gap: 8px;
+  box-shadow: 0 6px 0 var(--ink-shadow);
+  overflow: visible;
+}
+
+.carrot-boxes-arena.is-spotlight .mystery-box-title {
+  font-size: 1.3125rem;
+}
+
+@media (max-width: 639px) {
+  .mystery-box-tile.is-3d-pedestal {
+    min-height: 244px;
+    padding: 16px 12px;
+  }
+
+  .carrot-boxes-arena.is-spotlight .mystery-box-title {
+    font-size: 1.125rem;
+  }
+}
+
+/* Interactive CSS 3D Pop-Arcade Mystery Box */
+.box3d-scene {
+  --box-size: 132px;
+  --box-half: 66px;
+  --lid-size: 146px;
+  --lid-half: 73px;
+  --lid-height: 28px;
+  --box-front-bg: #DBEAFE;
+  --box-right-bg: #BFDBFE;
+  --box-inner-back: #1E293B;
+  --box-inner-left: #172033;
+  --box-inner-bottom: #0F172A;
+  --lid-top-bg: var(--cobalt);
+  --lid-front-bg: var(--cobalt);
+  --lid-right-bg: var(--cobalt-lip);
+
+  position: relative;
+  width: 224px;
+  height: 236px;
+  perspective: 840px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 26px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.box3d-scene.is-emerald {
+  --box-front-bg: #D1FAE5;
+  --box-right-bg: #A7F3D0;
+  --box-inner-back: #14362D;
+  --box-inner-left: #0F2922;
+  --box-inner-bottom: #081C17;
+  --lid-top-bg: var(--emerald);
+  --lid-front-bg: var(--emerald);
+  --lid-right-bg: var(--emerald-lip);
+}
+
+[data-theme="dark"] .box3d-scene.is-cobalt {
+  --box-front-bg: #2A437A;
+  --box-right-bg: #1E3360;
+}
+
+[data-theme="dark"] .box3d-scene.is-emerald {
+  --box-front-bg: #174E42;
+  --box-right-bg: #103B32;
+}
+
+.box3d-scene.is-compact {
+  --box-size: 80px;
+  --box-half: 40px;
+  --lid-size: 90px;
+  --lid-half: 45px;
+  --lid-height: 20px;
+  width: 148px;
+  height: 152px;
+  padding-bottom: 18px;
+}
+
+@media (max-width: 639px) {
+  .box3d-scene.is-hero {
+    --box-size: 108px;
+    --box-half: 54px;
+    --lid-size: 120px;
+    --lid-half: 60px;
+    --lid-height: 24px;
+    width: 186px;
+    height: 202px;
+    padding-bottom: 20px;
+  }
+}
+
+.box3d-floor-shadow {
+  position: absolute;
+  bottom: 10px;
+  width: calc(var(--box-size) * 1.24);
+  height: calc(var(--box-size) * 0.36);
+  border-radius: 50%;
+  background: rgba(24, 24, 27, 0.22);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+[data-theme="dark"] .box3d-floor-shadow {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.box3d-rig {
+  position: relative;
+  width: var(--box-size);
+  height: var(--box-size);
+  transform-style: preserve-3d;
+  transform: rotateX(-24deg) rotateY(-32deg);
+  transition: transform 260ms var(--ease-editorial);
+}
+
+.box3d-scene.is-interactive:hover .box3d-rig {
+  transform: rotateX(-21deg) rotateY(-27deg);
+}
+
+.box3d-base {
+  position: relative;
+  width: var(--box-size);
+  height: var(--box-size);
+  transform-style: preserve-3d;
+}
+
+.box3d-face {
+  position: absolute;
+  inset: 0;
+  border: 3px solid #18181B;
+  box-sizing: border-box;
+  backface-visibility: visible;
+}
+
+.box3d-front {
+  background-color: var(--box-front-bg);
+  transform: translateZ(var(--box-half));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.box3d-right {
+  background-color: var(--box-right-bg);
+  transform: rotateY(90deg) translateZ(var(--box-half));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.box3d-back {
+  background-color: var(--box-inner-back);
+  transform: rotateY(180deg) translateZ(var(--box-half));
+}
+
+.box3d-left {
+  background-color: var(--box-inner-left);
+  transform: rotateY(-90deg) translateZ(var(--box-half));
+}
+
+.box3d-bottom {
+  background-color: var(--box-inner-bottom);
+  transform: translateY(var(--box-half)) rotateX(90deg);
+}
+
+.box3d-ribbon-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 22px;
+  margin-left: -11px;
+  background-color: var(--gold);
+  border-left: 2.5px solid #18181B;
+  border-right: 2.5px solid #18181B;
+}
+
+.box3d-scene.is-compact .box3d-ribbon-v {
+  width: 14px;
+  margin-left: -7px;
+  border-width: 2px;
+}
+
+.box3d-crest {
+  position: relative;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  color: #18181B;
+  border: 2.5px solid #18181B;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 0 #18181B;
+}
+
+.box3d-scene.is-compact .box3d-crest {
+  width: 24px;
+  height: 24px;
+  font-size: 0.8125rem;
+  border-width: 2px;
+}
+
+/* Sculpted Carrot / Empty Dust Rising Inside the 3D Cavity */
+.box3d-contents {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.box3d-contents-billboard {
+  transform: rotateY(32deg) rotateX(24deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.box3d-carrot-svg {
+  width: 112px;
+  height: 128px;
+  display: block;
+  filter: drop-shadow(0 4px 0 rgba(24, 24, 27, 0.28));
+}
+
+.box3d-empty-svg {
+  width: 92px;
+  height: 76px;
+  display: block;
+}
+
+@media (max-width: 639px) {
+  .box3d-carrot-svg {
+    width: 92px;
+    height: 106px;
+  }
+
+  .box3d-empty-svg {
+    width: 78px;
+    height: 64px;
+  }
+}
+
+/* Separate Overhanging 5-Faced 3D Removable Lid */
+.box3d-lid-anchor {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: var(--lid-size);
+  height: var(--lid-height);
+  margin-left: calc(-1 * var(--lid-half));
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.box3d-lid-cube {
+  position: relative;
+  width: var(--lid-size);
+  height: var(--lid-height);
+  transform-style: preserve-3d;
+}
+
+.box3d-lid-face {
+  position: absolute;
+  inset: 0;
+  border: 3px solid #18181B;
+  box-sizing: border-box;
+  backface-visibility: visible;
+  transition: opacity 220ms 120ms var(--ease-editorial);
+}
+
+.box3d-scene.is-open .box3d-lid-face {
+  opacity: 0;
+}
+
+.box3d-lid-top {
+  width: var(--lid-size);
+  height: var(--lid-size);
+  top: calc(50% - var(--lid-half));
+  left: 0;
+  background-color: var(--lid-top-bg);
+  transform: translateY(calc(-0.5 * var(--lid-height))) rotateX(90deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.box3d-lid-front {
+  background-color: var(--lid-front-bg);
+  transform: translateZ(var(--lid-half));
+}
+
+.box3d-lid-right {
+  background-color: var(--lid-right-bg);
+  transform: rotateY(90deg) translateZ(var(--lid-half));
+}
+
+.box3d-lid-back {
+  background-color: var(--lid-right-bg);
+  transform: rotateY(180deg) translateZ(var(--lid-half));
+}
+
+.box3d-lid-left {
+  background-color: var(--lid-right-bg);
+  transform: rotateY(-90deg) translateZ(var(--lid-half));
+}
+
+.box3d-lid-ribbon-x,
+.box3d-lid-ribbon-y {
+  position: absolute;
+  background-color: var(--gold);
+  border: 2.5px solid #18181B;
+}
+
+.box3d-lid-ribbon-x {
+  left: 0;
+  right: 0;
+  height: 22px;
+  border-left: 0;
+  border-right: 0;
+}
+
+.box3d-lid-ribbon-y {
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  border-top: 0;
+  border-bottom: 0;
+}
+
+.box3d-scene.is-compact .box3d-lid-ribbon-x {
+  height: 14px;
+  border-width: 2px;
+}
+
+.box3d-scene.is-compact .box3d-lid-ribbon-y {
+  width: 14px;
+  border-width: 2px;
+}
+
+.box3d-bow-svg {
+  position: relative;
+  z-index: 2;
+  width: 56px;
+  height: 34px;
+  display: block;
+}
+
+.box3d-scene.is-compact .box3d-bow-svg {
+  width: 38px;
+  height: 24px;
+}
+
+/* 2D Screen-Space Draggable Hitarea Over the 3D Lid */
+.box3d-drag-hitarea {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 4px;
+  cursor: grab;
+  touch-action: none;
+  border-radius: var(--radius-md);
+}
+
+.box3d-drag-hitarea:active {
+  cursor: grabbing;
+}
+
+.box3d-drag-hitarea:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.box3d-drag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 2.5px solid var(--border-strong);
+  box-shadow: 0 3px 0 var(--ink-shadow);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.box3d-scene.is-dragging .box3d-drag-pill {
+  background-color: var(--gold);
+  color: var(--on-gold);
+}
+
 /* Reduced Motion: simple 150ms opacity transitions only */
 @media (prefers-reduced-motion: reduce) {
   .btn,
@@ -2567,6 +3177,18 @@ button:disabled {
     transition-timing-function: linear !important;
     animation: none !important;
     transform: none !important;
+  }
+
+  .box3d-rig {
+    transition: none !important;
+  }
+
+  .box3d-scene.is-interactive:hover .box3d-rig {
+    transform: rotateX(-24deg) rotateY(-32deg);
+  }
+
+  .box3d-lid-face {
+    transition: opacity 150ms linear !important;
   }
 
   .wheel-bulb.is-chasing {

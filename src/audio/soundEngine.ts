@@ -339,6 +339,50 @@ export class SoundEngine {
       osc.stop(start + 0.28);
     });
   }
+
+  /**
+   * Tactile hollow pop and air whoosh when lifting a 3D mystery box lid off.
+   */
+  playLidPop(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Hollow rising pop sweep
+    const popOsc = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    popOsc.type = "triangle";
+    popOsc.frequency.setValueAtTime(210, now);
+    popOsc.frequency.exponentialRampToValueAtTime(640, now + 0.068);
+    popGain.gain.setValueAtTime(0.4, now);
+    popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    popOsc.connect(popGain);
+    popGain.connect(out);
+    popOsc.start(now);
+    popOsc.stop(now + 0.095);
+
+    // Subtle cardboard air-release whoosh
+    const length = Math.floor(ctx.sampleRate * 0.055);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(980, now);
+    filter.Q.setValueAtTime(1.0, now);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.26, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    src.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(out);
+    src.start(now);
+  }
 }
 
 export const soundEngine = new SoundEngine();

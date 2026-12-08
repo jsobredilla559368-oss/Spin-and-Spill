@@ -342,8 +342,8 @@ const PLAY_CARROT_TOUR_STEPS: readonly TourStep[] = [
     id: "play-carrot-deck",
     selector: ".deck-slot",
     label: "Carrot in a Box",
-    title: "Peek, swap on the clock, then open!",
-    body: "Only the Bluffer peeks inside Box A. Once the Bluff Clock starts, swap sealed boxes back and forth freely until 0s, then tap the locked boxes open to see who holds the carrot."
+    title: "Lift the 3D lids, swap on the clock!",
+    body: "Once the wheel lands, the giant 3D boxes take center stage. Drag Box A's lid up privately to peek, swap sealed boxes until 0s, then pull each 3D lid off to see who won!"
   },
   {
     id: "play-carrot-rail",
@@ -871,7 +871,7 @@ export function App() {
     const eng = engineRef.current;
     if (!eng) return;
     if (eng.openCarrotPeek()) {
-      soundEngine.playCardDeal();
+      soundEngine.playLidPop();
       syncState();
     }
   };
@@ -937,6 +937,7 @@ export function App() {
     if (!eng) return;
     const res = eng.openCarrotBox(owner);
     if (!res.ok) return;
+    soundEngine.playLidPop();
     if (res.bothOpened) {
       soundEngine.playWinChime();
       setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
@@ -944,11 +945,10 @@ export function App() {
         setLiveAnnouncement(`Both boxes opened! ${res.winner.name} wins the Carrot!`);
       }
     } else {
-      soundEngine.playCardDeal();
       setLiveAnnouncement(
         res.boxHadCarrot
-          ? "Box opened: Carrot found! Open the remaining box to finish the duel."
-          : "Box opened: Empty box! Open the remaining box to pull out the carrot."
+          ? "Lid popped off: Carrot found! Pull off the remaining lid to finish the duel."
+          : "Lid popped off: Empty box! Pull off the remaining lid to reveal the carrot."
       );
     }
     syncState();
@@ -959,6 +959,7 @@ export function App() {
     if (!eng) return;
     const res = eng.openAllCarrotBoxes();
     if (!res.ok) return;
+    soundEngine.playLidPop();
     soundEngine.playWinChime();
     setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
     if (res.winner) {

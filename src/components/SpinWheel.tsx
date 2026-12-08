@@ -21,6 +21,7 @@ interface SpinWheelProps {
   isSpinning: boolean;
   interactive: boolean;
   compact?: boolean;
+  mini?: boolean;
   brassPointer?: boolean;
   canSpin?: boolean;
   onSpinClick?: () => void;
@@ -157,6 +158,7 @@ export function SpinWheel({
   isSpinning,
   interactive,
   compact = false,
+  mini = false,
   brassPointer = true,
   canSpin = true,
   onSpinClick,
@@ -360,9 +362,15 @@ export function SpinWheel({
         ? "Concentric Truth or Dare twin wheel waiting for players"
         : "Spin wheel waiting for players";
 
+  const stageCls = mini
+    ? "wheel-stage-box is-mini"
+    : compact
+      ? "wheel-stage-box is-compact"
+      : "wheel-stage-box";
+
   return (
-    <div className="wheel-assembly">
-      <div className={compact ? "wheel-stage-box is-compact" : "wheel-stage-box"}>
+    <div className={mini ? "wheel-assembly is-mini" : "wheel-assembly"}>
+      <div className={stageCls}>
         <motion.div
           className="wheel-pointer-hinge"
           style={{ rotate: pointerAngle }}
