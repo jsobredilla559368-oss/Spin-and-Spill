@@ -290,6 +290,55 @@ export class SoundEngine {
       osc.stop(start + 0.22);
     });
   }
+
+  /**
+   * Crisp countdown suspense tick during the last 5 seconds of the Bluff Clock.
+   */
+  playCountdownTick(urgent = false): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(urgent ? 1080 : 820, now);
+    osc.frequency.exponentialRampToValueAtTime(urgent ? 520 : 380, now + 0.045);
+
+    gain.gain.setValueAtTime(urgent ? 0.34 : 0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  /**
+   * Two-tone brass lock cue when the Bluff Clock expires and seals both boxes for unboxing.
+   */
+  playLockChime(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const notes = [440, 329.63];
+
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.085;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.36, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.26);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.28);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

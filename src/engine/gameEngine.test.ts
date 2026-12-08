@@ -484,7 +484,7 @@ describe("Spin & Know gameEngine", () => {
     expect(crownedIds.size).toBe(4);
   });
 
-  it("runs Carrot in a Box end-to-end: twin wheel pairing, private peek, bluff sparks, keep & swap resolution, loser forfeit, and Bluff Badges", () => {
+  it("runs Carrot in a Box end-to-end: twin wheel pairing, live sealed swapping while bluffing, lock on timeout, one-by-one unboxing, loser forfeit, and Bluff Badges", () => {
     let seq = 0;
     const engine = createGameEngine({
       questions,
@@ -499,12 +499,14 @@ describe("Spin & Know gameEngine", () => {
     engine.addPlayer("Leo", "Male");
     engine.addPlayer("Sam", "Non-binary");
     expect(engine.setGameMode("carrot-in-a-box")).toBe(true);
+    expect(engine.setCarrotTimerSeconds(15)).toBe(15);
     expect(engine.canStart()).toBe(true);
 
     const startSnap = engine.getSnapshot();
     expect(startSnap.wheelSlices.every(s => s.kind === "player")).toBe(true);
     expect(startSnap.askerSlices).toHaveLength(3);
     expect(startSnap.carrotState?.phase).toBe("idle");
+    expect(startSnap.carrotTimerSeconds).toBe(15);
 
     const swappersSeen = new Set<string>();
 
@@ -536,20 +538,66 @@ describe("Spin & Know gameEngine", () => {
       const bSpark = engine.drawCarrotBluffSpark("bluffer");
       expect(bSpark?.role).toBe("bluffer");
 
-      // Alternate Keep and Swap decisions to verify both branches accurately
+      // Live sealed swapping during bluff never reveals or awards winner early
       const initialBox = guardSnap.carrotInitialBox!;
-      const shouldSwap = duel === 1;
-      const resolved = engine.resolveCarrotChoice(shouldSwap);
-      expect(resolved.ok).toBe(true);
-      const expectedHolder = shouldSwap
+      const shouldEndSwapped = duel === 1;
+      if (shouldEndSwapped) {
+        // Swap -> Swap back -> Swap again (3 live toggles while sealed)
+        expect(engine.toggleCarrotSwap()).toEqual({ ok: true, boxesSwapped: true, swapCount: 1 });
+        expect(engine.toggleCarrotSwap()).toEqual({ ok: true, boxesSwapped: false, swapCount: 2 });
+        expect(engine.toggleCarrotSwap()).toEqual({ ok: true, boxesSwapped: true, swapCount: 3 });
+      } else if (duel === 0) {
+        // Swap -> Swap back so final state is kept
+        expect(engine.toggleCarrotSwap()).toEqual({ ok: true, boxesSwapped: true, swapCount: 1 });
+        expect(engine.toggleCarrotSwap()).toEqual({ ok: true, boxesSwapped: false, swapCount: 2 });
+      }
+
+      const midBluff = engine.getSnapshot().carrotState!;
+      expect(midBluff.phase).toBe("bluff");
+      expect(midBluff.winnerId).toBeNull();
+
+      // Timer ends -> boxes lock sealed (unbox phase)
+      const locked = engine.lockCarrotBoxes();
+      expect(locked).toEqual({ ok: true, swapped: shouldEndSwapped });
+      expect(engine.getSnapshot().carrotState?.phase).toBe("unbox");
+      expect(engine.getSnapshot().carrotState?.winnerId).toBeNull();
+      // Cannot swap after lock
+      expect(engine.toggleCarrotSwap().ok).toBe(false);
+
+      const expectedHolder = shouldEndSwapped
         ? initialBox === "bluffer"
           ? "swapper"
           : "bluffer"
         : initialBox;
-      expect(resolved.finalCarrotHolder).toBe(expectedHolder);
-      expect(resolved.winner).not.toBeNull();
-      expect(resolved.loser).not.toBeNull();
-      expect(resolved.winner!.id).not.toBe(resolved.loser!.id);
+
+      if (duel === 2) {
+        // Test "Open both boxes" shortcut
+        const openedAll = engine.openAllCarrotBoxes();
+        expect(openedAll.ok).toBe(true);
+        expect(openedAll.finalCarrotHolder).toBe(expectedHolder);
+        expect(openedAll.winner).not.toBeNull();
+        expect(openedAll.loser).not.toBeNull();
+        expect(engine.getSnapshot().carrotState?.phase).toBe("reveal");
+      } else {
+        // Test one-by-one suspense unboxing
+        const firstOpen = engine.openCarrotBox("swapper");
+        expect(firstOpen.ok).toBe(true);
+        expect(firstOpen.bothOpened).toBe(false);
+        expect(firstOpen.boxHadCarrot).toBe(expectedHolder === "swapper");
+        expect(firstOpen.winner).toBeNull();
+        expect(engine.getSnapshot().carrotState?.phase).toBe("unbox");
+        // Cannot re-open an already opened box
+        expect(engine.openCarrotBox("swapper").ok).toBe(false);
+
+        const secondOpen = engine.openCarrotBox("bluffer");
+        expect(secondOpen.ok).toBe(true);
+        expect(secondOpen.bothOpened).toBe(true);
+        expect(secondOpen.boxHadCarrot).toBe(expectedHolder === "bluffer");
+        expect(secondOpen.winner).not.toBeNull();
+        expect(secondOpen.loser).not.toBeNull();
+        expect(secondOpen.winner!.id).not.toBe(secondOpen.loser!.id);
+        expect(engine.getSnapshot().carrotState?.phase).toBe("reveal");
+      }
 
       if (duel === 1) {
         // Test loser forfeit path
@@ -578,12 +626,14 @@ describe("Spin & Know gameEngine", () => {
 
     expect(swappersSeen.size).toBe(3);
 
-    // Preferences round-trip persists carrot-in-a-box mode
+    // Preferences round-trip persists carrot-in-a-box mode and Bluff Clock duration
     const prefs = engine.exportPrefs();
     expect(prefs.gameMode).toBe("carrot-in-a-box");
+    expect(prefs.carrotTimerSeconds).toBe(15);
     const restored = createGameEngine({ questions, penalties, challenges, kingDares, carrotBluffs });
     restored.hydratePrefs(prefs);
     expect(restored.getSnapshot().gameMode).toBe("carrot-in-a-box");
+    expect(restored.getSnapshot().carrotTimerSeconds).toBe(15);
     expect(restored.getSnapshot().carrotState?.phase).toBe("idle");
   });
 });

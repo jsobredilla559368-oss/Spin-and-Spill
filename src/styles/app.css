@@ -1250,6 +1250,123 @@ button:disabled {
   border-top-color: var(--cobalt);
 }
 
+.card-carrot-locked {
+  border-top-color: var(--gold);
+}
+
+/* Built-in Carrot Bluff Clock */
+.bluff-clock-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: var(--bg-subtle);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 3px 0 var(--ink-shadow);
+}
+
+.bluff-clock-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bluff-clock-durations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 2px solid var(--border-subtle);
+}
+
+.timer-seconds.is-urgent {
+  color: var(--accent-text);
+}
+
+.carrot-seat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.carrot-seat-owner {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.carrot-swap-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background-color: var(--bg-subtle);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.carrot-swap-status.is-swapped {
+  background-color: var(--gold-soft);
+}
+
+.carrot-lock-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background-color: var(--gold-soft);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.mystery-box-btn {
+  width: 100%;
+  min-height: 164px;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition:
+    transform 160ms var(--ease-bounce),
+    box-shadow 160ms var(--ease-bounce),
+    background-color 180ms var(--ease-editorial);
+}
+
+.mystery-box-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 var(--ink-shadow);
+}
+
+.mystery-box-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--ink-shadow);
+}
+
+.unbox-tap-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--border-strong);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
 /* Carrot in a Box Stage */
 .carrot-matchup-row {
   display: flex;
@@ -2443,7 +2560,8 @@ button:disabled {
   .tour-bubble,
   .tour-skip-btn,
   .tour-nav-btn,
-  .btn-link-subtle {
+  .btn-link-subtle,
+  .mystery-box-btn {
     transition-property: opacity !important;
     transition-duration: 150ms !important;
     transition-timing-function: linear !important;

@@ -34,8 +34,9 @@ export const MAX_NAME_LENGTH = 20;
 export type GameMode = (typeof GAME_MODES)[number];
 export type TruthOrDareChoice = "truth" | "dare";
 export type KingsGamePhase = "draw" | "king-reveal" | "decree" | "act";
-export type CarrotBoxPhase = "idle" | "peek-guard" | "peek-open" | "bluff" | "reveal";
+export type CarrotBoxPhase = "idle" | "peek-guard" | "peek-open" | "bluff" | "unbox" | "reveal";
 export type CarrotBoxOwner = "bluffer" | "swapper";
+export type CarrotTimerSeconds = 15 | 30 | 60;
 export type IntensityLevel = (typeof LEVELS)[number];
 export type GenderOption = (typeof GENDERS)[number];
 export type SliceColorKey =
@@ -139,6 +140,12 @@ export interface CarrotBoxState {
   blufferId: string | null;
   swapperId: string | null;
   carrotInitialBox: CarrotBoxOwner | null;
+  boxesSwapped: boolean;
+  swapCount: number;
+  openedBoxes: {
+    bluffer: boolean;
+    swapper: boolean;
+  };
   swapperChoseSwap: boolean | null;
   finalCarrotHolder: CarrotBoxOwner | null;
   winnerId: string | null;
@@ -298,6 +305,7 @@ export interface GameSnapshot {
   levels: LevelSummary[];
   kingsState: KingsGameState | null;
   carrotState: CarrotBoxState | null;
+  carrotTimerSeconds: CarrotTimerSeconds;
 }
 
 export interface SavedPreferences {
@@ -306,6 +314,7 @@ export interface SavedPreferences {
   selectedLevel: IntensityLevel;
   penaltiesEnabled: boolean;
   funModes?: Partial<FunModesConfig>;
+  carrotTimerSeconds?: CarrotTimerSeconds;
 }
 
 const SLICE_KEYS: readonly SliceColorKey[] = ["coral", "gold", "cobalt", "emerald", "berry", "teal"];
@@ -774,6 +783,7 @@ export function createGameEngine(options: {
   let kingDecreeSeq = 0;
 
   let carrotState: CarrotBoxState | null = null;
+  let carrotTimerSeconds: CarrotTimerSeconds = 30;
   let carrotDuelSeq = 0;
   let lastCarrotPair: { blufferId: string; swapperId: string } | null = null;
   let carrotBluffDeck = shuffleArray(carrotBluffs, randomInt);
@@ -784,6 +794,12 @@ export function createGameEngine(options: {
       blufferId: null,
       swapperId: null,
       carrotInitialBox: null,
+      boxesSwapped: false,
+      swapCount: 0,
+      openedBoxes: {
+        bluffer: false,
+        swapper: false
+      },
       swapperChoseSwap: null,
       finalCarrotHolder: null,
       winnerId: null,
@@ -1171,7 +1187,60 @@ export function createGameEngine(options: {
     carrotState = { ...carrotState, currentBluffSpark: null };
   }
 
-  function resolveCarrotChoice(swap: boolean): {
+  function setCarrotTimerSeconds(seconds: CarrotTimerSeconds): CarrotTimerSeconds {
+    if (seconds === 15 || seconds === 30 || seconds === 60) {
+      carrotTimerSeconds = seconds;
+    }
+    return carrotTimerSeconds;
+  }
+
+  function toggleCarrotSwap(): { ok: boolean; boxesSwapped: boolean; swapCount: number } {
+    if (gameMode !== "carrot-in-a-box" || !carrotState || carrotState.phase !== "bluff") {
+      return {
+        ok: false,
+        boxesSwapped: carrotState?.boxesSwapped ?? false,
+        swapCount: carrotState?.swapCount ?? 0
+      };
+    }
+    const nextSwapped = !carrotState.boxesSwapped;
+    const nextCount = carrotState.swapCount + 1;
+    carrotState = {
+      ...carrotState,
+      boxesSwapped: nextSwapped,
+      swapCount: nextCount
+    };
+    return { ok: true, boxesSwapped: nextSwapped, swapCount: nextCount };
+  }
+
+  function lockCarrotBoxes(): { ok: boolean; swapped: boolean } {
+    if (
+      gameMode !== "carrot-in-a-box" ||
+      !carrotState ||
+      carrotState.phase !== "bluff" ||
+      !carrotState.carrotInitialBox
+    ) {
+      return { ok: false, swapped: false };
+    }
+    const swapped = carrotState.boxesSwapped;
+    const initial = carrotState.carrotInitialBox;
+    const finalHolder: CarrotBoxOwner = swapped
+      ? initial === "bluffer"
+        ? "swapper"
+        : "bluffer"
+      : initial;
+
+    carrotState = {
+      ...carrotState,
+      phase: "unbox",
+      swapperChoseSwap: swapped,
+      finalCarrotHolder: finalHolder,
+      openedBoxes: { bluffer: false, swapper: false },
+      currentBluffSpark: null
+    };
+    return { ok: true, swapped };
+  }
+
+  function finalizeCarrotReveal(): {
     ok: boolean;
     finalCarrotHolder: CarrotBoxOwner | null;
     winner: Player | null;
@@ -1179,29 +1248,22 @@ export function createGameEngine(options: {
     blufferWon: boolean;
   } {
     if (
-      gameMode !== "carrot-in-a-box" ||
       !carrotState ||
-      carrotState.phase !== "bluff" ||
-      !carrotState.carrotInitialBox ||
+      !carrotState.finalCarrotHolder ||
       !carrotState.blufferId ||
       !carrotState.swapperId
     ) {
       return { ok: false, finalCarrotHolder: null, winner: null, loser: null, blufferWon: false };
     }
 
-    const initial = carrotState.carrotInitialBox;
-    const finalHolder: CarrotBoxOwner = swap
-      ? initial === "bluffer"
-        ? "swapper"
-        : "bluffer"
-      : initial;
-
+    const finalHolder = carrotState.finalCarrotHolder;
+    const swapped = Boolean(carrotState.swapperChoseSwap);
     const winnerId = finalHolder === "bluffer" ? carrotState.blufferId : carrotState.swapperId;
     const loserId = finalHolder === "bluffer" ? carrotState.swapperId : carrotState.blufferId;
     const blufferWon = finalHolder === "bluffer";
 
     turnStats.carrotDuels++;
-    if (swap) turnStats.carrotSwaps++;
+    if (swapped) turnStats.carrotSwaps++;
     if (blufferWon) turnStats.successfulBluffs++;
 
     players = players.map(p => {
@@ -1234,8 +1296,7 @@ export function createGameEngine(options: {
     carrotState = {
       ...carrotState,
       phase: "reveal",
-      swapperChoseSwap: swap,
-      finalCarrotHolder: finalHolder,
+      openedBoxes: { bluffer: true, swapper: true },
       winnerId,
       loserId,
       currentBluffSpark: null
@@ -1248,6 +1309,77 @@ export function createGameEngine(options: {
       loser: players.find(p => p.id === loserId) ?? null,
       blufferWon
     };
+  }
+
+  function openCarrotBox(owner: CarrotBoxOwner): {
+    ok: boolean;
+    boxHadCarrot: boolean;
+    bothOpened: boolean;
+    winner: Player | null;
+    loser: Player | null;
+    blufferWon: boolean;
+  } {
+    if (
+      gameMode !== "carrot-in-a-box" ||
+      !carrotState ||
+      carrotState.phase !== "unbox" ||
+      !carrotState.finalCarrotHolder ||
+      carrotState.openedBoxes[owner]
+    ) {
+      return {
+        ok: false,
+        boxHadCarrot: false,
+        bothOpened: false,
+        winner: null,
+        loser: null,
+        blufferWon: false
+      };
+    }
+
+    const nextOpened = {
+      ...carrotState.openedBoxes,
+      [owner]: true
+    };
+    const boxHadCarrot = carrotState.finalCarrotHolder === owner;
+
+    carrotState = {
+      ...carrotState,
+      openedBoxes: nextOpened
+    };
+
+    if (nextOpened.bluffer && nextOpened.swapper) {
+      const finalized = finalizeCarrotReveal();
+      return {
+        ok: finalized.ok,
+        boxHadCarrot,
+        bothOpened: true,
+        winner: finalized.winner,
+        loser: finalized.loser,
+        blufferWon: finalized.blufferWon
+      };
+    }
+
+    return {
+      ok: true,
+      boxHadCarrot,
+      bothOpened: false,
+      winner: null,
+      loser: null,
+      blufferWon: false
+    };
+  }
+
+  function openAllCarrotBoxes(): {
+    ok: boolean;
+    finalCarrotHolder: CarrotBoxOwner | null;
+    winner: Player | null;
+    loser: Player | null;
+    blufferWon: boolean;
+  } {
+    if (gameMode !== "carrot-in-a-box" || !carrotState || carrotState.phase !== "unbox") {
+      return { ok: false, finalCarrotHolder: null, winner: null, loser: null, blufferWon: false };
+    }
+    return finalizeCarrotReveal();
   }
 
   function getMinPlayersRequired(): number {
@@ -1530,6 +1662,9 @@ export function createGameEngine(options: {
         blufferId: bluffer.id,
         swapperId: swapper.id,
         carrotInitialBox,
+        boxesSwapped: false,
+        swapCount: 0,
+        openedBoxes: { bluffer: false, swapper: false },
         swapperChoseSwap: null,
         finalCarrotHolder: null,
         winnerId: null,
@@ -2019,11 +2154,13 @@ export function createGameEngine(options: {
       carrotState: carrotState
         ? {
             ...carrotState,
+            openedBoxes: { ...carrotState.openedBoxes },
             currentBluffSpark: carrotState.currentBluffSpark
               ? { ...carrotState.currentBluffSpark }
               : null
           }
-        : null
+        : null,
+      carrotTimerSeconds
     };
   }
 
@@ -2033,7 +2170,8 @@ export function createGameEngine(options: {
       players: players.map(({ name, gender }) => ({ name, gender })),
       selectedLevel,
       penaltiesEnabled,
-      funModes: { ...funModes }
+      funModes: { ...funModes },
+      carrotTimerSeconds
     };
   }
 
@@ -2059,6 +2197,13 @@ export function createGameEngine(options: {
     if (saved.funModes && typeof saved.funModes === "object") {
       setFunModes(saved.funModes);
     }
+    if (
+      saved.carrotTimerSeconds === 15 ||
+      saved.carrotTimerSeconds === 30 ||
+      saved.carrotTimerSeconds === 60
+    ) {
+      carrotTimerSeconds = saved.carrotTimerSeconds;
+    }
   }
 
   return {
@@ -2067,11 +2212,15 @@ export function createGameEngine(options: {
     canStart,
     setGameMode,
     chooseTruthOrDare,
+    setCarrotTimerSeconds,
     openCarrotPeek,
     closeCarrotPeek,
     drawCarrotBluffSpark,
     clearCarrotBluffSpark,
-    resolveCarrotChoice,
+    toggleCarrotSwap,
+    lockCarrotBoxes,
+    openCarrotBox,
+    openAllCarrotBoxes,
     startKingsDeal,
     pickKingSlip,
     confirmKingSlipPeek,

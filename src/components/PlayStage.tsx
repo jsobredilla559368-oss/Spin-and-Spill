@@ -1,6 +1,8 @@
 import { motion, useReducedMotion } from "framer-motion";
 import type {
+  CarrotBoxOwner,
   CarrotBoxState,
+  CarrotTimerSeconds,
   ChallengeItem,
   FunModesConfig,
   GameMode,
@@ -32,6 +34,7 @@ interface PlayStageProps {
   funModes: FunModesConfig;
   kingsState: KingsGameState | null;
   carrotState: CarrotBoxState | null;
+  carrotTimerSeconds: CarrotTimerSeconds;
   roundNumber: number;
   playedCount: number;
   wheelRotation: number;
@@ -70,11 +73,15 @@ interface PlayStageProps {
   onClearKingDareSpark: () => void;
   onRevealCalledNumbers: () => void;
   onKingDareCompleted: () => void;
+  onSetCarrotTimerSeconds: (seconds: CarrotTimerSeconds) => void;
   onOpenCarrotPeek: () => void;
   onCloseCarrotPeek: () => void;
   onDrawCarrotBluffSpark: (role: "bluffer" | "swapper") => void;
   onClearCarrotBluffSpark: () => void;
-  onChooseCarrotKeepOrSwap: (swap: boolean) => void;
+  onToggleCarrotSwap: () => void;
+  onLockCarrotBoxes: (reason: "timeout" | "early") => void;
+  onOpenCarrotBox: (owner: CarrotBoxOwner) => void;
+  onOpenAllCarrotBoxes: () => void;
   onDealCarrotForfeit: () => void;
   onContinueAfterCarrotReveal: () => void;
   onGoToSetup: () => void;
@@ -100,6 +107,7 @@ export function PlayStage({
   funModes,
   kingsState,
   carrotState,
+  carrotTimerSeconds,
   roundNumber,
   playedCount,
   wheelRotation,
@@ -138,11 +146,15 @@ export function PlayStage({
   onClearKingDareSpark,
   onRevealCalledNumbers,
   onKingDareCompleted,
+  onSetCarrotTimerSeconds,
   onOpenCarrotPeek,
   onCloseCarrotPeek,
   onDrawCarrotBluffSpark,
   onClearCarrotBluffSpark,
-  onChooseCarrotKeepOrSwap,
+  onToggleCarrotSwap,
+  onLockCarrotBoxes,
+  onOpenCarrotBox,
+  onOpenAllCarrotBoxes,
   onDealCarrotForfeit,
   onContinueAfterCarrotReveal,
   onGoToSetup,
@@ -420,16 +432,21 @@ export function PlayStage({
               <CarrotBoxStage
                 players={players}
                 carrotState={carrotState}
+                carrotTimerSeconds={carrotTimerSeconds}
                 currentPenalty={currentPenalty}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
                 funModes={funModes}
+                onSetTimerSeconds={onSetCarrotTimerSeconds}
                 onOpenPeek={onOpenCarrotPeek}
                 onClosePeek={onCloseCarrotPeek}
                 onDrawBluffSpark={onDrawCarrotBluffSpark}
                 onClearBluffSpark={onClearCarrotBluffSpark}
-                onChooseKeepOrSwap={onChooseCarrotKeepOrSwap}
+                onToggleSwap={onToggleCarrotSwap}
+                onLockBoxes={onLockCarrotBoxes}
+                onOpenBox={onOpenCarrotBox}
+                onOpenAllBoxes={onOpenAllCarrotBoxes}
                 onDealForfeit={onDealCarrotForfeit}
                 onContinueAfterReveal={onContinueAfterCarrotReveal}
                 onCompleteVote={onCompleteVote}

@@ -47,7 +47,9 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
       id: "toggle-mode-timer",
       label: "Timer ring",
       deckOnly: false,
-      description: "Optional 30s or 60s countdown ring around prompts and dares. Never auto-skips."
+      description: isCarrot
+        ? "Carrot in a Box runs its own built-in 15s / 30s / 60s Bluff Clock on every duel."
+        : "Optional 30s or 60s countdown ring around prompts and dares. Never auto-skips."
     },
     {
       key: "challenges",
@@ -78,7 +80,9 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
   ];
 
   const activeItems = toggleItems.filter(item => !isNonDeck || !item.deckOnly);
-  const activeCount = activeItems.filter(item => funModes[item.key]).length;
+  const activeCount = activeItems.filter(item =>
+    isCarrot && item.key === "timer" ? true : funModes[item.key]
+  ).length;
 
   return (
     <div className="fun-modes-block">
@@ -92,7 +96,8 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
       <div className="fun-modes-list">
         {toggleItems.map(item => {
           const paused = isNonDeck && item.deckOnly;
-          const isOn = !paused && funModes[item.key];
+          const builtIn = isCarrot && item.key === "timer";
+          const isOn = builtIn || (!paused && funModes[item.key]);
           return (
             <div key={item.key} className={paused ? "fun-mode-item is-paused" : "fun-mode-item"}>
               <div className="fun-mode-row">
@@ -104,18 +109,20 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
                   type="button"
                   id={item.id}
                   className="control-pill fun-mode-toggle"
-                  disabled={paused}
+                  disabled={paused || builtIn}
                   aria-pressed={paused ? undefined : isOn}
                   onClick={() => {
-                    if (paused) return;
+                    if (paused || builtIn) return;
                     onUpdate({ [item.key]: !isOn });
                   }}
                 >
-                  <span className="btn-label">{paused ? "Deck only" : isOn ? "On" : "Off"}</span>
+                  <span className="btn-label">
+                    {paused ? "Deck only" : builtIn ? "Built-in" : isOn ? "On" : "Off"}
+                  </span>
                 </button>
               </div>
 
-              {item.key === "timer" && isOn ? (
+              {item.key === "timer" && isOn && !builtIn ? (
                 <div className="timer-duration-row" role="group" aria-label="Timer duration">
                   <span className="small-caps-label">Countdown length</span>
                   <div className="timer-duration-pills">

@@ -4,6 +4,7 @@ import {
   GENDERS,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
+  type CarrotTimerSeconds,
   type FunModesConfig,
   type GameMode,
   type IntensityLevel,
@@ -22,6 +23,7 @@ interface SetupStageProps {
   askerSlices: readonly WheelSlice[];
   levels: readonly LevelSummary[];
   funModes: FunModesConfig;
+  carrotTimerSeconds: CarrotTimerSeconds;
   canStart: boolean;
   minPlayersRequired: number;
   onSelectGameMode: (mode: GameMode) => void;
@@ -29,6 +31,7 @@ interface SetupStageProps {
   onRemovePlayer: (playerId: string) => void;
   onSelectLevel: (level: IntensityLevel) => void;
   onUpdateFunModes: (patch: Partial<FunModesConfig>) => void;
+  onSetCarrotTimerSeconds: (seconds: CarrotTimerSeconds) => void;
   onStartGame: () => void;
 }
 
@@ -46,6 +49,7 @@ export function SetupStage({
   askerSlices,
   levels,
   funModes,
+  carrotTimerSeconds,
   canStart,
   minPlayersRequired,
   onSelectGameMode,
@@ -53,6 +57,7 @@ export function SetupStage({
   onRemovePlayer,
   onSelectLevel,
   onUpdateFunModes,
+  onSetCarrotTimerSeconds,
   onStartGame
 }: SetupStageProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -362,13 +367,30 @@ export function SetupStage({
             <div id="carrot-rules-card" className="tod-rules-card is-carrot">
               <div className="section-row">
                 <h2 className="section-heading">How Carrot in a Box plays</h2>
-                <span className="tabular-meta">2+ players · Bluff duel</span>
+                <span className="tabular-meta">2+ players · Timed bluff</span>
               </div>
               <p className="section-hint">
                 One twin-wheel spin pairs a Bluffer (inner ring) and a Swapper (outer ring). Only
-                the Bluffer peeks inside Box A, then defends and bluffs live while the Swapper
-                decides whether to keep Box B or swap boxes. Whoever ends up with the carrot wins!
+                the Bluffer peeks inside Box A, then the Bluff Clock starts. Swap sealed boxes back
+                and forth until 0s, then open the locked boxes to discover who holds the carrot!
               </p>
+              <div className="timer-duration-row" role="group" aria-label="Bluff Clock duration">
+                <span className="small-caps-label">Bluff Clock</span>
+                <div className="timer-duration-pills">
+                  {([15, 30, 60] as const).map(secs => (
+                    <button
+                      key={secs}
+                      type="button"
+                      id={`btn-setup-carrot-clock-${secs}`}
+                      className="control-pill"
+                      aria-pressed={carrotTimerSeconds === secs}
+                      onClick={() => onSetCarrotTimerSeconds(secs)}
+                    >
+                      <span className="btn-label">{secs}s</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : isTod ? (
             <div id="tod-rules-card" className="tod-rules-card">

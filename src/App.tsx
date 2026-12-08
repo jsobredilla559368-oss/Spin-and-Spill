@@ -3,6 +3,8 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-
 import {
   createGameEngine,
   type CarrotBluffItem,
+  type CarrotBoxOwner,
+  type CarrotTimerSeconds,
   type ChallengeItem,
   type FunModesConfig,
   type GameMode,
@@ -295,15 +297,15 @@ const SETUP_CARROT_TOUR_STEPS: readonly TourStep[] = [
     id: "setup-carrot-rules",
     selector: "#carrot-rules-card",
     label: "Carrot in a Box",
-    title: "How each duel plays",
-    body: "The Bluffer peeks privately inside Box A, then convinces the Swapper to keep Box B or swap boxes. Whoever ends up with the carrot wins!"
+    title: "Timed bluff & post-clock unbox",
+    body: "The Bluffer peeks privately inside Box A, then the Bluff Clock (15s, 30s, or 60s) starts. Swap sealed boxes back and forth until 0s, then open the locked boxes to find out who won!"
   },
   {
     id: "setup-carrot-fun-modes",
     selector: ".fun-modes-block",
     label: "Carrot in a Box",
     title: "Active bluff rules",
-    body: "Timer ring (bluff clock), Group vote, and Bluff Badges stay active. Question-deck wildcards and challenges pause automatically."
+    body: "The Bluff Clock is built in automatically. Group vote and Bluff Badges stay active while deck wildcards and challenges pause."
   },
   {
     id: "setup-carrot-preview",
@@ -340,8 +342,8 @@ const PLAY_CARROT_TOUR_STEPS: readonly TourStep[] = [
     id: "play-carrot-deck",
     selector: ".deck-slot",
     label: "Carrot in a Box",
-    title: "Peek, bluff, and swap!",
-    body: "Pass the screen so only the Bluffer peeks, close the lid, use optional Grill or Bluff prompts during the debate, then choose Keep or Swap to open both boxes."
+    title: "Peek, swap on the clock, then open!",
+    body: "Only the Bluffer peeks inside Box A. Once the Bluff Clock starts, swap sealed boxes back and forth freely until 0s, then tap the locked boxes open to see who holds the carrot."
   },
   {
     id: "play-carrot-rail",
@@ -857,6 +859,14 @@ export function App() {
     finishTurn("king-completed");
   };
 
+  const handleSetCarrotTimerSeconds = (seconds: CarrotTimerSeconds) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.setCarrotTimerSeconds(seconds);
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
   const handleOpenCarrotPeek = () => {
     const eng = engineRef.current;
     if (!eng) return;
@@ -891,17 +901,68 @@ export function App() {
     syncState();
   };
 
-  const handleChooseCarrotKeepOrSwap = (swap: boolean) => {
+  const handleToggleCarrotSwap = () => {
     const eng = engineRef.current;
     if (!eng) return;
-    const res = eng.resolveCarrotChoice(swap);
+    const res = eng.toggleCarrotSwap();
+    if (!res.ok) return;
+    soundEngine.playCardDeal();
+    setLiveAnnouncement(
+      res.boxesSwapped
+        ? "Sealed boxes swapped. Clock is still running."
+        : "Sealed boxes swapped back to original seats. Clock is still running."
+    );
+    syncState();
+  };
+
+  const handleLockCarrotBoxes = useCallback(
+    (reason: "timeout" | "early") => {
+      const eng = engineRef.current;
+      if (!eng) return;
+      const res = eng.lockCarrotBoxes();
+      if (!res.ok) return;
+      soundEngine.playLockChime();
+      setLiveAnnouncement(
+        `${reason === "timeout" ? "Time is up!" : "Boxes locked early!"} ${
+          res.swapped ? "Final choice: Boxes swapped." : "Final choice: Original boxes kept."
+        } Tap each sealed box to open and see who won.`
+      );
+      syncState();
+    },
+    [syncState]
+  );
+
+  const handleOpenCarrotBox = (owner: CarrotBoxOwner) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.openCarrotBox(owner);
+    if (!res.ok) return;
+    if (res.bothOpened) {
+      soundEngine.playWinChime();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+      if (res.winner) {
+        setLiveAnnouncement(`Both boxes opened! ${res.winner.name} wins the Carrot!`);
+      }
+    } else {
+      soundEngine.playCardDeal();
+      setLiveAnnouncement(
+        res.boxHadCarrot
+          ? "Box opened: Carrot found! Open the remaining box to finish the duel."
+          : "Box opened: Empty box! Open the remaining box to pull out the carrot."
+      );
+    }
+    syncState();
+  };
+
+  const handleOpenAllCarrotBoxes = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.openAllCarrotBoxes();
     if (!res.ok) return;
     soundEngine.playWinChime();
     setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
     if (res.winner) {
-      setLiveAnnouncement(
-        `${swap ? "Boxes swapped!" : "Kept original boxes."} ${res.winner.name} wins the Carrot!`
-      );
+      setLiveAnnouncement(`Both boxes opened! ${res.winner.name} wins the Carrot!`);
     }
     syncState();
   };
@@ -1173,6 +1234,7 @@ export function App() {
                     askerSlices={snapshot.askerSlices}
                     levels={snapshot.levels}
                     funModes={snapshot.funModes}
+                    carrotTimerSeconds={snapshot.carrotTimerSeconds}
                     canStart={snapshot.canStart}
                     minPlayersRequired={snapshot.minPlayersRequired}
                     onSelectGameMode={handleSelectGameMode}
@@ -1180,6 +1242,7 @@ export function App() {
                     onRemovePlayer={handleRemovePlayer}
                     onSelectLevel={handleSelectLevel}
                     onUpdateFunModes={handleUpdateFunModes}
+                    onSetCarrotTimerSeconds={handleSetCarrotTimerSeconds}
                     onStartGame={() => {
                       if (!snapshot.canStart) return;
                       setReshuffleMessage("");
@@ -1211,6 +1274,7 @@ export function App() {
                     funModes={snapshot.funModes}
                     kingsState={snapshot.kingsState}
                     carrotState={snapshot.carrotState}
+                    carrotTimerSeconds={snapshot.carrotTimerSeconds}
                     roundNumber={snapshot.roundNumber}
                     playedCount={snapshot.playedCount}
                     wheelRotation={snapshot.wheelRotation}
@@ -1249,11 +1313,15 @@ export function App() {
                     onClearKingDareSpark={handleClearKingDareSpark}
                     onRevealCalledNumbers={handleRevealCalledNumbers}
                     onKingDareCompleted={handleKingDareCompleted}
+                    onSetCarrotTimerSeconds={handleSetCarrotTimerSeconds}
                     onOpenCarrotPeek={handleOpenCarrotPeek}
                     onCloseCarrotPeek={handleCloseCarrotPeek}
                     onDrawCarrotBluffSpark={handleDrawCarrotBluffSpark}
                     onClearCarrotBluffSpark={handleClearCarrotBluffSpark}
-                    onChooseCarrotKeepOrSwap={handleChooseCarrotKeepOrSwap}
+                    onToggleCarrotSwap={handleToggleCarrotSwap}
+                    onLockCarrotBoxes={handleLockCarrotBoxes}
+                    onOpenCarrotBox={handleOpenCarrotBox}
+                    onOpenAllCarrotBoxes={handleOpenAllCarrotBoxes}
                     onDealCarrotForfeit={handleDealCarrotForfeit}
                     onContinueAfterCarrotReveal={handleContinueAfterCarrotReveal}
                     onGoToSetup={() => {
