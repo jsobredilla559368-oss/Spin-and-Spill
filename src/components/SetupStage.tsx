@@ -11,9 +11,9 @@ import {
   type Player,
   type WheelSlice
 } from "../engine/gameEngine";
-import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
+import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { FunModesCard } from "./FunModesCard";
-import { SpinWheel } from "./SpinWheel";
+import { SLICE_STYLE_MAP, SpinWheel } from "./SpinWheel";
 
 interface SetupStageProps {
   gameMode: GameMode;
@@ -90,9 +90,9 @@ export function SetupStage({
           transition: REDUCED_OPACITY_TRANSITION
         }
       : {
-          initial: { opacity: 0, y: 16 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.9, delay: delaySec, ease: EASE_EDITORIAL }
+          initial: { opacity: 0, y: 16, scale: 0.98 },
+          animate: { opacity: 1, y: 0, scale: 1 },
+          transition: { ...SPRING_SNAPPY, delay: delaySec }
         };
 
   return (
@@ -100,17 +100,17 @@ export function SetupStage({
       id="view-setup"
       className="setup-split"
       aria-labelledby="setup-heading"
-      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
+      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -14 }}
       transition={
         prefersReducedMotion
           ? REDUCED_OPACITY_TRANSITION
-          : { duration: 0.7, ease: EASE_EDITORIAL }
+          : { duration: 0.35, ease: EASE_EDITORIAL }
       }
     >
       <div className="setup-left">
         <motion.div {...staggerEnter(0)}>
           <h1 id="setup-heading" className="editorial-heading">
-            Gather your <em>table</em> around the wheel
+            Gather your <span className="heading-pop">crew</span> around the wheel
           </h1>
           <motion.div
             className="brass-rule"
@@ -119,17 +119,16 @@ export function SetupStage({
             transition={
               prefersReducedMotion
                 ? REDUCED_OPACITY_TRANSITION
-                : { duration: 0.9, delay: 0.25, ease: EASE_EDITORIAL }
+                : { duration: 0.55, delay: 0.1, ease: EASE_EDITORIAL }
             }
           />
         </motion.div>
 
-        <motion.p className="stage-subtitle" {...staggerEnter(0.15)}>
-          Add 2 to 12 friends, watch the tonal wheel divide as players join, and tune your table
-          modes.
+        <motion.p className="stage-subtitle" {...staggerEnter(0.08)}>
+          Add 2 to 12 friends, watch the carnival wheel split live, and pick your game night rules.
         </motion.p>
 
-        <motion.div className="card card-setup" {...staggerEnter(0.3)}>
+        <motion.div className="card card-setup" {...staggerEnter(0.14)}>
           <div className="levels-block">
             <h2 className="section-heading">Game mode</h2>
             <p className="section-hint">
@@ -158,37 +157,11 @@ export function SetupStage({
                     key={option.mode}
                     type="button"
                     id={option.id}
-                    className="level-tab"
+                    className="level-tab mode-tab"
+                    data-mode={option.mode}
                     aria-pressed={isActive}
                     onClick={() => onSelectGameMode(option.mode)}
                   >
-                    {isActive ? (
-                      <svg
-                        className="level-brass-svg"
-                        viewBox="0 0 100 100"
-                        preserveAspectRatio="none"
-                        aria-hidden="true"
-                      >
-                        <motion.rect
-                          x="1"
-                          y="1"
-                          width="98"
-                          height="98"
-                          rx="2"
-                          fill="none"
-                          stroke="var(--accent)"
-                          strokeWidth="2"
-                          vectorEffect="non-scaling-stroke"
-                          initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={
-                            prefersReducedMotion
-                              ? REDUCED_OPACITY_TRANSITION
-                              : { duration: 0.6, ease: EASE_EDITORIAL }
-                          }
-                        />
-                      </svg>
-                    ) : null}
                     <span className="level-tab-title">{option.title}</span>
                     <span className="level-tab-count">{option.meta}</span>
                   </button>
@@ -312,28 +285,29 @@ export function SetupStage({
               <AnimatePresence initial={false}>
                 {players.map(player => {
                   const tag = formatGenderCue(player.gender);
+                  const matchingSlice = wheelSlices.find(s => s.playerId === player.id);
+                  const dotFill = matchingSlice
+                    ? SLICE_STYLE_MAP[matchingSlice.colorKey].fill
+                    : "var(--accent)";
                   return (
                     <motion.li
                       key={player.id}
                       layout={!prefersReducedMotion}
-                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -16 }}
-                      animate={{ opacity: 1, x: 0 }}
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.86, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={
                         prefersReducedMotion
                           ? { opacity: 0, transition: REDUCED_OPACITY_TRANSITION }
-                          : { opacity: 0, x: 10, transition: { duration: 0.5, ease: EASE_EDITORIAL } }
+                          : { opacity: 0, scale: 0.85, transition: { duration: 0.22 } }
                       }
-                      transition={
-                        prefersReducedMotion
-                          ? REDUCED_OPACITY_TRANSITION
-                          : {
-                              duration: 0.7,
-                              ease: EASE_EDITORIAL,
-                              layout: { duration: 0.5, ease: EASE_EDITORIAL }
-                            }
-                      }
+                      transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
                       className="player-chip"
                     >
+                      <span
+                        className="chip-slice-dot"
+                        style={{ backgroundColor: dotFill }}
+                        aria-hidden="true"
+                      />
                       <span className="chip-name">{player.name}</span>
                       {tag ? <span className="chip-meta">({tag})</span> : null}
                       <button
@@ -378,31 +352,10 @@ export function SetupStage({
                     key={item.level}
                     type="button"
                     className="level-tab"
+                    data-level={item.level}
                     aria-pressed={item.active}
                     onClick={() => onSelectLevel(item.level)}
                   >
-                    {item.active ? (
-                      <svg className="level-brass-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                        <motion.rect
-                          x="1"
-                          y="1"
-                          width="98"
-                          height="98"
-                          rx="2"
-                          fill="none"
-                          stroke="var(--accent)"
-                          strokeWidth="2"
-                          vectorEffect="non-scaling-stroke"
-                          initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={
-                            prefersReducedMotion
-                              ? REDUCED_OPACITY_TRANSITION
-                              : { duration: 0.6, ease: EASE_EDITORIAL }
-                          }
-                        />
-                      </svg>
-                    ) : null}
                     <span className="level-tab-title">{item.level}</span>
                     <span className="level-tab-count">{item.remaining} questions</span>
                   </button>

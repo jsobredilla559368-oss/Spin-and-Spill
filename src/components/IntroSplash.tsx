@@ -10,10 +10,15 @@ import {
   LEVELS,
   assignSliceColors,
   type Player,
-  type QuestionItem,
-  type SliceColorKey
+  type QuestionItem
 } from "../engine/gameEngine";
-import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, splitIntoLines } from "../motion/presets";
+import {
+  EASE_EDITORIAL,
+  REDUCED_OPACITY_TRANSITION,
+  SPRING_SNAPPY,
+  splitIntoLines
+} from "../motion/presets";
+import { SLICE_STYLE_MAP } from "./SpinWheel";
 
 interface IntroSplashProps {
   isLoading: boolean;
@@ -36,25 +41,6 @@ const DEFAULT_WHEEL_LABELS = [
   "Fun & Silly",
   "Plot Twists"
 ] as const;
-
-const SLICE_STYLE_MAP: Record<SliceColorKey, { fill: string; text: string }> = {
-  ivory: {
-    fill: "var(--slice-ivory-bg)",
-    text: "var(--slice-ivory-fg)"
-  },
-  stone: {
-    fill: "var(--slice-stone-bg)",
-    text: "var(--slice-stone-fg)"
-  },
-  charcoal: {
-    fill: "var(--slice-charcoal-bg)",
-    text: "var(--slice-charcoal-fg)"
-  },
-  "brass-tint": {
-    fill: "var(--slice-brass-bg)",
-    text: "var(--slice-brass-fg)"
-  }
-};
 
 function polarToCartesian(cx: number, cy: number, radius: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -188,9 +174,9 @@ export function IntroSplash({
           transition: REDUCED_OPACITY_TRANSITION
         }
       : {
-          initial: { opacity: 0, y: 16 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.9, delay: delaySec, ease: EASE_EDITORIAL }
+          initial: { opacity: 0, y: 18, scale: 0.97 },
+          animate: { opacity: 1, y: 0, scale: 1 },
+          transition: { ...SPRING_SNAPPY, delay: delaySec }
         };
 
   return (
@@ -200,23 +186,18 @@ export function IntroSplash({
           <div className="brand">
             <svg
               className="brand-mark"
-              width="28"
-              height="28"
+              width="32"
+              height="32"
               viewBox="0 0 28 28"
               fill="none"
               aria-hidden="true"
             >
-              <circle
-                cx="14"
-                cy="14"
-                r="12.5"
-                fill="var(--bg-card)"
-                stroke="var(--border-stone)"
-                strokeWidth="1.5"
-              />
-              <path d="M14 14 L14 2 A12 12 0 0 1 25.4 10.3 Z" fill="var(--accent)" />
-              <path d="M14 14 L25.4 10.3 A12 12 0 0 1 19 24.9 Z" fill="var(--slice-stone-bg)" />
-              <circle cx="14" cy="14" r="2.5" fill="var(--text-primary)" />
+              <circle cx="14" cy="14" r="12.5" fill="#FFF7E6" stroke="#18181B" strokeWidth="2" />
+              <path d="M14 14 L14 2 A12 12 0 0 1 26 14 Z" fill="#D93218" />
+              <path d="M14 14 L26 14 A12 12 0 0 1 14 26 Z" fill="#FFB703" />
+              <path d="M14 14 L14 26 A12 12 0 0 1 2 14 Z" fill="#1D4ED8" />
+              <path d="M14 14 L2 14 A12 12 0 0 1 14 2 Z" fill="#047857" />
+              <circle cx="14" cy="14" r="3.4" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.6" />
             </svg>
             <span className="brand-wordmark" translate="no">
               Spin &amp; Know
@@ -256,38 +237,32 @@ export function IntroSplash({
 
       <main id="main-content" className="intro-main">
         <div className="intro-stage">
-          <motion.div className="intro-wheel-column" {...staggerItem(0.15)}>
+          <motion.div className="intro-wheel-column" {...staggerItem(0.08)}>
             <div className="intro-wheel-box">
               <div className="intro-pointer" aria-hidden="true">
-                <svg width="32" height="40" viewBox="0 0 32 40" fill="none">
+                <svg width="36" height="44" viewBox="0 0 36 44" fill="none">
                   <path
-                    d="M16 37 L4 7 C3.4 5.2 4.7 3 6.8 3 L25.2 3 C27.3 3 28.6 5.2 28 7 Z"
+                    d="M18 41 L4 9 C3 6.2 5.1 3 8.2 3 L27.8 3 C30.9 3 33 6.2 32 9 Z"
                     fill="var(--accent)"
-                    stroke="var(--text-primary)"
-                    strokeWidth="1.5"
+                    stroke="#18181B"
+                    strokeWidth="2.6"
                     strokeLinejoin="round"
                   />
-                  <circle cx="16" cy="9" r="2.2" fill="var(--text-primary)" />
+                  <circle cx="18" cy="11" r="3.4" fill="#FFD12A" stroke="#18181B" strokeWidth="1.6" />
                 </svg>
               </div>
 
               <svg className="wheel-brass-ring" viewBox="0 0 400 400" fill="none" aria-hidden="true">
-                <motion.circle
-                  cx="200"
-                  cy="200"
-                  r="184"
-                  stroke="var(--accent)"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  transform="rotate(-90 200 200)"
-                  initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={
-                    prefersReducedMotion
-                      ? REDUCED_OPACITY_TRANSITION
-                      : { duration: 1.1, delay: 0.25, ease: EASE_EDITORIAL }
-                  }
-                />
+                <defs>
+                  <radialGradient id="intro-wheel-sheen" cx="35%" cy="25%" r="70%">
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.26" />
+                    <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.04" />
+                    <stop offset="100%" stopColor="#000000" stopOpacity="0.12" />
+                  </radialGradient>
+                </defs>
+                <circle cx="200" cy="200" r="183" stroke="var(--wheel-rim)" strokeWidth="15" />
+                <circle cx="200" cy="200" r="174" stroke="var(--wheel-rim-accent)" strokeWidth="2.5" />
+                <circle cx="200" cy="200" r="170" fill="url(#intro-wheel-sheen)" />
               </svg>
 
               <motion.div className="intro-wheel-rotor" style={{ rotate: rotation }}>
@@ -297,21 +272,13 @@ export function IntroSplash({
                   role="img"
                   aria-label={`Animated preview wheel showing ${wheelLabels.join(", ")}`}
                 >
-                  <circle
-                    cx="200"
-                    cy="200"
-                    r="174"
-                    fill="none"
-                    stroke="var(--border-stone)"
-                    strokeWidth="1"
-                  />
                   {slices.map(s => (
                     <g key={s.key}>
                       <path
                         d={s.path}
                         fill={s.style.fill}
-                        stroke="var(--border-stone)"
-                        strokeWidth="1"
+                        stroke="var(--wheel-rim)"
+                        strokeWidth="2.2"
                         strokeLinejoin="round"
                       />
                       <text
@@ -319,7 +286,7 @@ export function IntroSplash({
                         y={s.labelPos.y.toFixed(2)}
                         fill={s.style.text}
                         fontFamily="var(--font-display)"
-                        fontWeight="600"
+                        fontWeight="700"
                         fontSize={s.fontSize}
                         textAnchor="middle"
                         dominantBaseline="central"
@@ -335,10 +302,10 @@ export function IntroSplash({
                       key={`peg-${s.key}`}
                       cx={s.pegPos.x.toFixed(2)}
                       cy={s.pegPos.y.toFixed(2)}
-                      r="3.2"
-                      fill="var(--bg-card)"
-                      stroke="var(--accent)"
-                      strokeWidth="1.2"
+                      r="4"
+                      fill="#FFFFFF"
+                      stroke="#18181B"
+                      strokeWidth="1.6"
                     />
                   ))}
                 </svg>
@@ -352,7 +319,7 @@ export function IntroSplash({
                 aria-label={isLoading ? "Loading question deck" : "Tap wheel center to open the table"}
                 onClick={onEnterTable}
               >
-                <span className="btn-label">{isLoading ? "…" : "Tap"}</span>
+                <span className="btn-label">{isLoading ? "…" : "Play"}</span>
               </button>
             </div>
           </motion.div>
@@ -360,7 +327,7 @@ export function IntroSplash({
           <div className="intro-copy-column">
             <motion.div {...staggerItem(0)}>
               <h1 className="editorial-heading">
-                <em>Spin</em> &amp; Know
+                <span className="heading-pop">Spin</span> &amp; Know
               </h1>
               <motion.div
                 className="brass-rule"
@@ -369,7 +336,7 @@ export function IntroSplash({
                 transition={
                   prefersReducedMotion
                     ? REDUCED_OPACITY_TRANSITION
-                    : { duration: 0.9, delay: 0.25, ease: EASE_EDITORIAL }
+                    : { duration: 0.55, delay: 0.12, ease: EASE_EDITORIAL }
                 }
               />
             </motion.div>
@@ -378,28 +345,24 @@ export function IntroSplash({
               id="intro-deck-status"
               className="intro-status"
               aria-live="polite"
-              {...staggerItem(0.18)}
+              {...staggerItem(0.1)}
             >
               {isLoading
                 ? "Shuffling the tabletop deck…"
-                : `${questions.length} clean questions, ${challengesCount} bonus challenges, and ${penaltiesCount} harmless penalties ready.`}
+                : `${questions.length} clean prompts, ${challengesCount} dares & challenges, ${penaltiesCount} forfeits, plus live Truth or Dare.`}
             </motion.p>
 
-            <motion.div className="deck-slot" {...staggerItem(0.32)}>
+            <motion.div className="deck-slot intro-preview-tilt" {...staggerItem(0.18)}>
               <AnimatePresence mode="wait" initial={false}>
                 {isLoading || !activePreview ? (
                   <motion.article
                     key="intro-loading"
                     id="intro-preview-card"
                     className="card card-prompt"
-                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={
-                      prefersReducedMotion
-                        ? REDUCED_OPACITY_TRANSITION
-                        : { duration: 0.9, ease: EASE_EDITORIAL }
-                    }
+                    transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
                   >
                     <p className="prompt-meta">Preparing cards</p>
                     <h2 className="question-text-static">Loading question deck…</h2>
@@ -412,17 +375,14 @@ export function IntroSplash({
                     key={`intro-q-${activePreview.id}`}
                     id="intro-preview-card"
                     className="card card-prompt"
-                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-                    transition={
-                      prefersReducedMotion
-                        ? REDUCED_OPACITY_TRANSITION
-                        : { duration: 0.9, ease: EASE_EDITORIAL }
-                    }
+                    data-level={activePreview.level}
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.97 }}
+                    transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
                   >
                     <p className="prompt-meta">
-                      Deck preview / {activePreview.level} / {activePreview.category}
+                      {activePreview.level} · {activePreview.category}
                     </p>
                     <h2 className="question-lines">
                       {previewLines.map((line, i) => (
@@ -435,8 +395,8 @@ export function IntroSplash({
                             prefersReducedMotion
                               ? REDUCED_OPACITY_TRANSITION
                               : {
-                                  duration: 0.7,
-                                  delay: 0.2 + i * 0.3,
+                                  duration: 0.4,
+                                  delay: 0.08 + i * 0.14,
                                   ease: EASE_EDITORIAL
                                 }
                           }
@@ -447,15 +407,15 @@ export function IntroSplash({
                     </h2>
                     <p className="status-copy">
                       {savedPlayers.length >= 2
-                        ? `${savedPlayers.length} saved players on your wheel.`
-                        : "Add 2 to 12 friends once you open the table."}
+                        ? `${savedPlayers.length} saved friends waiting on your wheel.`
+                        : "Gather 2 to 12 friends once you open the table."}
                     </p>
                   </motion.article>
                 )}
               </AnimatePresence>
             </motion.div>
 
-            <motion.div className="intro-cta-row" {...staggerItem(0.46)}>
+            <motion.div className="intro-cta-row" {...staggerItem(0.24)}>
               <button
                 type="button"
                 id="btn-enter-table"
@@ -464,7 +424,7 @@ export function IntroSplash({
                 onClick={onEnterTable}
               >
                 <span className="btn-label">
-                  {isLoading ? "Loading question deck…" : "Tap to open the table"}
+                  {isLoading ? "Loading game deck…" : "Jump to the table"}
                 </span>
               </button>
             </motion.div>

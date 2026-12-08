@@ -29,7 +29,14 @@ export type GameMode = (typeof GAME_MODES)[number];
 export type TruthOrDareChoice = "truth" | "dare";
 export type IntensityLevel = (typeof LEVELS)[number];
 export type GenderOption = (typeof GENDERS)[number];
-export type SliceColorKey = "ivory" | "stone" | "charcoal" | "brass-tint";
+export type SliceColorKey =
+  | "coral"
+  | "gold"
+  | "cobalt"
+  | "emerald"
+  | "berry"
+  | "teal"
+  | "wildcard-gold";
 export type TurnOutcome =
   | "answered"
   | "penalty"
@@ -227,8 +234,8 @@ export interface SavedPreferences {
   funModes?: Partial<FunModesConfig>;
 }
 
-const SLICE_KEYS: readonly SliceColorKey[] = ["ivory", "stone", "charcoal", "brass-tint"];
-const PLAYER_TONAL_KEYS: readonly SliceColorKey[] = ["ivory", "stone", "charcoal"];
+const SLICE_KEYS: readonly SliceColorKey[] = ["coral", "gold", "cobalt", "emerald", "berry", "teal"];
+const PLAYER_TONAL_KEYS: readonly SliceColorKey[] = ["coral", "cobalt", "emerald", "berry", "teal"];
 
 const WILDCARD_META: Record<WildcardKind, { short: string; full: string }> = {
   "double-question": { short: "Double", full: "Double Question" },
@@ -399,10 +406,11 @@ export function buildWheelSlices(
     }
   });
 
-  // Assign brass-tint to wildcards and tonal ivory/stone/charcoal to players without collisions
+  // Assign wildcard-gold to wildcards and vivid party hues to players without collisions
   const assigned: WheelSlice[] = raw.map((item, idx) => ({
     ...item,
-    colorKey: item.kind === "wildcard" ? "brass-tint" : PLAYER_TONAL_KEYS[idx % PLAYER_TONAL_KEYS.length]
+    colorKey:
+      item.kind === "wildcard" ? "wildcard-gold" : PLAYER_TONAL_KEYS[idx % PLAYER_TONAL_KEYS.length]
   }));
 
   for (let i = 0; i < assigned.length; i++) {

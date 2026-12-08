@@ -1,73 +1,167 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg-page: #F3EEE6;
-  --bg-card: #FAF7F2;
-  --bg-subtle: #E7E1D7;
-  --text-primary: #1A1C20;
-  --text-muted: #5F5B53;
-  --border-strong: #1A1C20;
-  --border-stone: #8C877D;
-  --border-subtle: #CFC9BE;
-  --accent: #A98A5A;
-  --accent-text: #775E36;
-  --on-accent: #1A1C20;
-  --accent-soft: #DFD2BC;
-  --fill-hover-bg: #1A1C20;
-  --fill-hover-fg: #F3EEE6;
-  --error-text: #6B3E2E;
-  --error-line: #8B5744;
-  --slice-ivory-bg: #FAF7F2;
-  --slice-ivory-fg: #1A1C20;
-  --slice-stone-bg: #DDD7CE;
-  --slice-stone-fg: #1A1C20;
-  --slice-charcoal-bg: #1A1C20;
-  --slice-charcoal-fg: #F3EEE6;
-  --slice-brass-bg: #DFD2BC;
-  --slice-brass-fg: #1A1C20;
-  --winner-glow: rgba(169, 138, 90, 0.55);
-  --focus-ring: #1A1C20;
+  --bg-page: #FFF7E6;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #FDECC8;
+  --bg-elevated: #FFFDF8;
+  --text-primary: #18181B;
+  --text-secondary: #363544;
+  --text-muted: #4A495A;
+  --border-strong: #18181B;
+  --border-stone: #18181B;
+  --border-subtle: #E2D4B7;
+  --ink-shadow: #18181B;
+
+  --accent: #D93218;
+  --accent-hover: #BD2811;
+  --accent-lip: #8F1B0A;
+  --accent-text: #C82810;
+  --on-accent: #FFFFFF;
+  --accent-soft: #FFE4DE;
+
+  --gold: #FFB703;
+  --gold-lip: #C78900;
+  --gold-soft: #FFF1C2;
+  --gold-text: #8A5800;
+  --on-gold: #18181B;
+
+  --cobalt: #1D4ED8;
+  --cobalt-lip: #153AA3;
+  --cobalt-soft: #DBEAFE;
+  --cobalt-text: #1D4ED8;
+  --on-cobalt: #FFFFFF;
+
+  --emerald: #047857;
+  --emerald-lip: #065F46;
+  --emerald-soft: #D1FAE5;
+  --emerald-text: #047857;
+  --on-emerald: #FFFFFF;
+
+  --berry: #BE185D;
+  --berry-lip: #9D174D;
+  --berry-soft: #FCE7F3;
+  --berry-text: #BE185D;
+  --on-berry: #FFFFFF;
+
+  --teal: #0F766E;
+  --on-teal: #FFFFFF;
+
+  --fill-hover-bg: #18181B;
+  --fill-hover-fg: #FFF7E6;
+  --error-text: #B91C1C;
+  --error-line: #DC2626;
+
+  --slice-coral-bg: #D93218;
+  --slice-coral-fg: #FFFFFF;
+  --slice-gold-bg: #FFB703;
+  --slice-gold-fg: #18181B;
+  --slice-cobalt-bg: #1D4ED8;
+  --slice-cobalt-fg: #FFFFFF;
+  --slice-emerald-bg: #047857;
+  --slice-emerald-fg: #FFFFFF;
+  --slice-berry-bg: #BE185D;
+  --slice-berry-fg: #FFFFFF;
+  --slice-teal-bg: #0F766E;
+  --slice-teal-fg: #FFFFFF;
+  --slice-wildcard-bg: #FFD12A;
+  --slice-wildcard-fg: #18181B;
+
+  --wheel-rim: #18181B;
+  --wheel-rim-accent: #FFB703;
+  --winner-glow: rgba(255, 255, 255, 0.52);
+  --focus-ring: #1D4ED8;
+  --shadow-card: 0 6px 0 #18181B;
+  --shadow-card-lg: 0 8px 0 #18181B;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-page: #121417;
-  --bg-card: #1A1D22;
-  --bg-subtle: #242830;
-  --text-primary: #F3EEE6;
-  --text-muted: #A5A096;
-  --border-strong: #F3EEE6;
-  --border-stone: #8C877D;
-  --border-subtle: #2F333B;
-  --accent: #C2A26F;
-  --accent-text: #C2A26F;
-  --on-accent: #121417;
-  --accent-soft: #362E22;
-  --fill-hover-bg: #F3EEE6;
-  --fill-hover-fg: #121417;
-  --error-text: #D6A594;
-  --error-line: #C68F7C;
-  --slice-ivory-bg: #1E2126;
-  --slice-ivory-fg: #F3EEE6;
-  --slice-stone-bg: #373A3F;
-  --slice-stone-fg: #F3EEE6;
-  --slice-charcoal-bg: #E7E1D6;
-  --slice-charcoal-fg: #121417;
-  --slice-brass-bg: #C2A26F;
-  --slice-brass-fg: #121417;
-  --winner-glow: rgba(194, 162, 111, 0.55);
-  --focus-ring: #C2A26F;
+  --bg-page: #111322;
+  --bg-card: #1B1F38;
+  --bg-subtle: #262C4E;
+  --bg-elevated: #232847;
+  --text-primary: #FFFDF7;
+  --text-secondary: #E2E6F5;
+  --text-muted: #C4C8E2;
+  --border-strong: #4A548A;
+  --border-stone: #5B66A3;
+  --border-subtle: #313863;
+  --ink-shadow: #070812;
+
+  --accent: #FF5B3B;
+  --accent-hover: #FF4724;
+  --accent-lip: #B82910;
+  --accent-text: #FF8566;
+  --on-accent: #111322;
+  --accent-soft: #3B1E24;
+
+  --gold: #FFC933;
+  --gold-lip: #BA8B00;
+  --gold-soft: #3B3014;
+  --gold-text: #FFC933;
+  --on-gold: #111322;
+
+  --cobalt: #3B82F6;
+  --cobalt-lip: #1D4ED8;
+  --cobalt-soft: #1B2C56;
+  --cobalt-text: #60A5FA;
+  --on-cobalt: #FFFFFF;
+
+  --emerald: #10B981;
+  --emerald-lip: #047857;
+  --emerald-soft: #123632;
+  --emerald-text: #34D399;
+  --on-emerald: #111322;
+
+  --berry: #EC4899;
+  --berry-lip: #BE185D;
+  --berry-soft: #3F1938;
+  --berry-text: #F472B6;
+  --on-berry: #111322;
+
+  --teal: #14B8A6;
+  --on-teal: #111322;
+
+  --fill-hover-bg: #FFC933;
+  --fill-hover-fg: #111322;
+  --error-text: #FDA4AF;
+  --error-line: #FB7185;
+
+  --slice-coral-bg: #D93218;
+  --slice-coral-fg: #FFFFFF;
+  --slice-gold-bg: #FFB703;
+  --slice-gold-fg: #18181B;
+  --slice-cobalt-bg: #1D4ED8;
+  --slice-cobalt-fg: #FFFFFF;
+  --slice-emerald-bg: #047857;
+  --slice-emerald-fg: #FFFFFF;
+  --slice-berry-bg: #BE185D;
+  --slice-berry-fg: #FFFFFF;
+  --slice-teal-bg: #0F766E;
+  --slice-teal-fg: #FFFFFF;
+  --slice-wildcard-bg: #FFD12A;
+  --slice-wildcard-fg: #18181B;
+
+  --wheel-rim: #090B16;
+  --wheel-rim-accent: #FFC933;
+  --winner-glow: rgba(255, 255, 255, 0.5);
+  --focus-ring: #FFC933;
+  --shadow-card: 0 6px 0 #070812;
+  --shadow-card-lg: 0 8px 0 #070812;
 }
 
 :root {
-  --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-body: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --font-display: "Fredoka", system-ui, -apple-system, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 36px;
-  --radius-sm: 2px;
-  --radius-md: 4px;
+  --radius-sm: 10px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
 }

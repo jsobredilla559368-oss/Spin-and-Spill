@@ -25,6 +25,7 @@ import { PlayStage } from "./components/PlayStage";
 import { RoundCompleteModal } from "./components/RoundCompleteModal";
 import { StatusView } from "./components/StatusView";
 import { GuidedTour, type TourStep } from "./components/GuidedTour";
+import { ConfettiBurst } from "./components/ConfettiBurst";
 
 const STORAGE_KEY = "spin-and-know:v2";
 
@@ -252,12 +253,16 @@ export function App() {
   );
   const [isTourOpen, setIsTourOpen] = useState(false);
   const tourTimerRef = useRef<number | null>(null);
+  const [confetti, setConfetti] = useState<{ key: number; intensity: "win" | "round" }>({
+    key: 0,
+    intensity: "win"
+  });
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute("content", theme === "dark" ? "#121417" : "#F3EEE6");
+      meta.setAttribute("content", theme === "dark" ? "#111322" : "#FFF7E6");
     }
   }, [theme]);
 
@@ -503,6 +508,7 @@ export function App() {
         );
       }
       soundEngine.playWinChime();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
     }
     syncState();
   }, [syncState]);
@@ -515,6 +521,7 @@ export function App() {
     syncState();
     if (res.roundComplete) {
       soundEngine.playRoundComplete();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "round" }));
       setRoundSummary(res);
     }
   };
@@ -875,6 +882,8 @@ export function App() {
         onComplete={handleDismissTour}
         onSkip={handleDismissTour}
       />
+
+      <ConfettiBurst burstKey={confetti.key} intensity={confetti.intensity} />
     </MotionConfig>
   );
 }

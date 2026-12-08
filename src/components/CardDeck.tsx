@@ -12,7 +12,12 @@ import type {
   VoteCounts,
   WildcardKind
 } from "../engine/gameEngine";
-import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, splitIntoLines } from "../motion/presets";
+import {
+  EASE_EDITORIAL,
+  REDUCED_OPACITY_TRANSITION,
+  SPRING_SNAPPY,
+  splitIntoLines
+} from "../motion/presets";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
 
@@ -201,36 +206,11 @@ export function CardDeck({
             key={cardKey}
             id="penalty-card"
             className="card card-prompt card-penalty"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0 }}
-            transition={
-              prefersReducedMotion
-                ? REDUCED_OPACITY_TRANSITION
-                : { duration: 0.8, ease: EASE_EDITORIAL }
-            }
+            transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
-            <svg className="penalty-brass-frame" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <motion.rect
-                x="1"
-                y="1"
-                width="98"
-                height="98"
-                rx="3"
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth="1.5"
-                vectorEffect="non-scaling-stroke"
-                initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
-                animate={{ pathLength: 1 }}
-                transition={
-                  prefersReducedMotion
-                    ? REDUCED_OPACITY_TRANSITION
-                    : { duration: 0.9, ease: EASE_EDITORIAL }
-                }
-              />
-            </svg>
-
             <p id="penalty-meta" className="prompt-meta">
               {currentPenalty!.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} /{" "}
               {activePlayer ? activePlayer.name : "Group"}
@@ -250,7 +230,7 @@ export function CardDeck({
               <button
                 type="button"
                 id="btn-penalty-done"
-                className="btn btn-primary"
+                className="btn btn-gold"
                 onClick={onPenaltyDone}
               >
                 <span className="btn-label">
@@ -275,24 +255,20 @@ export function CardDeck({
           <motion.article
             key={cardKey}
             id="tod-choice-card"
-            className="card card-prompt"
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            className="card card-prompt card-tod-choice"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-            transition={
-              prefersReducedMotion
-                ? REDUCED_OPACITY_TRANSITION
-                : { duration: 0.85, ease: EASE_EDITORIAL }
-            }
+            transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
             <p className="prompt-meta">Truth or Dare / Live pair</p>
 
             <div className="tod-pair-strip" aria-label="Selected pair">
-              <div className="tod-pair-role">
+              <div className="tod-pair-role is-asker-box">
                 <span className="small-caps-label">Asker (inner ring)</span>
                 <span className="tod-pair-name">{activeAsker!.name}</span>
               </div>
-              <div className="tod-pair-role">
+              <div className="tod-pair-role is-answerer-box">
                 <span className="small-caps-label">Answerer (outer ring)</span>
                 <span className="tod-pair-name">{activePlayer!.name}</span>
               </div>
@@ -309,7 +285,7 @@ export function CardDeck({
               <button
                 type="button"
                 id="btn-pick-truth"
-                className="btn btn-primary"
+                className="btn btn-cobalt"
                 onClick={() => onChooseTruthOrDare("truth")}
               >
                 <span className="btn-label">Truth</span>
@@ -317,7 +293,7 @@ export function CardDeck({
               <button
                 type="button"
                 id="btn-pick-dare"
-                className="btn btn-secondary"
+                className="btn btn-primary"
                 onClick={() => onChooseTruthOrDare("dare")}
               >
                 <span className="btn-label">Dare</span>
@@ -328,15 +304,12 @@ export function CardDeck({
           <motion.article
             key={cardKey}
             id="tod-active-card"
-            className="card card-prompt"
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            className="card card-prompt card-tod-active"
+            data-tod={truthOrDareChoice}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-            transition={
-              prefersReducedMotion
-                ? REDUCED_OPACITY_TRANSITION
-                : { duration: 0.85, ease: EASE_EDITORIAL }
-            }
+            transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
             {funModes.timer ? (
               <TimerRing durationSeconds={funModes.timerSeconds} resetKey={cardKey} />
@@ -347,11 +320,11 @@ export function CardDeck({
             </p>
 
             <div className="tod-pair-strip" aria-label="Active pair">
-              <div className="tod-pair-role">
+              <div className="tod-pair-role is-asker-box">
                 <span className="small-caps-label">Asker</span>
                 <span className="tod-pair-name">{activeAsker!.name}</span>
               </div>
-              <div className="tod-pair-role">
+              <div className="tod-pair-role is-answerer-box">
                 <span className="small-caps-label">Answerer</span>
                 <span className="tod-pair-name">{activePlayer!.name}</span>
               </div>
@@ -374,7 +347,7 @@ export function CardDeck({
               <button
                 type="button"
                 id="btn-tod-done"
-                className="btn btn-primary"
+                className={truthOrDareChoice === "truth" ? "btn btn-cobalt" : "btn btn-primary"}
                 onClick={() => onTruthOrDareCompleted(truthOrDareChoice!)}
               >
                 <span className="btn-label">
@@ -384,7 +357,7 @@ export function CardDeck({
               <button
                 type="button"
                 id="btn-tod-refuse"
-                className="btn btn-secondary"
+                className="btn btn-gold"
                 onClick={onCantAnswer}
               >
                 <span className="btn-label">
@@ -410,14 +383,10 @@ export function CardDeck({
             key={cardKey}
             id="challenge-card"
             className="card card-prompt card-challenge"
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-            transition={
-              prefersReducedMotion
-                ? REDUCED_OPACITY_TRANSITION
-                : { duration: 0.9, ease: EASE_EDITORIAL }
-            }
+            transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
             {funModes.timer ? (
               <TimerRing durationSeconds={funModes.timerSeconds} resetKey={cardKey} />
@@ -481,14 +450,11 @@ export function CardDeck({
             key={cardKey}
             id="question-card"
             className="card card-prompt"
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            data-level={currentQuestion!.level}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-            transition={
-              prefersReducedMotion
-                ? REDUCED_OPACITY_TRANSITION
-                : { duration: 0.9, ease: EASE_EDITORIAL }
-            }
+            transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
             {funModes.timer ? (
               <TimerRing durationSeconds={funModes.timerSeconds} resetKey={cardKey} />

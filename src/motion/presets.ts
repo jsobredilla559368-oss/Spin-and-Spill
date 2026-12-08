@@ -1,4 +1,17 @@
 export const EASE_EDITORIAL: [number, number, number, number] = [0.22, 1, 0.36, 1];
+export const EASE_BOUNCE: [number, number, number, number] = [0.34, 1.56, 0.64, 1];
+
+export const SPRING_SNAPPY = {
+  type: "spring" as const,
+  stiffness: 380,
+  damping: 24
+};
+
+export const SPRING_BOUNCY = {
+  type: "spring" as const,
+  stiffness: 320,
+  damping: 18
+};
 
 export const REDUCED_OPACITY_TRANSITION = {
   duration: 0.15,
@@ -7,7 +20,7 @@ export const REDUCED_OPACITY_TRANSITION = {
 
 /**
  * Splits a question prompt into 2 to 4 balanced visual lines on word boundaries
- * so the question card can reveal text cleanly line by line (300ms apart).
+ * so the question card can reveal text cleanly line by line.
  */
 export function splitIntoLines(text: string, maxCharsPerLine = 36): string[] {
   const words = text.trim().split(/\s+/);
@@ -26,7 +39,6 @@ export function splitIntoLines(text: string, maxCharsPerLine = 36): string[] {
   }
   if (current) lines.push(current);
 
-  // Avoid an orphan 1-word final line when preceding line has slack
   if (lines.length >= 2) {
     const lastWords = lines[lines.length - 1].split(" ");
     const prevWords = lines[lines.length - 2].split(" ");

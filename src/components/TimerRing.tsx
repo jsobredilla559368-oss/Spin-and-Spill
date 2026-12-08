@@ -30,6 +30,8 @@ export function TimerRing({ durationSeconds, resetKey }: TimerRingProps) {
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progress);
   const isExpired = secondsLeft === 0;
+  const ringStroke =
+    secondsLeft <= 5 ? "var(--accent)" : secondsLeft <= 10 ? "var(--gold)" : "var(--cobalt)";
 
   return (
     <div className="timer-bar" aria-label="Question countdown timer">
@@ -37,31 +39,31 @@ export function TimerRing({ durationSeconds, resetKey }: TimerRingProps) {
         {!prefersReducedMotion ? (
           <motion.svg
             className="timer-ring-svg"
-            width="46"
-            height="46"
+            width="48"
+            height="48"
             viewBox="0 0 46 46"
             fill="none"
             aria-hidden="true"
-            animate={{ opacity: isExpired ? 0.45 : 1 }}
-            transition={{ duration: 0.7, ease: EASE_EDITORIAL }}
+            animate={{ opacity: isExpired ? 0.55 : 1 }}
+            transition={{ duration: 0.4, ease: EASE_EDITORIAL }}
           >
             <circle
               cx="23"
               cy="23"
               r={radius}
               stroke="var(--border-subtle)"
-              strokeWidth="2"
+              strokeWidth="4"
             />
             <motion.circle
               cx="23"
               cy="23"
               r={radius}
-              stroke="var(--accent)"
-              strokeWidth="2"
+              stroke={ringStroke}
+              strokeWidth="4"
               strokeLinecap="round"
               strokeDasharray={circumference}
               animate={{ strokeDashoffset: dashOffset }}
-              transition={{ duration: 0.9, ease: "linear" }}
+              transition={{ duration: 0.85, ease: "linear" }}
               transform="rotate(-90 23 23)"
             />
           </motion.svg>

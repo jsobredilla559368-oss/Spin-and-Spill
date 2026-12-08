@@ -14,7 +14,7 @@ import type {
   WheelSlice,
   WildcardKind
 } from "../engine/gameEngine";
-import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
+import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { CardDeck } from "./CardDeck";
 import { RoundRail } from "./RoundRail";
 import { SpinWheel } from "./SpinWheel";
@@ -129,9 +129,9 @@ export function PlayStage({
           transition: REDUCED_OPACITY_TRANSITION
         }
       : {
-          initial: { opacity: 0, y: 16 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.85, delay: delaySec, ease: EASE_EDITORIAL }
+          initial: { opacity: 0, y: 14, scale: 0.98 },
+          animate: { opacity: 1, y: 0, scale: 1 },
+          transition: { ...SPRING_SNAPPY, delay: delaySec }
         };
 
   return (
@@ -260,32 +260,11 @@ export function PlayStage({
                     key={item.level}
                     type="button"
                     className="level-tab"
+                    data-level={item.level}
                     aria-pressed={item.active}
                     disabled={isSpinning}
                     onClick={() => onSelectLevel(item.level)}
                   >
-                    {item.active ? (
-                      <svg className="level-brass-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                        <motion.rect
-                          x="1"
-                          y="1"
-                          width="98"
-                          height="98"
-                          rx="2"
-                          fill="none"
-                          stroke="var(--accent)"
-                          strokeWidth="2"
-                          vectorEffect="non-scaling-stroke"
-                          initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={
-                            prefersReducedMotion
-                              ? REDUCED_OPACITY_TRANSITION
-                              : { duration: 0.6, ease: EASE_EDITORIAL }
-                          }
-                        />
-                      </svg>
-                    ) : null}
                     <span className="level-tab-title">{item.level}</span>
                     <span className="level-tab-count">{item.remaining} left</span>
                   </button>

@@ -34,23 +34,18 @@ export function TopBar({
         <div className="brand">
           <svg
             className="brand-mark"
-            width="28"
-            height="28"
+            width="32"
+            height="32"
             viewBox="0 0 28 28"
             fill="none"
             aria-hidden="true"
           >
-            <circle
-              cx="14"
-              cy="14"
-              r="12.5"
-              fill="var(--bg-card)"
-              stroke="var(--border-stone)"
-              strokeWidth="1.5"
-            />
-            <path d="M14 14 L14 2 A12 12 0 0 1 25.4 10.3 Z" fill="var(--accent)" />
-            <path d="M14 14 L25.4 10.3 A12 12 0 0 1 19 24.9 Z" fill="var(--slice-stone-bg)" />
-            <circle cx="14" cy="14" r="2.5" fill="var(--text-primary)" />
+            <circle cx="14" cy="14" r="12.5" fill="#FFF7E6" stroke="#18181B" strokeWidth="2" />
+            <path d="M14 14 L14 2 A12 12 0 0 1 26 14 Z" fill="#D93218" />
+            <path d="M14 14 L26 14 A12 12 0 0 1 14 26 Z" fill="#FFB703" />
+            <path d="M14 14 L14 26 A12 12 0 0 1 2 14 Z" fill="#1D4ED8" />
+            <path d="M14 14 L2 14 A12 12 0 0 1 14 2 Z" fill="#047857" />
+            <circle cx="14" cy="14" r="3.4" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.6" />
           </svg>
           <span className="brand-wordmark" translate="no">
             Spin &amp; Know

@@ -31,28 +31,28 @@ class SoundEngine {
   }
 
   /**
-   * Short wooden peg tick as a wheel divider passes the pointer.
+   * Snappy wooden-arcade peg tick as a wheel divider passes the pointer.
    */
   playPegTick(): void {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (now - this.lastTickAt < 0.025) return;
+    if (now - this.lastTickAt < 0.024) return;
     this.lastTickAt = now;
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(190, now + 0.024);
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.024);
 
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+    gain.gain.setValueAtTime(0.095, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.028);
+    osc.stop(now + 0.03);
   }
 
   /**
@@ -88,48 +88,48 @@ class SoundEngine {
   }
 
   /**
-   * Warm two-note marimba chime when the wheel selects a player.
+   * Upbeat rising four-note game-show arpeggio when the wheel selects a winner.
    */
   playWinChime(): void {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25];
+    const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, idx) => {
-      const start = now + idx * 0.085;
+      const start = now + idx * 0.065;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
+      osc.type = idx === notes.length - 1 ? "triangle" : "sine";
       osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.09, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+      gain.gain.setValueAtTime(0.095, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.26);
+      osc.stop(start + 0.3);
     });
   }
 
   /**
-   * Warm three-note tabletop chord when a round completes.
+   * Celebratory tabletop fanfare chord when a round completes.
    */
   playRoundComplete(): void {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const notes = [440, 554.37, 659.25];
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
     notes.forEach((freq, idx) => {
-      const start = now + idx * 0.09;
+      const start = now + idx * 0.075;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
+      osc.type = "triangle";
       osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.075, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+      gain.gain.setValueAtTime(0.085, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.38);
+      osc.stop(start + 0.44);
     });
   }
 }

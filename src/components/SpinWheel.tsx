@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { type SliceColorKey, type WheelSlice } from "../engine/gameEngine";
 import { soundEngine } from "../audio/soundEngine";
@@ -26,22 +26,34 @@ interface SpinWheelProps {
   onInnerSpinComplete?: () => void;
 }
 
-const SLICE_STYLE_MAP: Record<SliceColorKey, { fill: string; text: string }> = {
-  ivory: {
-    fill: "var(--slice-ivory-bg)",
-    text: "var(--slice-ivory-fg)"
+export const SLICE_STYLE_MAP: Record<SliceColorKey, { fill: string; text: string }> = {
+  coral: {
+    fill: "var(--slice-coral-bg)",
+    text: "var(--slice-coral-fg)"
   },
-  stone: {
-    fill: "var(--slice-stone-bg)",
-    text: "var(--slice-stone-fg)"
+  gold: {
+    fill: "var(--slice-gold-bg)",
+    text: "var(--slice-gold-fg)"
   },
-  charcoal: {
-    fill: "var(--slice-charcoal-bg)",
-    text: "var(--slice-charcoal-fg)"
+  cobalt: {
+    fill: "var(--slice-cobalt-bg)",
+    text: "var(--slice-cobalt-fg)"
   },
-  "brass-tint": {
-    fill: "var(--slice-brass-bg)",
-    text: "var(--slice-brass-fg)"
+  emerald: {
+    fill: "var(--slice-emerald-bg)",
+    text: "var(--slice-emerald-fg)"
+  },
+  berry: {
+    fill: "var(--slice-berry-bg)",
+    text: "var(--slice-berry-fg)"
+  },
+  teal: {
+    fill: "var(--slice-teal-bg)",
+    text: "var(--slice-teal-fg)"
+  },
+  "wildcard-gold": {
+    fill: "var(--slice-wildcard-bg)",
+    text: "var(--slice-wildcard-fg)"
   }
 };
 
@@ -121,6 +133,11 @@ function truncateLabel(name: string, maxLen: number): string {
   return `${name.slice(0, Math.max(3, maxLen - 1))}…`;
 }
 
+const MARQUEE_BULBS = Array.from({ length: 16 }, (_, idx) => {
+  const pos = polarToCartesian(180, 180, 165, idx * (360 / 16));
+  return { idx, x: pos.x, y: pos.y };
+});
+
 export function SpinWheel({
   slices,
   playerCount,
@@ -143,9 +160,10 @@ export function SpinWheel({
   onInnerSpinComplete
 }: SpinWheelProps) {
   const prefersReducedMotion = useReducedMotion();
+  const sheenId = useId();
   const rotation = useMotionValue(targetRotation);
   const innerRotation = useMotionValue(innerTargetRotation);
-  const pointerAngle = useSpring(0, { stiffness: 460, damping: 24 });
+  const pointerAngle = useSpring(0, { stiffness: 520, damping: 20 });
 
   const onCompleteRef = useRef(onSpinComplete);
   onCompleteRef.current = onSpinComplete;
@@ -169,7 +187,7 @@ export function SpinWheel({
       const pegIndex = Math.floor(norm / sliceAngle);
       if (pegIndex !== lastPegRef.current) {
         lastPegRef.current = pegIndex;
-        pointerAngle.set(-14);
+        pointerAngle.set(-22);
         soundEngine.playPegTick();
         if (pointerResetTimer.current !== null) {
           window.clearTimeout(pointerResetTimer.current);
@@ -245,7 +263,7 @@ export function SpinWheel({
     if (slices.length === 0) return [];
     const cx = 180;
     const cy = 180;
-    const r = dualRing ? 154 : 152;
+    const r = 154;
     const innerR = 100;
     const sliceAngle = 360 / slices.length;
     const maxChars = dualRing
@@ -346,49 +364,91 @@ export function SpinWheel({
           style={{ rotate: pointerAngle }}
           aria-hidden="true"
         >
-          <svg width="32" height="40" viewBox="0 0 32 40" fill="none">
+          <svg width="36" height="44" viewBox="0 0 36 44" fill="none">
             <path
-              d="M16 37 L4 7 C3.4 5.2 4.7 3 6.8 3 L25.2 3 C27.3 3 28.6 5.2 28 7 Z"
-              fill={brassPointer ? "var(--accent)" : "var(--bg-subtle)"}
-              stroke="var(--text-primary)"
-              strokeWidth="1.5"
+              d="M18 41 L4 9 C3 6.2 5.1 3 8.2 3 L27.8 3 C30.9 3 33 6.2 32 9 Z"
+              fill={brassPointer ? "var(--accent)" : "var(--gold)"}
+              stroke="#18181B"
+              strokeWidth="2.6"
               strokeLinejoin="round"
             />
-            <circle cx="16" cy="9" r="2.2" fill="var(--text-primary)" />
+            <circle cx="18" cy="11" r="3.4" fill="#FFD12A" stroke="#18181B" strokeWidth="1.6" />
           </svg>
         </motion.div>
 
         <svg className="wheel-brass-ring" viewBox="0 0 360 360" fill="none" aria-hidden="true">
-          <motion.circle
+          <defs>
+            <radialGradient id={sheenId} cx="35%" cy="25%" r="70%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+              <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.04" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0.12" />
+            </radialGradient>
+          </defs>
+
+          <circle
             cx="180"
             cy="180"
-            r="164"
-            stroke="var(--accent)"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            transform="rotate(-90 180 180)"
-            initial={prefersReducedMotion ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.4 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={
-              prefersReducedMotion
-                ? { duration: 0.15 }
-                : { duration: 1.1, ease: EASE_EDITORIAL }
-            }
+            r="165"
+            stroke="var(--wheel-rim)"
+            strokeWidth="14"
           />
+          <circle
+            cx="180"
+            cy="180"
+            r="156.5"
+            stroke="var(--wheel-rim-accent)"
+            strokeWidth="2.5"
+          />
+
+          {MARQUEE_BULBS.map(b => (
+            <circle
+              key={`bulb-${b.idx}`}
+              cx={b.x.toFixed(2)}
+              cy={b.y.toFixed(2)}
+              r="3.2"
+              className={
+                isSpinning && !prefersReducedMotion
+                  ? "wheel-bulb is-chasing"
+                  : b.idx % 2 === 0
+                    ? "wheel-bulb is-gold"
+                    : "wheel-bulb is-cream"
+              }
+              style={
+                isSpinning && !prefersReducedMotion
+                  ? { animationDelay: `${(b.idx % 4) * 0.13}s` }
+                  : undefined
+              }
+            />
+          ))}
+
+          <circle
+            cx="180"
+            cy="180"
+            r="154"
+            fill={`url(#${sheenId})`}
+          />
+
           {dualRing ? (
             <>
               <circle
                 cx="180"
                 cy="180"
                 r="98.5"
-                stroke="var(--accent)"
-                strokeWidth="1.5"
+                stroke="var(--wheel-rim)"
+                strokeWidth="6.5"
+              />
+              <circle
+                cx="180"
+                cy="180"
+                r="98.5"
+                stroke="var(--gold)"
+                strokeWidth="2.2"
               />
               <path
-                d="M180 107 L174 94 L186 94 Z"
-                fill="var(--accent)"
-                stroke="var(--text-primary)"
-                strokeWidth="1.2"
+                d="M180 110 L172 93 L188 93 Z"
+                fill="var(--cobalt)"
+                stroke="#18181B"
+                strokeWidth="2"
                 strokeLinejoin="round"
               />
             </>
@@ -403,9 +463,9 @@ export function SpinWheel({
                   cx="180"
                   cy="180"
                   r="95"
-                  fill="var(--bg-card)"
-                  stroke="var(--border-stone)"
-                  strokeWidth="1"
+                  fill="var(--bg-subtle)"
+                  stroke="var(--wheel-rim)"
+                  strokeWidth="2"
                 />
               ) : innerSlices.length === 1 ? (
                 <>
@@ -413,16 +473,16 @@ export function SpinWheel({
                     cx="180"
                     cy="180"
                     r="95"
-                    fill="var(--slice-ivory-bg)"
-                    stroke="var(--border-stone)"
-                    strokeWidth="1"
+                    fill="var(--slice-cobalt-bg)"
+                    stroke="var(--wheel-rim)"
+                    strokeWidth="2"
                   />
                   <text
                     x="180"
                     y="113"
-                    fill="var(--slice-ivory-fg)"
+                    fill="var(--slice-cobalt-fg)"
                     fontFamily="var(--font-display)"
-                    fontWeight="600"
+                    fontWeight="700"
                     fontSize="14"
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -436,8 +496,8 @@ export function SpinWheel({
                     <path
                       d={s.path}
                       fill={s.style.fill}
-                      stroke={s.isActive ? "var(--accent)" : "var(--border-stone)"}
-                      strokeWidth={s.isActive ? "1.8" : "1"}
+                      stroke="var(--wheel-rim)"
+                      strokeWidth={s.isActive ? "2.6" : "1.8"}
                       strokeLinejoin="round"
                     />
                     {s.isWinningGlow && !prefersReducedMotion ? (
@@ -445,7 +505,7 @@ export function SpinWheel({
                         d={s.path}
                         fill="var(--winner-glow)"
                         initial={{ opacity: 0 }}
-                        animate={{ opacity: [0, 0.72, 0.25, 0] }}
+                        animate={{ opacity: [0, 0.85, 0.25, 0] }}
                         transition={{ duration: 1.0, ease: EASE_EDITORIAL }}
                       />
                     ) : null}
@@ -454,7 +514,7 @@ export function SpinWheel({
                       y={s.labelPos.y.toFixed(2)}
                       fill={s.style.text}
                       fontFamily="var(--font-display)"
-                      fontWeight="600"
+                      fontWeight="700"
                       fontSize={s.fontSize}
                       textAnchor="middle"
                       dominantBaseline="central"
@@ -471,49 +531,40 @@ export function SpinWheel({
 
         <motion.div className="wheel-rotor-wrap" style={{ rotate: rotation }}>
           <svg className="wheel-svg" viewBox="0 0 360 360" role="img" aria-label={ariaLabel}>
-            <circle
-              cx="180"
-              cy="180"
-              r="156"
-              fill="none"
-              stroke="var(--border-stone)"
-              strokeWidth="1"
-            />
-
             {slices.length === 0 ? (
               <circle
                 cx="180"
                 cy="180"
-                r={dualRing ? 154 : 152}
+                r="154"
                 fill="var(--bg-subtle)"
-                stroke="var(--border-stone)"
-                strokeWidth="1"
+                stroke="var(--wheel-rim)"
+                strokeWidth="2"
               />
             ) : slices.length === 1 ? (
               <>
                 {dualRing ? (
                   <path
                     d={describeRingSlice(180, 180, 100, 154, 0, 359.9)}
-                    fill="var(--slice-stone-bg)"
-                    stroke="var(--border-stone)"
-                    strokeWidth="1"
+                    fill="var(--slice-coral-bg)"
+                    stroke="var(--wheel-rim)"
+                    strokeWidth="2"
                   />
                 ) : (
                   <circle
                     cx="180"
                     cy="180"
-                    r="152"
-                    fill="var(--slice-stone-bg)"
-                    stroke="var(--border-stone)"
-                    strokeWidth="1"
+                    r="154"
+                    fill="var(--slice-coral-bg)"
+                    stroke="var(--wheel-rim)"
+                    strokeWidth="2"
                   />
                 )}
                 <text
                   x="180"
                   y={dualRing ? "54" : "96"}
-                  fill="var(--slice-stone-fg)"
+                  fill="var(--slice-coral-fg)"
                   fontFamily="var(--font-display)"
-                  fontWeight="600"
+                  fontWeight="700"
                   fontSize={dualRing ? "15" : "18"}
                   textAnchor="middle"
                   dominantBaseline="central"
@@ -528,8 +579,8 @@ export function SpinWheel({
                     <path
                       d={s.path}
                       fill={s.style.fill}
-                      stroke={s.slice.kind === "wildcard" ? "var(--accent)" : "var(--border-stone)"}
-                      strokeWidth={s.isActive || s.slice.kind === "wildcard" ? "1.8" : "1"}
+                      stroke="var(--wheel-rim)"
+                      strokeWidth={s.isActive || s.slice.kind === "wildcard" ? "2.6" : "2"}
                       strokeLinejoin="round"
                     />
                     {s.isWinningGlow && !prefersReducedMotion ? (
@@ -537,7 +588,7 @@ export function SpinWheel({
                         d={s.path}
                         fill="var(--winner-glow)"
                         initial={{ opacity: 0 }}
-                        animate={{ opacity: [0, 0.72, 0.25, 0] }}
+                        animate={{ opacity: [0, 0.85, 0.25, 0] }}
                         transition={{ duration: 1.0, ease: EASE_EDITORIAL }}
                       />
                     ) : null}
@@ -545,11 +596,9 @@ export function SpinWheel({
                       x={s.labelPos.x.toFixed(2)}
                       y={s.labelPos.y.toFixed(2)}
                       fill={s.style.text}
-                      fontFamily={
-                        s.slice.kind === "wildcard" ? "var(--font-body)" : "var(--font-display)"
-                      }
-                      fontWeight={s.slice.kind === "wildcard" ? "500" : "600"}
-                      fontSize={s.slice.kind === "wildcard" ? Math.max(11, s.fontSize - 2) : s.fontSize}
+                      fontFamily="var(--font-display)"
+                      fontWeight="700"
+                      fontSize={s.slice.kind === "wildcard" ? Math.max(11, s.fontSize - 1.5) : s.fontSize}
                       textAnchor="middle"
                       dominantBaseline="central"
                       transform={`rotate(${s.textRot.toFixed(2)} ${s.labelPos.x.toFixed(2)} ${s.labelPos.y.toFixed(2)})`}
@@ -564,10 +613,10 @@ export function SpinWheel({
                     key={`peg-${s.slice.id}`}
                     cx={s.pegPos.x.toFixed(2)}
                     cy={s.pegPos.y.toFixed(2)}
-                    r="3.2"
-                    fill="var(--bg-card)"
-                    stroke="var(--accent)"
-                    strokeWidth="1.2"
+                    r="3.8"
+                    fill="#FFFFFF"
+                    stroke="#18181B"
+                    strokeWidth="1.6"
                   />
                 ))}
               </>
@@ -593,7 +642,10 @@ export function SpinWheel({
       </div>
 
       {dualRing ? (
-        <p className="wheel-ring-legend">Outer ring: Answers · Inner ring: Asks</p>
+        <div className="wheel-ring-legend" aria-label="Twin wheel ring guide">
+          <span className="legend-pill is-answer">Outer: Answers</span>
+          <span className="legend-pill is-ask">Inner: Asks</span>
+        </div>
       ) : null}
     </div>
   );

@@ -1,60 +1,66 @@
-# Spin & Know: Editorial Design Direction
+# Spin & Know: Pop-Arcade Tabletop Design Direction
 
 ## Design Read
-Reading this as an architectural, slow-choreographed party-game web app for friends playing together on phones and laptops, in a quiet gallery-grade editorial style, dial `ENERGY 2 / RHYTHM 2 / MOTION 3`.
+Reading this as an energetic, tactile, game-show-inspired tabletop party app for friends gathered around phones and laptops, in a bold **Pop-Arcade Tabletop** style, dial `ENERGY 4 / RHYTHM 3 / MOTION 4`.
 
 ## Stack & Justification
-React 19, TypeScript, and Framer Motion deliver 60fps GPU-composited slow deceleration wheel physics, SVG self-drawing brass hairlines, and staggered line-by-line typography reveals inside a self-contained offline build.
+React 19, TypeScript, and Framer Motion deliver 60fps spring-physics card pops, counter-rotating dual-ring carnival wheel deceleration, rim marquee chase lights while spinning, and a zero-dependency `<canvas>` celebratory confetti burst inside a fast static Vite bundle.
 
 ## Identity, Dials & Motif
-- **Identity and name:** Spin & Know (editorial wordmark in Cormorant Garamond 500/600 paired with a thin geometric tonal circle-and-brass-line emblem).
-- **Personality and mood:** Warm, poised, and deliberate, like an architectural linen-bound conversation deck on a quiet living-room table. Zero saturated colors, zero neon, zero snap transitions.
+- **Identity and name:** Spin & Know (bold rounded display wordmark in `Fredoka` 600/700 paired with a 4-wedge Coral/Gold/Cobalt/Emerald carnival wheel mark).
+- **Personality and mood:** Warm, electric, tactile, and joyful, like opening a beloved modern indie board-game box on game night. Bold ink borders, physical 3D pressable buttons, rich non-muddy colors, zero generic blue-purple AI gradients, zero decorative emoji.
 - **Dials:**
-  - `ENERGY: 2` (composed editorial restraint with large display contrast and unhurried breathing room)
-  - `RHYTHM: 2` (consistent gallery layout across Setup and Play, alternating open type and hairline-framed stages)
-  - `MOTION: 3` (slow, deliberate choreography on `cubic-bezier(0.22, 1, 0.36, 1)`: 800-1000ms staggered load, 450ms floating labels, 600ms drawing brass underlines, 700ms button fill sweeps, 6.5s wheel spin with 1s winner glow, 900ms question card rise + 300ms line-by-line reveal, 800ms penalty box with drawing brass border; simplified to 150ms opacity transitions under `prefers-reduced-motion`)
-- **Identity motif:** A single thin brass line that draws itself (under inputs, around the wheel, under titles, around the active level and penalty box).
+  - `ENERGY: 4` (vibrant multi-hue carnival wheel, distinct category color coding, celebratory confetti bursts on win and round completion)
+  - `RHYTHM: 3` (asymmetric hero wheel stage paired with tactile card decks, distinct card silhouettes per prompt type: Question, Challenge, Truth/Dare pair, Vote, Forfeit)
+  - `MOTION: 4` (snappy spring choreography `stiffness: 380, damping: 24` and overshoot bounce `cubic-bezier(0.34, 1.56, 0.64, 1)` on buttons/cards, 6.5s wheel spin with 16 chasing rim bulbs ONLY during active spins, `<canvas>` confetti bursts on win/round complete; simplified cleanly to 150ms opacity transitions with zero confetti under `prefers-reduced-motion`)
+- **Identity motif:** Crisp `2.5px` midnight-ink framing paired with solid `0 5px 0` tactile offset shadows that physically compress (`translateY(3px)`) on press.
 
-## Verified Color Palette (WCAG AA Checked, Zero Saturated Hues)
+## Verified Color Palette (WCAG AA Checked)
 
-### Light Mode
+### Light Mode ("Sunlit Game-Show Studio")
 | Token | Hex | Role | Contrast Check |
 |---|---|---|---|
-| `--bg-page` | `#F3EEE6` | Ivory ground | Base ground |
-| `--bg-card` | `#FAF7F2` | Elevated Ivory surface | `15.60:1` with Charcoal |
-| `--bg-subtle` | `#E7E1D7` | Tonal Ivory-Stone surface | `12.60:1` with Charcoal |
-| `--text-primary` | `#1A1C20` | Charcoal primary text & wheel lines | `14.77:1` on Ivory |
-| `--text-muted` | `#5F5B53` | Darkened Stone for small readable text (`#8C877D` reserved for hairlines/borders) | `5.85:1` on Ivory, `6.37:1` on Card |
-| `--border-strong` | `#1A1C20` | Charcoal hairline outlines | `14.77:1` on Ivory |
-| `--border-stone` | `#8C877D` | Stone structural hairlines & resting rules | Divider / border |
-| `--accent` | `#A98A5A` | Brass accent (drawing lines, pointer, active level border, Charcoal text fills) | `5.26:1` with Charcoal text |
-| `--accent-text` | `#775E36` | Darkened Brass for small labels on Ivory | `5.29:1` on Ivory, `5.71:1` on Card |
-| `--error-text` | `#6B3E2E` | Muted warm umber for inline error copy | `7.60:1` on Ivory |
+| `--bg-page` | `#FFF7E6` | Warm Buttercream stage ground | Base ground |
+| `--bg-card` | `#FFFFFF` | Crisp game-card surface | `17.40:1` with Ink |
+| `--bg-subtle` | `#FDECC8` | Warm Honey-Cream inset surface | `14.80:1` with Ink |
+| `--text-primary` | `#18181B` | Deep Midnight Ink text & card outlines | `16.62:1` on Buttercream |
+| `--text-muted` | `#4A495A` | Slate Ink for captions & hints | `8.24:1` on Buttercream, `8.78:1` on White |
+| `--accent` | `#D93218` | Electric Vermilion Coral primary CTA & Dare fill | `4.75:1` with `#FFFFFF` |
+| `--accent-text` | `#C82810` | Deep Coral for small labels on White/Cream | `5.57:1` on White, `5.23:1` on Cream |
+| `--gold` | `#FFB703` | Marigold Trophy Gold (Wildcards, Forfeits, Fun & Silly) | `10.15:1` with `#18181B` |
+| `--cobalt` | `#1D4ED8` | Arcade Cobalt (Question Deck, Truth, Ice Breaker, Asker) | `6.70:1` with `#FFFFFF` |
+| `--emerald` | `#047857` | Mint Emerald (Completed states, Getting Closer) | `5.48:1` with `#FFFFFF` |
+| `--berry` | `#BE185D` | Berry Punch (Deep Dive, Crowd Favorite) | `6.04:1` with `#FFFFFF` |
+| `--teal` | `#0F766E` | Carnival Teal (6th wheel slice) | `5.47:1` with `#FFFFFF` |
 
-### Dark Mode
+### Dark Mode ("Midnight Game-Show Lounge")
 | Token | Hex | Role | Contrast Check |
 |---|---|---|---|
-| `--bg-page` | `#121417` | Graphite ground | Base ground |
-| `--bg-card` | `#1A1D22` | Elevated Graphite surface | `14.63:1` with Ivory |
-| `--bg-subtle` | `#242830` | Tonal Graphite-Slate surface | `12.80:1` with Ivory |
-| `--text-primary` | `#F3EEE6` | Ivory primary text | `15.98:1` on Graphite |
-| `--text-muted` | `#A5A096` | Lightened Stone for small readable text | `7.09:1` on Graphite, `6.49:1` on Card |
-| `--border-strong` | `#F3EEE6` | Ivory focus outlines & active rings | `15.98:1` on Graphite |
-| `--border-stone` | `#8C877D` | Stone structural hairlines | `5.16:1` on Graphite |
-| `--accent` | `#C2A26F` | Brass accent (drawing lines, pointer, active fills with Graphite text) | `7.64:1` with Graphite |
-| `--error-text` | `#D6A594` | Muted warm clay for inline error copy | `8.20:1` on Graphite |
+| `--bg-page` | `#111322` | Deep Royal Midnight stage ground | Base ground |
+| `--bg-card` | `#1B1F38` | Elevated Midnight Stage card | `15.88:1` with Cream |
+| `--bg-subtle` | `#252B4B` | Inset Indigo-Slate surface | `13.20:1` with Cream |
+| `--text-primary` | `#FFFDF7` | Warm Cream primary ink | `18.11:1` on Midnight |
+| `--text-muted` | `#C4C8E2` | Soft Periwinkle-Cream secondary copy | `9.78:1` on Card |
+| `--accent` | `#FF5B3B` | Bright Vermilion Coral primary CTA | `5.08:1` with `#111322` |
+| `--accent-text` | `#FF8566` | Bright Coral label text on Dark cards | `6.77:1` on Card |
+| `--gold` | `#FFC933` | Bright Trophy Gold | `10.51:1` on Card |
+| `--cobalt` | `#38BDF8` | Electric Sky Cobalt text accent | `7.54:1` on Card |
+| `--emerald` | `#34D399` | Electric Mint text accent | `8.40:1` on Card |
 
-### Tonal Wheel Slices (No Rainbow Colors)
-- **Light Mode:** Ivory-Card (`#FAF7F2` / `#1A1C20`, `15.60:1`), Stone-Tint (`#DDD7CE` / `#1A1C20`, `11.93:1`), Charcoal (`#1A1C20` / `#F3EEE6`, `14.77:1`), Brass-Tint (`#DFD2BC` / `#1A1C20`, `11.44:1`).
-- **Dark Mode:** Graphite-Card (`#1E2126` / `#F3EEE6`, `13.80:1`), Stone-Dark (`#373A3F` / `#F3EEE6`, `10.00:1`), Ivory-Warm (`#E7E1D6` / `#121417`, `14.18:1`), Brass-Muted (`#C2A26F` / `#121417`, `7.64:1`).
+### 6-Color Carnival Wheel Slices + Trophy Gold Wildcards
+- **Coral:** `#D93218` / `#FFFFFF` (`4.75:1`)
+- **Gold:** `#FFB703` / `#18181B` (`10.15:1`)
+- **Cobalt:** `#1D4ED8` / `#FFFFFF` (`6.70:1`)
+- **Emerald:** `#047857` / `#FFFFFF` (`5.48:1`)
+- **Berry:** `#BE185D` / `#FFFFFF` (`6.04:1`)
+- **Teal:** `#0F766E` / `#FFFFFF` (`5.47:1`)
+- **Wildcard Gold:** `#FFD12A` / `#18181B` (`12.15:1`)
 
 ## Typography
-- **Display (titles, questions, player names):** `'Cormorant Garamond', Georgia, serif` (weights `500` and `600`, italic `500`), large display scale only with tight tracking and generous line height.
-- **Body and UI (labels, buttons, form fields):** `'Hanken Grotesk', system-ui, sans-serif` (weights `400` and `500`), generous `1.65` line height, modest small-caps UI labels (`all-small-caps`, `0.06em` tracking).
-- Loaded from Google Fonts with `display=swap` and real system fallbacks.
+- **Display (titles, wheel slices, prompt cards, badges):** `'Fredoka', system-ui, sans-serif` (weights `500`, `600`, `700`), bold joyful geometry built for quick living-room legibility.
+- **Body & UI (controls, form inputs, descriptions, counters):** `'Plus Jakarta Sans', system-ui, sans-serif` (weights `400`, `500`, `600`, `700`, `800`), crisp numerals (`tabular-nums`) and energetic micro-labels.
 
 ## Written Visual Decisions (R-31)
-- **Palette & Stone Adjustment (R-01, R-25, R-29):** Un-saturated Ivory/Charcoal/Stone + single Brass accent creates calm tabletop contrast; Stone (`#8C877D`, `3.09:1` on Ivory) is restricted to hairlines while small text uses `#5F5B53` (`5.85:1`) in Light mode and `#A5A096` (`7.09:1`) in Dark mode to pass WCAG AA cleanly.
-- **Typography (R-06):** High-contrast Cormorant Garamond 500/600 brings classic printed salon gravity to prompts and names, paired with Hanken Grotesk 400/500 for legible form fields and modest small-caps labels.
-- **Identity Motif (R-31):** The self-drawing `1px`/`1.5px` Brass line unifies every transition: title hairlines, floating input underlines, level selector perimeters, wheel outer ring, wildcard slice accents, timer ring, challenge top line, and penalty frame.
-- **Motion Spec (`MOTION 3`, R-19):** Unhurried `cubic-bezier(0.22, 1, 0.36, 1)` motion (6.5s wheel deceleration, 700ms hover sweeps, 900ms card rise + 300ms line reveals, 800ms group vote and penalty fades) makes every turn feel intentional, collapsing to 150ms opacity transitions under `prefers-reduced-motion`.
+- **No AI Slop Gradients (R-01):** Uses flat sunlit Buttercream / Midnight Navy grounds with vibrant solid tabletop pigments (Vermilion Coral, Marigold Gold, Arcade Cobalt, Mint Emerald, Berry) instead of purple-blue SaaS gradients or blurry glowing orbs.
+- **Meaningful Color Dots & Stripes (R-31):** Every player chip dot maps directly to that friend's actual wheel slice color; card top bars mark real card categories (Ice Breaker, Getting Closer, Deep Dive, Fun & Silly, Truth, Dare, Forfeit).
+- **Motion With Restraint (R-19):** Wheel rim marquee lights chase ONLY while spinning; confetti fires ONLY on real win and round-complete events; zero endless idle loops.

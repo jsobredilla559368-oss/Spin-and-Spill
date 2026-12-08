@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { VoteCounts } from "../engine/gameEngine";
-import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
+import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 
 interface VoteCardProps {
   speakerLabel: string;
@@ -27,15 +27,11 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
   return (
     <motion.article
       id="vote-card"
-      className="card card-prompt"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      className="card card-prompt card-vote"
+      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0 }}
-      transition={
-        prefersReducedMotion
-          ? REDUCED_OPACITY_TRANSITION
-          : { duration: 0.8, ease: EASE_EDITORIAL }
-      }
+      transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
     >
       <p className="prompt-meta">Group vote / {speakerLabel}</p>
       <h2 className="question-text-static">How did that land?</h2>
@@ -47,7 +43,7 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
         <button
           type="button"
           id="btn-vote-loved"
-          className="btn btn-secondary vote-btn"
+          className="btn btn-berry vote-btn"
           disabled={revealed}
           onClick={() => bump("loved")}
         >
@@ -59,7 +55,7 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
         <button
           type="button"
           id="btn-vote-interesting"
-          className="btn btn-secondary vote-btn"
+          className="btn btn-cobalt vote-btn"
           disabled={revealed}
           onClick={() => bump("interesting")}
         >
@@ -71,7 +67,7 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
         <button
           type="button"
           id="btn-vote-more"
-          className="btn btn-secondary vote-btn"
+          className="btn btn-gold vote-btn"
           disabled={revealed}
           onClick={() => bump("wantMore")}
         >
