@@ -408,7 +408,14 @@ for (let i = 0; i < cbTokenList.length; i++) {
 }
 
 // Validate singSongs
-const VALID_SONG_VIBES = new Set(["Pop Anthems", "Throwbacks", "Disney & Movies", "Karaoke Classics"]);
+const VALID_SONG_VIBES = new Set([
+  "Pop Anthems",
+  "Throwbacks",
+  "Disney & Movies",
+  "Karaoke Classics",
+  "Indie & Alt Pop",
+  "OPM Hits"
+]);
 const YOUTUBE_ID_RX = /^[A-Za-z0-9_-]{11}$/;
 const seenSongIds = new Set();
 const seenSongNorm = new Map();
@@ -459,8 +466,8 @@ for (let i = 0; i < singSongs.length; i++) {
   }
 }
 
-if (singSongs.length < 48) {
-  errors.push(`Total singSongs ${singSongs.length} is below expected 48.`);
+if (singSongs.length < 100) {
+  errors.push(`Total singSongs ${singSongs.length} is below expected 100.`);
 }
 for (const vibe of VALID_SONG_VIBES) {
   if ((songVibeCounts[vibe] || 0) < 10) {

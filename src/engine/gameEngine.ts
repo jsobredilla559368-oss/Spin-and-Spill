@@ -13,7 +13,9 @@ export const SING_VIBES = [
   "Pop Anthems",
   "Throwbacks",
   "Disney & Movies",
-  "Karaoke Classics"
+  "Karaoke Classics",
+  "Indie & Alt Pop",
+  "OPM Hits"
 ] as const;
 
 export const MAX_CUSTOM_SONGS = 30;

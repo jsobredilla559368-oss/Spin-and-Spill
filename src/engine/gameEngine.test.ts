@@ -666,6 +666,11 @@ describe("Spin & Know gameEngine", () => {
     engine.addPlayer("Leo", "Male");
     engine.addPlayer("Sam", "Non-binary");
     expect(engine.setGameMode("sing-with-a-twist")).toBe(true);
+    expect(engine.getSnapshot().activeSongPoolCount).toBe(104); // 64 original + 20 Indie & Alt Pop + 20 OPM Hits
+    expect(engine.setSingVibe("Indie & Alt Pop")).toBe(true);
+    expect(engine.getSnapshot().activeSongPoolCount).toBe(20);
+    expect(engine.setSingVibe("OPM Hits")).toBe(true);
+    expect(engine.getSnapshot().activeSongPoolCount).toBe(20);
     expect(engine.setSingVibe("Pop Anthems")).toBe(true);
 
     // Custom song validation, add, duplicate rejection, and pool count

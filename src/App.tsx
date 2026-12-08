@@ -379,7 +379,7 @@ const SETUP_SING_TOUR_STEPS: readonly TourStep[] = [
     selector: "#sing-setup-card",
     label: "Sing with a Twist",
     title: "Filter vibes & add custom songs",
-    body: "Pick All Vibes or a single era/vibe (64 hits with embedded YouTube karaoke lyrics), and add custom songs with optional YouTube links right into Reel 1."
+    body: "Pick All Vibes or a single era/vibe (104 hits including Indie & Alt Pop and OPM Hits with embedded YouTube karaoke lyrics), and add custom songs with optional YouTube links right into Reel 1."
   },
   {
     id: "setup-sing-fun-modes",
@@ -1601,7 +1601,7 @@ export function App() {
                   Spin &amp; Know
                 </p>
                 <p className="footer-note">
-                  500 clean questions, 64 sing-along songs, 40 vocal twists, 32 King dares, 32
+                  500 clean questions, 104 sing-along songs, 40 vocal twists, 32 King dares, 32
                   Carrot bluffs, 24 challenges, 48 forfeits.
                 </p>
               </div>
