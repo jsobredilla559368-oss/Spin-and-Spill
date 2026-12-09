@@ -7,6 +7,7 @@ import type {
   VoteCounts
 } from "../engine/gameEngine";
 import { REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
+import { PenaltyBadges } from "./PenaltyBadges";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
 
@@ -187,13 +188,20 @@ export function KingsGameStage({
           <motion.article
             key={cardKey}
             id="penalty-card"
-            className="card card-prompt card-penalty"
+            className={
+              currentPenalty.tier === "doom"
+                ? "card card-prompt card-penalty is-doom-grade"
+                : "card card-prompt card-penalty"
+            }
             {...enterMotion}
           >
-            <p id="penalty-meta" className="prompt-meta">
-              {currentPenalty.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} /{" "}
-              {subjectNames}
-            </p>
+            <div className="penalty-card-head">
+              <p id="penalty-meta" className="prompt-meta">
+                {currentPenalty.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} /{" "}
+                {subjectNames}
+              </p>
+              <PenaltyBadges penalty={currentPenalty} />
+            </div>
             <p id="penalty-turn-line" className="turn-line">
               {subjectNames} refused the Royal Decree. Complete this harmless forfeit:
             </p>

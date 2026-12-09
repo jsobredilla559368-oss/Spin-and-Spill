@@ -11,6 +11,7 @@ import type {
 } from "../engine/gameEngine";
 import { REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { KaraokePlayer } from "./KaraokePlayer";
+import { PenaltyBadges } from "./PenaltyBadges";
 import { SingSlotMachine } from "./SingSlotMachine";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
@@ -115,14 +116,19 @@ export function SingTwistStage({
         <motion.article
           key={cardKey}
           id="sing-penalty-card"
-          className="card card-prompt card-penalty"
+          className={
+            currentPenalty.tier === "doom"
+              ? "card card-prompt card-penalty is-doom-grade"
+              : "card card-prompt card-penalty"
+          }
           aria-live="polite"
           {...cardMotion}
         >
-          <div className="prompt-header">
+          <div className="penalty-card-head">
             <span className="prompt-meta">
               Stage Fright Forfeit / {currentPenalty.type === "physical" ? "Physical" : "Spoken"}
             </span>
+            <PenaltyBadges penalty={currentPenalty} />
           </div>
 
           <p className="player-turn-cue">

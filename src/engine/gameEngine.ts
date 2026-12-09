@@ -73,6 +73,8 @@ export const WILDCARD_KINDS = [
 
 export const WILDCARD_TIERS = ["vip", "action", "curse", "doom"] as const;
 export const WILDCARD_INTENSITIES = ["standard", "chaos"] as const;
+export const PENALTY_TIERS = ["mild", "bold", "doom"] as const;
+export const PENALTY_SPICES = ["all", "mild", "bold-doom"] as const;
 export const WILDCARD_MECHANICS = [
   "grant-shield",
   "skip-safe",
@@ -130,6 +132,8 @@ export type TurnOutcome =
 export type WildcardKind = (typeof WILDCARD_KINDS)[number];
 export type WildcardTier = (typeof WILDCARD_TIERS)[number];
 export type WildcardIntensity = (typeof WILDCARD_INTENSITIES)[number];
+export type PenaltyTier = (typeof PENALTY_TIERS)[number];
+export type PenaltySpice = (typeof PENALTY_SPICES)[number];
 export type WildcardMechanic = (typeof WILDCARD_MECHANICS)[number];
 export type WildcardPhase = "sealed" | "revealed" | "victim-pick" | "resolved";
 
@@ -222,6 +226,8 @@ export interface QuestionItem {
 export interface PenaltyItem {
   id: string;
   type: "physical" | "spoken";
+  tier: PenaltyTier;
+  category: string;
   text: string;
 }
 
@@ -457,6 +463,8 @@ export interface GameSnapshot {
   askerSlices: WheelSlice[];
   selectedLevel: IntensityLevel;
   penaltiesEnabled: boolean;
+  penaltySpice: PenaltySpice;
+  activePenaltyPoolCount: number;
   funModes: FunModesConfig;
   roundNumber: number;
   wheelRotation: number;
@@ -500,6 +508,7 @@ export interface SavedPreferences {
   players: Array<{ name: string; gender: GenderOption }>;
   selectedLevel: IntensityLevel;
   penaltiesEnabled: boolean;
+  penaltySpice?: PenaltySpice;
   funModes?: Partial<FunModesConfig>;
   carrotTimerSeconds?: CarrotTimerSeconds;
   selectedSingVibe?: SingVibe;
@@ -1144,6 +1153,8 @@ export function createGameEngine(options: {
   let players: Player[] = [];
   let selectedLevel: IntensityLevel = LEVELS[0];
   let penaltiesEnabled = true;
+  let penaltySpice: PenaltySpice = "all";
+  let lastPenaltyPoolKey: "mild" | "mild-bold" | "bold-doom" | "doom" = "mild-bold";
   let funModes: FunModesConfig = { ...DEFAULT_FUN_MODES };
   let roundNumber = 1;
   let wheelRotation = 0;
@@ -1388,11 +1399,36 @@ export function createGameEngine(options: {
     decks.set(level, shuffleArray(questionsByLevel.get(level) || [], randomInt));
   }
 
-  let penaltyDeck = shuffleArray(penalties, randomInt);
-  let spokenPenaltyDeck = shuffleArray(
-    penalties.filter(p => p.type === "spoken"),
-    randomInt
-  );
+  const penaltyPoolDecks = new Map<string, PenaltyItem[]>();
+  const spokenPenaltyPoolDecks = new Map<string, PenaltyItem[]>();
+
+  function getPenaltyPoolKey(preferDoom: boolean): "mild" | "mild-bold" | "bold-doom" | "doom" {
+    if (penaltySpice === "mild") return "mild";
+    if (penaltySpice === "bold-doom") return preferDoom ? "doom" : "bold-doom";
+    return preferDoom ? "doom" : "mild-bold";
+  }
+
+  function getPenaltiesForPool(
+    poolKey: "mild" | "mild-bold" | "bold-doom" | "doom",
+    spokenOnly = false
+  ): PenaltyItem[] {
+    const byType = spokenOnly ? penalties.filter(p => p.type === "spoken") : [...penalties];
+    const matching = byType.filter(p => {
+      const tier: PenaltyTier = p.tier ?? "mild";
+      if (poolKey === "mild") return tier === "mild";
+      if (poolKey === "doom") return tier === "doom";
+      if (poolKey === "bold-doom") return tier === "bold" || tier === "doom";
+      return tier === "mild" || tier === "bold";
+    });
+    return matching.length > 0 ? matching : byType;
+  }
+
+  function getActivePenaltyPoolCount(): number {
+    if (penaltySpice === "mild") return getPenaltiesForPool("mild").length;
+    if (penaltySpice === "bold-doom") return getPenaltiesForPool("bold-doom").length;
+    return penalties.length;
+  }
+
   let challengeDeck = shuffleArray(challenges, randomInt);
 
   let nextPlayerSeq = 1;
@@ -2232,6 +2268,13 @@ export function createGameEngine(options: {
     return penaltiesEnabled;
   }
 
+  function setPenaltySpice(spice: PenaltySpice): PenaltySpice {
+    if ((PENALTY_SPICES as readonly string[]).includes(spice)) {
+      penaltySpice = spice;
+    }
+    return penaltySpice;
+  }
+
   function setFunModes(patch: Partial<FunModesConfig>): FunModesConfig {
     const nextTimerSeconds = patch.timerSeconds === 60 ? 60 : patch.timerSeconds === 30 ? 30 : funModes.timerSeconds;
     const nextIntensity: WildcardIntensity =
@@ -2518,7 +2561,7 @@ export function createGameEngine(options: {
         penaltyTotal = 1;
         penaltiesRemaining = 0;
         wildcardNote = `${card.title}: Immediate House Forfeit!`;
-        const penaltyDraw = drawPenalty();
+        const penaltyDraw = drawPenalty({ preferDoom: true });
         return { ok: true, action: "penalty", target: holder, penaltyDraw };
       }
       selectedLevel = "Deep Dive";
@@ -2544,7 +2587,7 @@ export function createGameEngine(options: {
       penaltyTotal = 2;
       penaltiesRemaining = 1;
       wildcardNote = `${card.title}: Complete 2 consecutive forfeits!`;
-      const penaltyDraw = drawPenalty();
+      const penaltyDraw = drawPenalty({ preferDoom: true });
       return { ok: true, action: "penalty", target: holder, penaltyDraw };
     }
 
@@ -2594,7 +2637,7 @@ export function createGameEngine(options: {
         wildcardNote = holder
           ? `${card.title}: ${holder.name} targeted ${target.name}!`
           : `${card.title}: Doom forfeit!`;
-        const penaltyDraw = drawPenalty();
+        const penaltyDraw = drawPenalty({ preferDoom: true });
         return { ok: true, action: "penalty", winner: target, penaltyDraw };
       }
       selectedLevel = "Deep Dive";
@@ -2638,7 +2681,7 @@ export function createGameEngine(options: {
           : p
       );
     }
-    const penaltyDraw = drawPenalty();
+    const penaltyDraw = drawPenalty({ preferDoom: activeTurnWasDoom });
     return { hasMore: true, penaltyDraw };
   }
 
@@ -3072,17 +3115,22 @@ export function createGameEngine(options: {
     };
   }
 
-  function drawPenalty(): DrawPenaltyResult {
+  function drawPenalty(options?: { preferDoom?: boolean }): DrawPenaltyResult {
     if (!penaltiesEnabled || penalties.length === 0) {
       currentPenalty = null;
       return { penalty: null, canSwap: false, reshuffled: false };
     }
+    const poolKey = getPenaltyPoolKey(Boolean(options?.preferDoom));
+    lastPenaltyPoolKey = poolKey;
+    let queue = penaltyPoolDecks.get(poolKey);
     let reshuffled = false;
-    if (penaltyDeck.length === 0) {
-      penaltyDeck = shuffleArray(penalties, randomInt);
+    if (!queue || queue.length === 0) {
+      const source = getPenaltiesForPool(poolKey, false);
+      queue = shuffleArray(source, randomInt);
+      penaltyPoolDecks.set(poolKey, queue);
       reshuffled = true;
     }
-    const penalty = penaltyDeck.pop() || null;
+    const penalty = queue.pop() || null;
     currentPenalty = penalty;
     return {
       penalty,
@@ -3092,23 +3140,27 @@ export function createGameEngine(options: {
   }
 
   function swapToSpokenPenalty(): DrawPenaltyResult {
-    const allSpoken = penalties.filter(p => p.type === "spoken");
+    const poolKey = lastPenaltyPoolKey;
+    const allSpoken = getPenaltiesForPool(poolKey, true);
     if (allSpoken.length === 0) {
       return { penalty: currentPenalty, canSwap: false, reshuffled: false };
     }
+    let queue = spokenPenaltyPoolDecks.get(poolKey);
     let reshuffled = false;
-    if (spokenPenaltyDeck.length === 0) {
-      spokenPenaltyDeck = shuffleArray(allSpoken, randomInt);
+    if (!queue || queue.length === 0) {
+      queue = shuffleArray(allSpoken, randomInt);
+      spokenPenaltyPoolDecks.set(poolKey, queue);
       reshuffled = true;
     }
-    let next = spokenPenaltyDeck.pop() || null;
+    let next = queue.pop() || null;
     if (currentPenalty && next && next.id === currentPenalty.id && allSpoken.length > 1) {
-      if (spokenPenaltyDeck.length === 0) {
-        spokenPenaltyDeck = shuffleArray(allSpoken, randomInt);
+      if (queue.length === 0) {
+        queue = shuffleArray(allSpoken, randomInt);
+        spokenPenaltyPoolDecks.set(poolKey, queue);
         reshuffled = true;
       }
-      const alt = spokenPenaltyDeck.pop() || null;
-      spokenPenaltyDeck.unshift(next);
+      const alt = queue.pop() || null;
+      queue.unshift(next);
       next = alt;
     }
     currentPenalty = next;
@@ -3542,6 +3594,8 @@ export function createGameEngine(options: {
       askerSlices: isDualRing ? buildWheelSlices(players, false, roundNumber) : [],
       selectedLevel,
       penaltiesEnabled,
+      penaltySpice,
+      activePenaltyPoolCount: getActivePenaltyPoolCount(),
       funModes: { ...funModes },
       roundNumber,
       wheelRotation,
@@ -3617,6 +3671,7 @@ export function createGameEngine(options: {
       players: players.map(({ name, gender }) => ({ name, gender })),
       selectedLevel,
       penaltiesEnabled,
+      penaltySpice,
       funModes: { ...funModes },
       carrotTimerSeconds,
       selectedSingVibe,
@@ -3664,6 +3719,9 @@ export function createGameEngine(options: {
     }
     if (typeof saved.penaltiesEnabled === "boolean") {
       penaltiesEnabled = saved.penaltiesEnabled;
+    }
+    if (typeof saved.penaltySpice === "string" && (PENALTY_SPICES as readonly string[]).includes(saved.penaltySpice)) {
+      penaltySpice = saved.penaltySpice as PenaltySpice;
     }
     if (saved.funModes && typeof saved.funModes === "object") {
       setFunModes(saved.funModes);
@@ -3714,6 +3772,7 @@ export function createGameEngine(options: {
     revealCalledNumbers,
     setLevel,
     setPenaltiesEnabled,
+    setPenaltySpice,
     setFunModes,
     getLevelSummary,
     drawQuestion,

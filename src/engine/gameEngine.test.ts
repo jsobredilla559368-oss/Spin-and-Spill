@@ -495,6 +495,104 @@ describe("Spin & Know gameEngine", () => {
     expect(engine.drawPenalty().penalty).toBeNull();
   });
 
+  it("routes 152 tiered penalties by context (Mild/Bold vs Doom-Grade), preserves tier on spoken swap, and persists Forfeit Spice", () => {
+    expect(penalties.length).toBe(152);
+    expect(penalties.filter(p => p.type === "physical").length).toBe(76);
+    expect(penalties.filter(p => p.type === "spoken").length).toBe(76);
+    expect(penalties.filter(p => p.tier === "mild").length).toBe(52);
+    expect(penalties.filter(p => p.tier === "bold").length).toBe(52);
+    expect(penalties.filter(p => p.tier === "doom").length).toBe(48);
+
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards,
+      randomInt: max => max - 1
+    });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+
+    // Default "all" spice: regular skips draw mild or bold, never doom
+    expect(engine.getSnapshot().penaltySpice).toBe("all");
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(152);
+    const seenRegular = new Set<string>();
+    for (let i = 0; i < 16; i++) {
+      const res = engine.drawPenalty();
+      expect(res.penalty).not.toBeNull();
+      expect(["mild", "bold"]).toContain(res.penalty!.tier);
+      seenRegular.add(res.penalty!.id);
+    }
+    expect(seenRegular.size).toBe(16);
+
+    // Doom-preferred draw pulls strictly doom-grade penalties, and swapToSpoken stays doom-grade!
+    const doomDraw = engine.drawPenalty({ preferDoom: true });
+    expect(doomDraw.penalty?.tier).toBe("doom");
+    const swappedDoom = engine.swapToSpokenPenalty();
+    expect(swappedDoom.penalty?.type).toBe("spoken");
+    expect(swappedDoom.penalty?.tier).toBe("doom");
+
+    // "mild" spice locks even Doom cards to mild forfeits
+    engine.setPenaltySpice("mild");
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(52);
+    const mildEvenOnDoom = engine.drawPenalty({ preferDoom: true });
+    expect(mildEvenOnDoom.penalty?.tier).toBe("mild");
+
+    // "bold-doom" spice draws bold or doom on regular skips and doom on Doom cards
+    engine.setPenaltySpice("bold-doom");
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(100);
+    for (let i = 0; i < 12; i++) {
+      const res = engine.drawPenalty();
+      expect(["bold", "doom"]).toContain(res.penalty!.tier);
+    }
+    expect(engine.drawPenalty({ preferDoom: true }).penalty?.tier).toBe("doom");
+
+    // Preference persistence roundtrip
+    const saved = engine.exportPrefs();
+    expect(saved.penaltySpice).toBe("bold-doom");
+    const rehydrated = createGameEngine({ questions, penalties, challenges, wildcards });
+    rehydrated.hydratePrefs(saved);
+    expect(rehydrated.getSnapshot().penaltySpice).toBe("bold-doom");
+    expect(rehydrated.getSnapshot().activePenaltyPoolCount).toBe(100);
+
+    // Real Card of Doom flow (Double Doom) automatically pulls doom-grade on BOTH 1st & 2nd forfeits under "all"
+    const doomDoubleCard = wildcards.find(c => c.mechanic === "doom-double")!;
+    const doomEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [doomDoubleCard],
+      randomInt: max => (max > 3 ? 3 : 0)
+    });
+    doomEngine.setFunModes({ wildcards: true, wildcardIntensity: "chaos", challenges: false });
+    doomEngine.addPlayer("Maya", "Female");
+    doomEngine.addPlayer("Leo", "Male");
+    doomEngine.addPlayer("Sam", "Non-binary");
+    doomEngine.addPlayer("Ria", "Female");
+    const doomSliceIdx = doomEngine.getSnapshot().wheelSlices.findIndex(s => s.wildcardSlot === "doom");
+    expect(doomSliceIdx).toBeGreaterThanOrEqual(0);
+
+    const exactDoomEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [doomDoubleCard],
+      randomInt: max => (doomSliceIdx < max ? doomSliceIdx : 0)
+    });
+    exactDoomEngine.setFunModes({ wildcards: true, wildcardIntensity: "chaos", challenges: false });
+    exactDoomEngine.addPlayer("Maya", "Female");
+    exactDoomEngine.addPlayer("Leo", "Male");
+    exactDoomEngine.addPlayer("Sam", "Non-binary");
+    exactDoomEngine.addPlayer("Ria", "Female");
+    exactDoomEngine.spinWheel();
+    exactDoomEngine.flipWildcardCard();
+    const firstDoom = exactDoomEngine.resolveWildcardCard("penalty");
+    expect(firstDoom.penaltyDraw?.penalty?.tier).toBe("doom");
+    const secondDoom = exactDoomEngine.advanceMultiPenalty();
+    expect(secondDoom.hasMore).toBe(true);
+    expect(secondDoom.penaltyDraw?.penalty?.tier).toBe("doom");
+  });
+
   it("tallies group votes and computes end-of-round badges strictly from real counts", () => {
     let idx = 0;
     const engine = createGameEngine({

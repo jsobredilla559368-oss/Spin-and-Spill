@@ -20,6 +20,7 @@ import {
   SPRING_SNAPPY,
   splitIntoLines
 } from "../motion/presets";
+import { PenaltyBadges } from "./PenaltyBadges";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
 import { WildcardCasinoStage } from "./WildcardCasinoStage";
@@ -249,17 +250,24 @@ export function CardDeck({
           <motion.article
             key={cardKey}
             id="penalty-card"
-            className="card card-prompt card-penalty"
+            className={
+              currentPenalty!.tier === "doom"
+                ? "card card-prompt card-penalty is-doom-grade"
+                : "card card-prompt card-penalty"
+            }
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
-            <p id="penalty-meta" className="prompt-meta">
-              {penaltyTotal > 1
-                ? `Double Doom Forfeit (${penaltyStep} of ${penaltyTotal}) / ${currentPenalty!.type === "physical" ? "Physical" : "Spoken"}`
-                : `${currentPenalty!.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} / ${activePlayer ? activePlayer.name : "Group"}`}
-            </p>
+            <div className="penalty-card-head">
+              <p id="penalty-meta" className="prompt-meta">
+                {penaltyTotal > 1
+                  ? `Double Doom Forfeit (${penaltyStep} of ${penaltyTotal}) / ${currentPenalty!.type === "physical" ? "Physical" : "Spoken"}`
+                  : `${currentPenalty!.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} / ${activePlayer ? activePlayer.name : "Group"}`}
+              </p>
+              <PenaltyBadges penalty={currentPenalty!} />
+            </div>
             {wildcardNote ? (
               <div className="wildcard-note-pill is-doom">{wildcardNote}</div>
             ) : null}

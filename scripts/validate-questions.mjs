@@ -189,8 +189,20 @@ for (const nd of nearDupes) {
 }
 
 // Validate penalties
+const VALID_PENALTY_TIERS = new Set(["mild", "bold", "doom"]);
+const VALID_PENALTY_CATEGORIES = new Set([
+  "Stage & Acting",
+  "Vocal & Improv",
+  "Speed & Mind",
+  "Tabletop & Props",
+  "Social Spotlight",
+  "Group Chaos"
+]);
 const seenPIds = new Set();
 const seenPNorm = new Map();
+const pTokenList = [];
+const penaltyTierCounts = { mild: 0, bold: 0, doom: 0 };
+const penaltyCatCounts = {};
 let physicalCount = 0;
 let spokenCount = 0;
 
@@ -207,6 +219,16 @@ for (let i = 0; i < penalties.length; i++) {
     physicalCount++;
   } else {
     spokenCount++;
+  }
+  if (!VALID_PENALTY_TIERS.has(p.tier)) {
+    errors.push(`Penalty ${p.id} invalid tier "${p.tier}".`);
+  } else {
+    penaltyTierCounts[p.tier]++;
+  }
+  if (!VALID_PENALTY_CATEGORIES.has(p.category)) {
+    errors.push(`Penalty ${p.id} invalid category "${p.category}".`);
+  } else {
+    penaltyCatCounts[p.category] = (penaltyCatCounts[p.category] || 0) + 1;
   }
   if (typeof p.text !== "string" || !p.text.trim()) errors.push(`Penalty ${p.id} missing text.`);
 
@@ -226,13 +248,28 @@ for (let i = 0; i < penalties.length; i++) {
   } else {
     seenPNorm.set(norm, p.id);
   }
+  pTokenList.push({ id: p.id, text: p.text, tokens: contentTokens(p.text) });
 }
 
-if (penalties.length < 40) {
-  errors.push(`Total penalties ${penalties.length} is below required 40.`);
+if (penalties.length < 150) {
+  errors.push(`Total penalties ${penalties.length} is below required 150.`);
 }
-if (physicalCount < 15 || spokenCount < 15) {
-  errors.push(`Need balanced physical (${physicalCount}) and spoken (${spokenCount}) penalties.`);
+if (physicalCount < 70 || spokenCount < 70) {
+  errors.push(`Need balanced physical (${physicalCount}) and spoken (${spokenCount}) penalties (target >= 70 each).`);
+}
+for (const tier of VALID_PENALTY_TIERS) {
+  if ((penaltyTierCounts[tier] || 0) < 48) {
+    errors.push(`Penalty tier "${tier}" has only ${penaltyTierCounts[tier] || 0} items (target >= 48).`);
+  }
+}
+
+for (let i = 0; i < pTokenList.length; i++) {
+  for (let j = i + 1; j < pTokenList.length; j++) {
+    const sim = jaccard(pTokenList[i].tokens, pTokenList[j].tokens);
+    if (sim >= 0.72) {
+      errors.push(`Near-duplicate penalty (${sim.toFixed(2)}) ${pTokenList[i].id} vs ${pTokenList[j].id}: "${pTokenList[i].text}" / "${pTokenList[j].text}"`);
+    }
+  }
 }
 
 // Validate challenges
@@ -698,7 +735,7 @@ for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
   const cats = levelCategories[lvl] ? [...levelCategories[lvl]].join(", ") : "none";
   console.log(`- ${lvl}: ${actual} (target >= ${target}) | categories (${levelCategories[lvl]?.size || 0}): ${cats}`);
 }
-console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, spoken: ${spokenCount})`);
+console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, spoken: ${spokenCount}) | tiers: mild (${penaltyTierCounts.mild}), bold (${penaltyTierCounts.bold}), doom (${penaltyTierCounts.doom}) | categories (${Object.keys(penaltyCatCounts).length}): ${Object.entries(penaltyCatCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
 console.log(`Total challenges: ${challenges.length} | categories (${challengeCats.size}): ${[...challengeCats].join(", ")}`);
 console.log(`Total king dares: ${kingDares.length} (1-player: ${kingSingleCount}, 2-player: ${kingPairCount}) | categories (${kingCats.size}): ${[...kingCats].join(", ")}`);
 console.log(`Total carrot bluffs: ${carrotBluffs.length} (swapper: ${swapperBluffCount}, bluffer: ${blufferTacticCount}) | categories (${carrotCats.size}): ${[...carrotCats].join(", ")}`);

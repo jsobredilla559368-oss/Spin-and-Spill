@@ -1,13 +1,26 @@
-import { type FunModesConfig, type GameMode } from "../engine/gameEngine";
+import { type FunModesConfig, type GameMode, type PenaltySpice } from "../engine/gameEngine";
 
 interface FunModesCardProps {
   gameMode: GameMode;
   funModes: FunModesConfig;
   playerCount: number;
+  penaltiesEnabled?: boolean;
+  penaltySpice?: PenaltySpice;
+  activePenaltyPoolCount?: number;
   onUpdate: (patch: Partial<FunModesConfig>) => void;
+  onSelectPenaltySpice?: (spice: PenaltySpice) => void;
 }
 
-export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunModesCardProps) {
+export function FunModesCard({
+  gameMode,
+  funModes,
+  playerCount,
+  penaltiesEnabled = true,
+  penaltySpice = "all",
+  activePenaltyPoolCount = 152,
+  onUpdate,
+  onSelectPenaltySpice
+}: FunModesCardProps) {
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
@@ -183,6 +196,48 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
             </div>
           );
         })}
+
+        {penaltiesEnabled && onSelectPenaltySpice ? (
+          <div id="forfeit-spice-panel" className="fun-mode-item">
+            <div className="fun-mode-row">
+              <div className="fun-mode-copy">
+                <span className="fun-mode-title">Forfeit spice</span>
+                <span className="fun-mode-desc">
+                  {penaltySpice === "mild"
+                    ? "Keeps every skip and Card of Doom inside cozy, low-pressure Mild forfeits."
+                    : penaltySpice === "bold-doom"
+                      ? "Turns up the comedy with Bold & Doom-Grade theatrical forfeits only."
+                      : "Skips draw Mild & Bold forfeits while Cards of Doom automatically trigger Doom-Grade showstoppers."}
+                </span>
+              </div>
+              <span className="tabular-meta">{activePenaltyPoolCount} forfeits</span>
+            </div>
+
+            <div className="timer-duration-row" role="group" aria-label="Forfeit spice level">
+              <span className="small-caps-label">Penalty intensity</span>
+              <div className="timer-duration-pills">
+                {(
+                  [
+                    { value: "all", label: "All tiers" },
+                    { value: "mild", label: "Mild only" },
+                    { value: "bold-doom", label: "Bold & Doom" }
+                  ] as const
+                ).map(opt => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    id={`btn-penalty-spice-${opt.value}`}
+                    className="control-pill"
+                    aria-pressed={penaltySpice === opt.value}
+                    onClick={() => onSelectPenaltySpice(opt.value)}
+                  >
+                    <span className="btn-label">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

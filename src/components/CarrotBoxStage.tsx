@@ -12,6 +12,7 @@ import type {
 import { soundEngine } from "../audio/soundEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { CarrotBox3D } from "./CarrotBox3D";
+import { PenaltyBadges } from "./PenaltyBadges";
 import { VoteCard } from "./VoteCard";
 
 interface CarrotBoxStageProps {
@@ -276,14 +277,19 @@ export function CarrotBoxStage({
         <motion.article
           key={cardKey}
           id="carrot-penalty-card"
-          className="card card-prompt card-penalty"
+          className={
+            currentPenalty.tier === "doom"
+              ? "card card-prompt card-penalty is-doom-grade"
+              : "card card-prompt card-penalty"
+          }
           aria-live="polite"
           {...cardMotion}
         >
-          <div className="prompt-header">
+          <div className="penalty-card-head">
             <span className="prompt-meta">
               Empty Box Forfeit / {currentPenalty.type === "physical" ? "Physical" : "Spoken"}
             </span>
+            <PenaltyBadges penalty={currentPenalty} />
           </div>
 
           <p className="player-turn-cue">

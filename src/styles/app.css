@@ -1977,6 +1977,114 @@ button:disabled {
   );
 }
 
+.penalty-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.penalty-badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.penalty-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  border: 2px solid #18181B;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.penalty-tier-pill.is-mild {
+  background-color: var(--emerald-soft);
+  color: var(--emerald-text);
+  border-color: var(--emerald);
+}
+
+.penalty-tier-pill.is-bold {
+  background-color: #FFB703;
+  color: #18181B;
+  border-color: #18181B;
+}
+
+.penalty-tier-pill.is-doom {
+  background-color: #FF5B3B;
+  color: #111322;
+  border-color: #FFD12A;
+}
+
+.penalty-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 2px solid var(--border-subtle);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.card-penalty.is-doom-grade {
+  background-color: #200912;
+  background-image: radial-gradient(circle at 50% 18%, #3E101E 0%, #200912 68%, #12050A 100%);
+  border: 3px solid #18181B;
+  box-shadow: 0 8px 0 #18181B, inset 0 0 0 3px rgba(255, 91, 59, 0.52);
+  color: #FFFDF7;
+}
+
+[data-theme="dark"] .card-penalty.is-doom-grade {
+  border-color: rgba(255, 253, 247, 0.18);
+  box-shadow: 0 8px 0 #070812, inset 0 0 0 3px rgba(255, 91, 59, 0.56);
+}
+
+.card-penalty.is-doom-grade .prompt-meta {
+  color: #FFC933;
+}
+
+.card-penalty.is-doom-grade .turn-line,
+.card-penalty.is-doom-grade .player-turn-cue {
+  color: rgba(255, 253, 247, 0.86);
+}
+
+.card-penalty.is-doom-grade .question-text-static {
+  color: #FFFDF7;
+}
+
+.card-penalty.is-doom-grade .penalty-cat-pill {
+  background-color: rgba(255, 253, 247, 0.12);
+  color: #FFFDF7;
+  border-color: rgba(255, 253, 247, 0.28);
+}
+
+.card-penalty.is-doom-grade .wildcard-note-pill.is-doom {
+  background-color: rgba(255, 91, 59, 0.22);
+  color: #FFE4DC;
+  border-color: rgba(255, 91, 59, 0.7);
+}
+
+.card-penalty.is-doom-grade .btn-secondary {
+  background-color: #FFFDF7;
+  color: #18181B;
+  border-color: #18181B;
+}
+
+.fun-mode-row .tabular-meta {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .prompt-meta {
   margin: 0;
   font-size: 0.8125rem;

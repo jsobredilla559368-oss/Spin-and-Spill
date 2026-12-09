@@ -14,6 +14,7 @@ import {
   type IntensityLevel,
   type KingDareItem,
   type PenaltyItem,
+  type PenaltySpice,
   type QuestionItem,
   type SavedPreferences,
   type SingSongItem,
@@ -1136,6 +1137,14 @@ export function App() {
     syncState();
   };
 
+  const handleSelectPenaltySpice = (spice: PenaltySpice) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.setPenaltySpice(spice);
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
   const handleOpenCarrotPeek = () => {
     const eng = engineRef.current;
     if (!eng) return;
@@ -1768,6 +1777,9 @@ export function App() {
                     askerSlices={snapshot.askerSlices}
                     levels={snapshot.levels}
                     funModes={snapshot.funModes}
+                    penaltiesEnabled={snapshot.penaltiesEnabled}
+                    penaltySpice={snapshot.penaltySpice}
+                    activePenaltyPoolCount={snapshot.activePenaltyPoolCount}
                     carrotTimerSeconds={snapshot.carrotTimerSeconds}
                     selectedSingVibe={snapshot.selectedSingVibe}
                     customSongs={snapshot.customSongs}
@@ -1781,6 +1793,7 @@ export function App() {
                     onRemovePlayer={handleRemovePlayer}
                     onSelectLevel={handleSelectLevel}
                     onUpdateFunModes={handleUpdateFunModes}
+                    onSelectPenaltySpice={handleSelectPenaltySpice}
                     onSetCarrotTimerSeconds={handleSetCarrotTimerSeconds}
                     onSelectSingVibe={handleSelectSingVibe}
                     onSelectImpressionPack={handleSelectImpressionPack}
@@ -1928,7 +1941,7 @@ export function App() {
                 <p className="footer-note">
                   500 clean questions, 48 UNO wild &amp; doom cards, 104 sing-along songs, 84 vocal
                   twists, 100 movie &amp; series impressions, 32 King dares, 32 Carrot bluffs, 24
-                  challenges, 48 forfeits.
+                  challenges, {penaltiesCount || 152} forfeits.
                 </p>
               </div>
             </footer>
