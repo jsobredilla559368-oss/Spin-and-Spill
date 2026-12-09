@@ -63,6 +63,7 @@ const carrotBluffsPath = resolve(rootDir, "carrotBluffs.json");
 const singSongsPath = resolve(rootDir, "singSongs.json");
 const singTwistsPath = resolve(rootDir, "singTwists.json");
 const impressionsPath = resolve(rootDir, "impressions.json");
+const wildcardsPath = resolve(rootDir, "wildcards.json");
 
 const questions = JSON.parse(readFileSync(questionsPath, "utf8"));
 const penalties = JSON.parse(readFileSync(penaltiesPath, "utf8"));
@@ -72,6 +73,7 @@ const carrotBluffs = JSON.parse(readFileSync(carrotBluffsPath, "utf8"));
 const singSongs = JSON.parse(readFileSync(singSongsPath, "utf8"));
 const singTwists = JSON.parse(readFileSync(singTwistsPath, "utf8"));
 const impressions = JSON.parse(readFileSync(impressionsPath, "utf8"));
+const wildcards = JSON.parse(readFileSync(wildcardsPath, "utf8"));
 
 const errors = [];
 
@@ -98,6 +100,9 @@ if (!Array.isArray(singTwists)) {
 }
 if (!Array.isArray(impressions)) {
   errors.push("impressions.json must be a top-level JSON array.");
+}
+if (!Array.isArray(wildcards)) {
+  errors.push("wildcards.json must be a top-level JSON array.");
 }
 
 // Validate questions
@@ -610,6 +615,82 @@ for (const pack of VALID_IMPRESSION_PACKS) {
   }
 }
 
+// Validate wildcards (Casino & UNO Cards of Doom)
+const VALID_WC_TIERS = new Set(["vip", "action", "curse", "doom"]);
+const VALID_WC_MECHANICS = new Set([
+  "grant-shield",
+  "skip-safe",
+  "dealers-choice",
+  "draw-two",
+  "draw-four",
+  "reverse-neighbor",
+  "pass-to-friend",
+  "group-all-in",
+  "swap-level",
+  "curse-question",
+  "doom-penalty",
+  "doom-double",
+  "doom-roulette",
+  "doom-bankrupt"
+]);
+const seenWcIds = new Set();
+const seenWcTitles = new Map();
+const seenWcRules = new Map();
+const wcTierCounts = {};
+
+for (let i = 0; i < wildcards.length; i++) {
+  const w = wildcards[i];
+  if (!w || typeof w !== "object") {
+    errors.push(`Wildcard index ${i} is not an object.`);
+    continue;
+  }
+  for (const key of ["id", "tier", "mechanic", "indexCode", "title", "subtitle", "ruleText"]) {
+    if (typeof w[key] !== "string" || w[key].trim().length === 0) {
+      errors.push(`Wildcard index ${i} (${w.id || "no-id"}) missing valid string "${key}".`);
+    }
+  }
+  if (!VALID_WC_TIERS.has(w.tier)) {
+    errors.push(`Wildcard ${w.id} invalid tier "${w.tier}".`);
+  } else {
+    wcTierCounts[w.tier] = (wcTierCounts[w.tier] || 0) + 1;
+  }
+  if (!VALID_WC_MECHANICS.has(w.mechanic)) {
+    errors.push(`Wildcard ${w.id} invalid mechanic "${w.mechanic}".`);
+  }
+  if (seenWcIds.has(w.id)) errors.push(`Duplicate wildcard id: ${w.id}`);
+  seenWcIds.add(w.id);
+
+  const combined = `${w.title} ${w.subtitle} ${w.ruleText} ${w.curseBanner || ""}`;
+  if (combined.includes("\u2014") || combined.includes("\u2013")) {
+    errors.push(`Wildcard ${w.id} contains forbidden em/en dash.`);
+  }
+  for (const rx of BLOCKED_PATTERNS) {
+    const m = combined.match(rx);
+    if (m) errors.push(`Wildcard ${w.id} matched blocked term "${m[0]}": "${combined}"`);
+  }
+  const titleNorm = normalizeText(w.title);
+  if (seenWcTitles.has(titleNorm)) {
+    errors.push(`Exact duplicate wildcard title: ${w.id} matches ${seenWcTitles.get(titleNorm)}`);
+  } else {
+    seenWcTitles.set(titleNorm, w.id);
+  }
+  const ruleNorm = normalizeText(w.ruleText);
+  if (seenWcRules.has(ruleNorm)) {
+    errors.push(`Exact duplicate wildcard ruleText: ${w.id} matches ${seenWcRules.get(ruleNorm)}`);
+  } else {
+    seenWcRules.set(ruleNorm, w.id);
+  }
+}
+
+if (wildcards.length < 48) {
+  errors.push(`Total wildcards ${wildcards.length} is below expected 48.`);
+}
+for (const tier of VALID_WC_TIERS) {
+  if ((wcTierCounts[tier] || 0) < 12) {
+    errors.push(`Wildcard tier "${tier}" has only ${wcTierCounts[tier] || 0} cards (target >= 12).`);
+  }
+}
+
 console.log("=== Spin & Know Content Validation Report ===");
 console.log(`Total questions: ${questions.length}`);
 for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
@@ -624,9 +705,10 @@ console.log(`Total carrot bluffs: ${carrotBluffs.length} (swapper: ${swapperBluf
 console.log(`Total sing songs: ${singSongs.length} | vibes (${Object.keys(songVibeCounts).length}): ${Object.entries(songVibeCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
 console.log(`Total sing twists: ${singTwists.length} | categories (${Object.keys(twistCatCounts).length}): ${Object.entries(twistCatCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
 console.log(`Total impressions: ${impressions.length} (portraits on disk: ${impPortraitsPresent}) | packs (${Object.keys(impPackCounts).length}): ${Object.entries(impPackCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
-console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length && seenKIds.size === kingDares.length && seenCbIds.size === carrotBluffs.length && seenSongIds.size === singSongs.length && seenTwistIds.size === singTwists.length && seenImpIds.size === impressions.length ? 0 : "FOUND"}`);
+console.log(`Total wildcards: ${wildcards.length} | tiers (${Object.keys(wcTierCounts).length}): ${Object.entries(wcTierCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
+console.log(`Duplicate IDs: ${seenQIds.size === questions.length && seenPIds.size === penalties.length && seenCIds.size === challenges.length && seenKIds.size === kingDares.length && seenCbIds.size === carrotBluffs.length && seenSongIds.size === singSongs.length && seenTwistIds.size === singTwists.length && seenImpIds.size === impressions.length && seenWcIds.size === wildcards.length ? 0 : "FOUND"}`);
 const exactDupes = errors.filter(e => e.startsWith("Exact duplicate") || e.startsWith("Duplicate penalty")).length;
-console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges, ${kingDares.length} king dares, ${carrotBluffs.length} carrot bluffs, ${singSongs.length} sing songs, ${singTwists.length} sing twists, ${impressions.length} impressions)`);
+console.log(`Exact duplicate texts: ${exactDupes} (checked ${questions.length} questions, ${penalties.length} penalties, ${challenges.length} challenges, ${kingDares.length} king dares, ${carrotBluffs.length} carrot bluffs, ${singSongs.length} sing songs, ${singTwists.length} sing twists, ${impressions.length} impressions, ${wildcards.length} wildcards)`);
 console.log(`Near-duplicate pairs (>= 0.72 Jaccard): ${nearDupes.length}`);
 console.log(`Errors found: ${errors.length}`);
 

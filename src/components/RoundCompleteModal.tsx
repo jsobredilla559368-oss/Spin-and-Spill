@@ -134,6 +134,12 @@ export function RoundCompleteModal({
                   {summary.turnStats.challengesCompleted > 0
                     ? `, Challenges completed: ${summary.turnStats.challengesCompleted}`
                     : ""}
+                  {summary.turnStats.wildcardsDrawn > 0
+                    ? `, Wildcards: ${summary.turnStats.wildcardsDrawn}`
+                    : ""}
+                  {summary.turnStats.doomsTriggered > 0
+                    ? `, Cards of Doom: ${summary.turnStats.doomsTriggered}`
+                    : ""}
                   .
                 </>
               )}

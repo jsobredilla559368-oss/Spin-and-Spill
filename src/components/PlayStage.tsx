@@ -22,7 +22,9 @@ import type {
   TruthOrDareChoice,
   VoteCounts,
   WheelSlice,
-  WildcardKind
+  WildcardCardItem,
+  WildcardKind,
+  WildcardTurnState
 } from "../engine/gameEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { CardDeck } from "./CardDeck";
@@ -65,7 +67,13 @@ interface PlayStageProps {
   winnerAskerGlowSliceId: string | null;
   activePronouns: PronounSet | null;
   activeWildcard: WildcardKind | null;
+  wildcardState: WildcardTurnState | null;
+  activeCurse: WildcardCardItem | null;
+  wildcardNote: string | null;
   doubleRemaining: number;
+  questionTotal: number;
+  penaltiesRemaining: number;
+  penaltyTotal: number;
   pendingPassFrom: Player | null;
   truthOrDareChoice: TruthOrDareChoice | null;
   currentQuestion: QuestionItem | null;
@@ -114,6 +122,10 @@ interface PlayStageProps {
   onImpressionOscarWorthy: () => void;
   onGoToSetup: () => void;
   onAssignPassedPlayer: (playerId: string) => void;
+  onFlipWildcard: () => void;
+  onResolveWildcard: (choice?: "penalty" | "questions") => void;
+  onAssignWildcardVictim: (targetPlayerId: string) => void;
+  onUseShield: () => void;
   onAnswered: () => void;
   onNextDoubleQuestion: () => void;
   onCantAnswer: () => void;
@@ -123,6 +135,7 @@ interface PlayStageProps {
   onCompleteVote: (votes: VoteCounts) => void;
   onSkipVote: () => void;
   onPenaltyDone: () => void;
+  onNextMultiPenalty: () => void;
   onSwapPenalty: () => void;
 }
 
@@ -158,7 +171,13 @@ export function PlayStage({
   winnerAskerGlowSliceId,
   activePronouns,
   activeWildcard,
+  wildcardState,
+  activeCurse,
+  wildcardNote,
   doubleRemaining,
+  questionTotal,
+  penaltiesRemaining,
+  penaltyTotal,
   pendingPassFrom,
   truthOrDareChoice,
   currentQuestion,
@@ -207,6 +226,10 @@ export function PlayStage({
   onImpressionOscarWorthy,
   onGoToSetup,
   onAssignPassedPlayer,
+  onFlipWildcard,
+  onResolveWildcard,
+  onAssignWildcardVictim,
+  onUseShield,
   onAnswered,
   onNextDoubleQuestion,
   onCantAnswer,
@@ -216,6 +239,7 @@ export function PlayStage({
   onCompleteVote,
   onSkipVote,
   onPenaltyDone,
+  onNextMultiPenalty,
   onSwapPenalty
 }: PlayStageProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -234,7 +258,18 @@ export function PlayStage({
   const isImpressionSpotlight = Boolean(
     isImpression && !isSpinning && impressionState && impressionState.phase !== "idle"
   );
-  const isStageSpotlight = isCarrotSpotlight || isSingSpotlight || isImpressionSpotlight;
+  const isWildcardSpotlight = Boolean(
+    !isTod &&
+      !isKings &&
+      !isCarrot &&
+      !isSing &&
+      !isImpression &&
+      !isSpinning &&
+      wildcardState &&
+      wildcardState.phase !== "resolved"
+  );
+  const isStageSpotlight =
+    isCarrotSpotlight || isSingSpotlight || isImpressionSpotlight || isWildcardSpotlight;
   const canSpinNow = isKings
     ? Boolean(canStart && kingsState && kingsState.phase === "decree")
     : isCarrot
@@ -243,7 +278,7 @@ export function PlayStage({
         ? Boolean(canStart && (!singState || singState.phase === "idle"))
         : isImpression
           ? Boolean(canStart && (!impressionState || impressionState.phase === "idle"))
-          : canStart;
+          : Boolean(canStart && (!wildcardState || wildcardState.phase === "resolved"));
 
   const spinButtonLabel = isKings
     ? !canStart
@@ -275,13 +310,15 @@ export function PlayStage({
             : impressionState && impressionState.phase !== "idle"
               ? "Finish scene first"
               : "Spin for next star"
-          : isSpinning
-            ? isTod
-              ? "Spinning rings…"
-              : "Spinning…"
-            : isTod
-              ? "Spin the twin wheel"
-              : "Spin the wheel";
+          : isWildcardSpotlight
+            ? "Flip & resolve casino card first"
+            : isSpinning
+              ? isTod
+                ? "Spinning rings…"
+                : "Spinning…"
+              : isTod
+                ? "Spin the twin wheel"
+                : "Spin the wheel";
 
   const enterSeq = (delaySec: number) =>
     prefersReducedMotion
@@ -406,6 +443,17 @@ export function PlayStage({
                 <span className="small-caps-label">On set</span>
                 <p className="dock-matchup-names">
                   <strong>{activePlayer.name}</strong>
+                </p>
+              </div>
+            ) : isWildcardSpotlight && wildcardState ? (
+              <div className="dock-matchup-note">
+                <span className="small-caps-label">
+                  {wildcardState.slotType === "doom" ? "Card of Doom" : "Casino Wild"}
+                </span>
+                <p className="dock-matchup-names">
+                  <strong>
+                    {players.find(p => p.id === wildcardState.holderId)?.name ?? "High Roller"}
+                  </strong>
                 </p>
               </div>
             ) : null}
@@ -658,7 +706,13 @@ export function PlayStage({
                 activeAsker={activeAsker}
                 activePronouns={activePronouns}
                 activeWildcard={activeWildcard}
+                wildcardState={wildcardState}
+                activeCurse={activeCurse}
+                wildcardNote={wildcardNote}
                 doubleRemaining={doubleRemaining}
+                questionTotal={questionTotal}
+                penaltiesRemaining={penaltiesRemaining}
+                penaltyTotal={penaltyTotal}
                 pendingPassFrom={pendingPassFrom}
                 truthOrDareChoice={truthOrDareChoice}
                 currentQuestion={currentQuestion}
@@ -671,6 +725,10 @@ export function PlayStage({
                 onChooseTruthOrDare={onChooseTruthOrDare}
                 onTruthOrDareCompleted={onTruthOrDareCompleted}
                 onAssignPassedPlayer={onAssignPassedPlayer}
+                onFlipWildcard={onFlipWildcard}
+                onResolveWildcard={onResolveWildcard}
+                onAssignWildcardVictim={onAssignWildcardVictim}
+                onUseShield={onUseShield}
                 onAnswered={onAnswered}
                 onNextDoubleQuestion={onNextDoubleQuestion}
                 onCantAnswer={onCantAnswer}
@@ -680,6 +738,7 @@ export function PlayStage({
                 onCompleteVote={onCompleteVote}
                 onSkipVote={onSkipVote}
                 onPenaltyDone={onPenaltyDone}
+                onNextMultiPenalty={onNextMultiPenalty}
                 onSwapPenalty={onSwapPenalty}
               />
             )}

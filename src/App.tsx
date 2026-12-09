@@ -23,7 +23,8 @@ import {
   type TruthOrDareChoice,
   type TurnCompletionResult,
   type TurnOutcome,
-  type VoteCounts
+  type VoteCounts,
+  type WildcardCardItem
 } from "./engine/gameEngine";
 import { cycleSoundLevel, soundEngine, type SoundLevel } from "./audio/soundEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "./motion/presets";
@@ -594,7 +595,10 @@ export function App() {
   );
   const [isTourOpen, setIsTourOpen] = useState(false);
   const tourTimerRef = useRef<number | null>(null);
-  const [confetti, setConfetti] = useState<{ key: number; intensity: "win" | "round" }>({
+  const [confetti, setConfetti] = useState<{
+    key: number;
+    intensity: "win" | "round" | "casino-gold" | "doom";
+  }>({
     key: 0,
     intensity: "win"
   });
@@ -688,7 +692,7 @@ export function App() {
       setScreen("intro");
     }
     try {
-      const [qRes, pRes, cRes, kRes, cbRes, ssRes, stRes, impRes] = await Promise.all([
+      const [qRes, pRes, cRes, kRes, cbRes, ssRes, stRes, impRes, wcRes] = await Promise.all([
         fetch("/questions.json", { cache: "no-store" }),
         fetch("/penalties.json", { cache: "no-store" }),
         fetch("/challenges.json", { cache: "no-store" }),
@@ -696,7 +700,8 @@ export function App() {
         fetch("/carrotBluffs.json", { cache: "no-store" }),
         fetch("/singSongs.json", { cache: "no-store" }),
         fetch("/singTwists.json", { cache: "no-store" }),
-        fetch("/impressions.json", { cache: "no-store" })
+        fetch("/impressions.json", { cache: "no-store" }),
+        fetch("/wildcards.json", { cache: "no-store" })
       ]);
       if (
         !qRes.ok ||
@@ -706,10 +711,11 @@ export function App() {
         !cbRes.ok ||
         !ssRes.ok ||
         !stRes.ok ||
-        !impRes.ok
+        !impRes.ok ||
+        !wcRes.ok
       ) {
         throw new Error(
-          `HTTP ${qRes.status} / ${pRes.status} / ${cRes.status} / ${kRes.status} / ${cbRes.status} / ${ssRes.status} / ${stRes.status} / ${impRes.status}`
+          `HTTP ${qRes.status} / ${pRes.status} / ${cRes.status} / ${kRes.status} / ${cbRes.status} / ${ssRes.status} / ${stRes.status} / ${impRes.status} / ${wcRes.status}`
         );
       }
       const [
@@ -720,7 +726,8 @@ export function App() {
         carrotBluffs,
         singSongs,
         singTwists,
-        impressions
+        impressions,
+        wildcards
       ] = (await Promise.all([
         qRes.json(),
         pRes.json(),
@@ -729,7 +736,8 @@ export function App() {
         cbRes.json(),
         ssRes.json(),
         stRes.json(),
-        impRes.json()
+        impRes.json(),
+        wcRes.json()
       ])) as [
         QuestionItem[],
         PenaltyItem[],
@@ -738,7 +746,8 @@ export function App() {
         CarrotBluffItem[],
         SingSongItem[],
         SingTwistItem[],
-        ImpressionItem[]
+        ImpressionItem[],
+        WildcardCardItem[]
       ];
 
       if (
@@ -749,7 +758,8 @@ export function App() {
         !Array.isArray(carrotBluffs) ||
         !Array.isArray(singSongs) ||
         !Array.isArray(singTwists) ||
-        !Array.isArray(impressions)
+        !Array.isArray(impressions) ||
+        !Array.isArray(wildcards)
       ) {
         throw new Error("A deck JSON file is not a valid JSON array.");
       }
@@ -762,7 +772,8 @@ export function App() {
         carrotBluffs,
         singSongs,
         singTwists,
-        impressions
+        impressions,
+        wildcards
       });
       if (initialStorage.current) {
         eng.hydratePrefs(initialStorage.current);
@@ -951,6 +962,13 @@ export function App() {
             `${spin.asker.name} asks ${spin.winner.name}. ${spin.winner.name}, choose Truth or Dare.`
           );
         }
+      } else if (spin.wildcardCard && spin.winner) {
+        setLiveAnnouncement(
+          spin.wildcardSlot === "doom"
+            ? `${spin.winner.name} landed on the Obsidian Card of Doom! Tap the face-down card to flip and reveal.`
+            : `${spin.winner.name} landed on a Casino Wild Card! Tap the face-down foil card to flip and reveal.`
+        );
+        soundEngine.playCasinoDeal();
       } else if (spin.wildcardKind === "pass-to-friend" && spin.pendingPassFrom) {
         setLiveAnnouncement(
           `Wildcard: Pass to a Friend. ${spin.pendingPassFrom.name} chooses who answers next.`
@@ -979,8 +997,10 @@ export function App() {
           `${spin.winner.name} steps onto the set! Snap the Movie Clapperboard to reveal your actor and iconic line.`
         );
       }
-      soundEngine.playWinChime();
-      setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+      if (!spin.wildcardCard) {
+        soundEngine.playWinChime();
+        setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+      }
     }
     syncState();
   }, [syncState]);
@@ -1465,6 +1485,99 @@ export function App() {
     syncState();
   };
 
+  const handleFlipWildcard = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.flipWildcardCard();
+    if (!res.ok || !res.card) return;
+    if (res.card.tier === "doom") {
+      soundEngine.playDoomSting();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "doom" }));
+    } else if (res.card.tier === "vip") {
+      soundEngine.playCasinoJackpot();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "casino-gold" }));
+    } else {
+      soundEngine.playWildcardReveal();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "win" }));
+    }
+    setLiveAnnouncement(
+      `Flipped ${res.card.title}! ${res.card.ruleText}`
+    );
+    syncState();
+  };
+
+  const handleResolveWildcard = (choice: "penalty" | "questions" = "penalty") => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.resolveWildcardCard(choice);
+    if (!res.ok) return;
+    if (res.draw?.reshuffled && res.draw.question) {
+      setReshuffleMessage(
+        `All ${res.draw.question.level} questions were played. Deck reshuffled (${res.draw.total} ready).`
+      );
+    }
+    if (res.action === "completed" && res.turnResult) {
+      soundEngine.playCasinoJackpot();
+      syncState();
+      if (res.turnResult.roundComplete) {
+        soundEngine.playRoundComplete();
+        setConfetti(prev => ({ key: prev.key + 1, intensity: "round" }));
+        setRoundSummary(res.turnResult);
+      }
+      return;
+    }
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
+  const handleAssignWildcardVictim = (targetPlayerId: string) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.assignWildcardVictim(targetPlayerId);
+    if (!res.ok) return;
+    if (res.draw?.reshuffled && res.draw.question) {
+      setReshuffleMessage(
+        `All ${res.draw.question.level} questions were played. Deck reshuffled (${res.draw.total} ready).`
+      );
+    }
+    if (res.action === "penalty") {
+      soundEngine.playDoomSting();
+    } else {
+      soundEngine.playCardDeal();
+    }
+    syncState();
+  };
+
+  const handleUseShield = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.useShieldOnWildcard();
+    if (!res.ok || !res.turnResult) return;
+    soundEngine.playShieldDeflect();
+    setConfetti(prev => ({ key: prev.key + 1, intensity: "casino-gold" }));
+    setLiveAnnouncement(
+      `${res.blockedPlayer?.name ?? "Player"} used a Golden Shield to block the card safely!`
+    );
+    syncState();
+    if (res.turnResult.roundComplete) {
+      soundEngine.playRoundComplete();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "round" }));
+      setRoundSummary(res.turnResult);
+    }
+  };
+
+  const handleNextMultiPenalty = () => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.advanceMultiPenalty();
+    if (res.hasMore) {
+      soundEngine.playCardDeal();
+      syncState();
+      return;
+    }
+    finishTurn("penalty");
+  };
+
   const handleCantAnswer = () => {
     const eng = engineRef.current;
     if (!eng || !snapshot) return;
@@ -1729,7 +1842,13 @@ export function App() {
                     winnerAskerGlowSliceId={winnerAskerGlowSliceId}
                     activePronouns={snapshot.activePronouns}
                     activeWildcard={snapshot.activeWildcard}
+                    wildcardState={snapshot.wildcardState}
+                    activeCurse={snapshot.activeCurse}
+                    wildcardNote={snapshot.wildcardNote}
                     doubleRemaining={snapshot.doubleRemaining}
+                    questionTotal={snapshot.questionTotal}
+                    penaltiesRemaining={snapshot.penaltiesRemaining}
+                    penaltyTotal={snapshot.penaltyTotal}
                     pendingPassFrom={snapshot.pendingPassFrom}
                     truthOrDareChoice={snapshot.truthOrDareChoice}
                     currentQuestion={snapshot.currentQuestion}
@@ -1781,6 +1900,10 @@ export function App() {
                       setScreen("setup");
                     }}
                     onAssignPassedPlayer={handleAssignPassedPlayer}
+                    onFlipWildcard={handleFlipWildcard}
+                    onResolveWildcard={handleResolveWildcard}
+                    onAssignWildcardVictim={handleAssignWildcardVictim}
+                    onUseShield={handleUseShield}
                     onAnswered={handleAnswered}
                     onNextDoubleQuestion={handleNextDoubleQuestion}
                     onCantAnswer={handleCantAnswer}
@@ -1790,6 +1913,7 @@ export function App() {
                     onCompleteVote={handleCompleteVote}
                     onSkipVote={handleSkipVote}
                     onPenaltyDone={() => finishTurn("penalty")}
+                    onNextMultiPenalty={handleNextMultiPenalty}
                     onSwapPenalty={handleSwapPenalty}
                   />
                 ) : null}
@@ -1802,8 +1926,9 @@ export function App() {
                   Spin &amp; Know
                 </p>
                 <p className="footer-note">
-                  500 clean questions, 104 sing-along songs, 84 vocal twists, 100 movie &amp; series
-                  impressions, 32 King dares, 32 Carrot bluffs, 24 challenges, 48 forfeits.
+                  500 clean questions, 48 UNO wild &amp; doom cards, 104 sing-along songs, 84 vocal
+                  twists, 100 movie &amp; series impressions, 32 King dares, 32 Carrot bluffs, 24
+                  challenges, 48 forfeits.
                 </p>
               </div>
             </footer>

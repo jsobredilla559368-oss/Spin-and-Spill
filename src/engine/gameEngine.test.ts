@@ -18,7 +18,8 @@ import {
   type Player,
   type QuestionItem,
   type SingSongItem,
-  type SingTwistItem
+  type SingTwistItem,
+  type WildcardCardItem
 } from "./gameEngine";
 
 const questions = JSON.parse(
@@ -53,6 +54,10 @@ const impressions = JSON.parse(
   readFileSync(resolve(process.cwd(), "impressions.json"), "utf8")
 ) as ImpressionItem[];
 
+const wildcards = JSON.parse(
+  readFileSync(resolve(process.cwd(), "wildcards.json"), "utf8")
+) as WildcardCardItem[];
+
 describe("Spin & Know gameEngine", () => {
   it("validates required, max-20, unique, and max-12 player names", () => {
     expect(validatePlayerName("", []).ok).toBe(false);
@@ -82,7 +87,7 @@ describe("Spin & Know gameEngine", () => {
     }
   });
 
-  it("caps wildcard slices at <= 3 and <= 25% of total wheel slices without color collisions", () => {
+  it("builds Gold WILD and Obsidian DOOM slices for 2-12 players in standard & chaos modes without color collisions", () => {
     const emptyStats = {
       answered: 0,
       penaltiesTaken: 0,
@@ -100,6 +105,9 @@ describe("Spin & Know gameEngine", () => {
       firstTakeSongs: 0,
       impressionsCompleted: 0,
       oneTakeImpressions: 0,
+      wildcardsPlayed: 0,
+      doomsSurvived: 0,
+      shieldsUsed: 0,
       lovedVotes: 0,
       currentStreak: 0,
       bestStreak: 0
@@ -111,19 +119,33 @@ describe("Spin & Know gameEngine", () => {
         name: `Player ${i}`,
         gender: "Prefer not to say",
         playedThisRound: false,
+        shields: 0,
         stats: { ...emptyStats }
       }));
 
-      const slices = buildWheelSlices(roster, true, 1);
-      const wildcards = slices.filter(s => s.kind === "wildcard");
-      const playerSlices = slices.filter(s => s.kind === "player");
+      const stdSlices = buildWheelSlices(roster, true, 1, "standard");
+      const stdWilds = stdSlices.filter(s => s.kind === "wildcard");
+      const stdPlayers = stdSlices.filter(s => s.kind === "player");
 
-      expect(playerSlices).toHaveLength(n);
-      expect(wildcards.length).toBeLessThanOrEqual(3);
-      expect(wildcards.length / slices.length).toBeLessThanOrEqual(0.25);
+      expect(stdPlayers).toHaveLength(n);
+      expect(stdWilds.length).toBeGreaterThanOrEqual(1);
+      expect(stdWilds.length).toBeLessThanOrEqual(4);
+      if (n >= 3) {
+        expect(stdWilds.some(s => s.wildcardSlot === "wild")).toBe(true);
+        expect(stdWilds.some(s => s.wildcardSlot === "doom")).toBe(true);
+      }
 
-      for (let i = 0; i < slices.length; i++) {
-        expect(slices[i].colorKey).not.toBe(slices[(i + 1) % slices.length].colorKey);
+      for (let i = 0; i < stdSlices.length; i++) {
+        expect(stdSlices[i].colorKey).not.toBe(stdSlices[(i + 1) % stdSlices.length].colorKey);
+      }
+
+      const chaosSlices = buildWheelSlices(roster, true, 1, "chaos");
+      const chaosWilds = chaosSlices.filter(s => s.kind === "wildcard");
+      expect(chaosWilds.length).toBeGreaterThan(stdWilds.length);
+      expect(chaosWilds.some(s => s.wildcardSlot === "wild")).toBe(true);
+      expect(chaosWilds.some(s => s.wildcardSlot === "doom")).toBe(true);
+      for (let i = 0; i < chaosSlices.length; i++) {
+        expect(chaosSlices[i].colorKey).not.toBe(chaosSlices[(i + 1) % chaosSlices.length].colorKey);
       }
     }
   });
@@ -166,55 +188,268 @@ describe("Spin & Know gameEngine", () => {
     expect(sawReshuffle).toBe(true);
   });
 
-  it("handles wildcard slices (double question, pass to friend, group question, swap level)", () => {
-    // With 3 players in Round 1, buildWheelSlices places 1 wildcard (double-question) at index 1
-    const engine = createGameEngine({
+  it("runs full 48-card Casino Wildcards & Cards of Doom lifecycle (+4, Reverse, Shield block, Double Doom, Doom Roulette, Badges & Chaos prefs)", () => {
+    expect(wildcards.length).toBe(48);
+    expect(wildcards.filter(c => c.tier === "vip")).toHaveLength(12);
+    expect(wildcards.filter(c => c.tier === "action")).toHaveLength(12);
+    expect(wildcards.filter(c => c.tier === "curse")).toHaveLength(12);
+    expect(wildcards.filter(c => c.tier === "doom")).toHaveLength(12);
+
+    // Build focused custom deck to deterministically exercise key mechanics end-to-end
+    const shieldCard = wildcards.find(c => c.mechanic === "grant-shield")!;
+    const drawFourCard = wildcards.find(c => c.mechanic === "draw-four")!;
+    const reverseCard = wildcards.find(c => c.mechanic === "reverse-neighbor")!;
+    const curseCard = wildcards.find(c => c.mechanic === "curse-question" && c.forceTimerSeconds === 15)!;
+    const doomPenaltyCard = wildcards.find(c => c.mechanic === "doom-penalty")!;
+    const doomDoubleCard = wildcards.find(c => c.mechanic === "doom-double")!;
+    const doomRouletteCard = wildcards.find(c => c.mechanic === "doom-roulette")!;
+
+    // 1) Grant Golden Shield -> then block a Card of Doom!
+    const shieldEngine = createGameEngine({
       questions,
       penalties,
       challenges,
-      randomInt: max => (max === 4 ? 1 : 0) // force landing on wildcard slice index 1
+      wildcards: [shieldCard, doomPenaltyCard],
+      randomInt: max => (max === 5 ? 1 : max === 8 ? 1 : 0) // 3 players standard -> 5 slices: index 1 is WILD, index 3 is DOOM
     });
-    engine.addPlayer("Maya", "Female");
-    engine.addPlayer("Leo", "Male");
-    engine.addPlayer("Sam", "Non-binary");
+    shieldEngine.addPlayer("Maya", "Female");
+    shieldEngine.addPlayer("Leo", "Male");
+    shieldEngine.addPlayer("Sam", "Non-binary");
 
-    const spinDouble = engine.spinWheel();
-    expect(spinDouble.wildcardKind).toBe("double-question");
-    expect(spinDouble.question).not.toBeNull();
-    expect(engine.getSnapshot().doubleRemaining).toBe(1);
+    // Land on WILD (index 1) -> sealed card
+    const sp1 = shieldEngine.spinWheel();
+    expect(sp1.ok).toBe(true);
+    expect(sp1.wildcardSlot).toBe("wild");
+    expect(shieldEngine.getSnapshot().wildcardState?.phase).toBe("sealed");
+    expect(shieldEngine.spinWheel().ok).toBe(false); // locked while sealed
 
-    const secondDraw = engine.advanceDoubleQuestion();
-    expect(secondDraw.question).not.toBeNull();
-    expect(engine.getSnapshot().doubleRemaining).toBe(0);
-    engine.completeTurn("answered");
+    const flip1 = shieldEngine.flipWildcardCard();
+    expect(flip1.ok).toBe(true);
+    expect(flip1.card?.mechanic).toBe("grant-shield");
+    expect(flip1.canUseShield).toBe(false);
 
-    // Round 2 wildcard is pass-to-friend
-    engine.startNextRound();
-    const spinPass = engine.spinWheel();
-    expect(spinPass.wildcardKind).toBe("pass-to-friend");
-    expect(spinPass.pendingPassFrom).not.toBeNull();
-    const targetId = engine.getSnapshot().players[2].id;
-    const assigned = engine.assignPassedPlayer(targetId);
-    expect(assigned.ok).toBe(true);
-    expect(assigned.winner?.id).toBe(targetId);
-    expect(assigned.question).not.toBeNull();
-    engine.completeTurn("answered");
+    const res1 = shieldEngine.resolveWildcardCard();
+    expect(res1.ok).toBe(true);
+    expect(res1.action).toBe("completed");
+    const mayaAfterShield = shieldEngine.getSnapshot().players.find(p => p.name === "Maya")!;
+    expect(mayaAfterShield.shields).toBe(1);
+    expect(mayaAfterShield.stats.wildcardsPlayed).toBe(1);
 
-    // Round 3 wildcard is group-question
-    engine.startNextRound();
-    const spinGroup = engine.spinWheel();
-    expect(spinGroup.wildcardKind).toBe("group-question");
-    expect(spinGroup.winner).toBeNull();
-    expect(spinGroup.question).not.toBeNull();
-    engine.completeTurn("answered");
+    // 2) Exercise UNO +4 Hot Seat, UNO Reverse, Curse, Double Doom (2 penalties & 2 Deep Dive escape), and Doom Roulette
+    let forcedSlice = 1;
+    const chaosEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [drawFourCard, reverseCard, curseCard, doomDoubleCard, doomRouletteCard, doomPenaltyCard],
+      randomInt: max => (max === 5 ? forcedSlice : max === 8 ? 1 : 0)
+    });
+    chaosEngine.setFunModes({ wildcardIntensity: "chaos", badges: true });
+    expect(chaosEngine.getSnapshot().funModes.wildcardIntensity).toBe("chaos");
 
-    // Round 4 wildcard is swap-level
-    engine.startNextRound();
-    expect(engine.getSnapshot().selectedLevel).toBe("Ice Breaker");
-    const spinSwap = engine.spinWheel();
-    expect(spinSwap.wildcardKind).toBe("swap-level");
-    expect(engine.getSnapshot().selectedLevel).toBe("Getting Closer");
-    expect(spinSwap.question?.level).toBe("Getting Closer");
+    // Check prefs persistence for wildcardIntensity
+    const exported = chaosEngine.exportPrefs();
+    expect(exported.funModes?.wildcardIntensity).toBe("chaos");
+    const rehydrated = createGameEngine({ questions, penalties, challenges, wildcards });
+    rehydrated.hydratePrefs(exported);
+    expect(rehydrated.getSnapshot().funModes.wildcardIntensity).toBe("chaos");
+
+    // Switch back to standard (5 slices for 3 players: [P0, WILD(1), P1, DOOM(3), P2])
+    chaosEngine.setFunModes({ wildcardIntensity: "standard" });
+    chaosEngine.addPlayer("Maya", "Female");
+    chaosEngine.addPlayer("Leo", "Male");
+    chaosEngine.addPlayer("Sam", "Non-binary");
+
+    // Test +4 Hot Seat (popped from shuffled wildOnlyPool)
+    const fourEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [drawFourCard, doomDoubleCard],
+      randomInt: max => (max === 5 ? 1 : max === 8 ? 1 : 0)
+    });
+    fourEngine.addPlayer("Maya", "Female");
+    fourEngine.addPlayer("Leo", "Male");
+    fourEngine.addPlayer("Sam", "Non-binary");
+    fourEngine.spinWheel();
+    fourEngine.flipWildcardCard();
+    const res4 = fourEngine.resolveWildcardCard();
+    expect(res4.action).toBe("question");
+    expect(fourEngine.getSnapshot().questionTotal).toBe(4);
+    expect(fourEngine.getSnapshot().doubleRemaining).toBe(3);
+    fourEngine.advanceDoubleQuestion();
+    fourEngine.advanceDoubleQuestion();
+    fourEngine.advanceDoubleQuestion();
+    expect(fourEngine.getSnapshot().doubleRemaining).toBe(0);
+    fourEngine.completeTurn("answered");
+
+    // Now test DOOM slice (index 3) -> Double Doom 2-forfeit path!
+    const doomEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [shieldCard, doomDoubleCard],
+      randomInt: max => (max === 5 ? 3 : 0) // index 3 is DOOM slice!
+    });
+    doomEngine.addPlayer("Maya", "Female");
+    doomEngine.addPlayer("Leo", "Male");
+    doomEngine.addPlayer("Sam", "Non-binary");
+
+    const spDoom = doomEngine.spinWheel();
+    expect(spDoom.wildcardSlot).toBe("doom");
+    expect(doomEngine.getSnapshot().wildcardState?.card.mechanic).toBe("doom-double");
+    doomEngine.flipWildcardCard();
+    const resDoublePen = doomEngine.resolveWildcardCard("penalty");
+    expect(resDoublePen.action).toBe("penalty");
+    expect(doomEngine.getSnapshot().penaltyTotal).toBe(2);
+    expect(doomEngine.getSnapshot().penaltiesRemaining).toBe(1);
+    const secondPen = doomEngine.advanceMultiPenalty();
+    expect(secondPen.hasMore).toBe(true);
+    expect(doomEngine.getSnapshot().penaltiesRemaining).toBe(0);
+    expect(doomEngine.advanceMultiPenalty().hasMore).toBe(false);
+    const doneDoom = doomEngine.completeTurn("penalty");
+    expect(doneDoom.turnStats.doomsTriggered).toBe(1);
+    const survivor = doomEngine.getSnapshot().players.find(p => p.stats.doomsSurvived > 0);
+    expect(survivor).toBeDefined();
+
+    // Test Double Doom -> 2 Deep Dive questions escape path!
+    doomEngine.spinWheel();
+    doomEngine.flipWildcardCard();
+    const resEscape = doomEngine.resolveWildcardCard("questions");
+    expect(resEscape.action).toBe("question");
+    expect(doomEngine.getSnapshot().selectedLevel).toBe("Deep Dive");
+    expect(doomEngine.getSnapshot().questionTotal).toBe(2);
+    expect(doomEngine.getSnapshot().doubleRemaining).toBe(1);
+    doomEngine.advanceDoubleQuestion();
+    doomEngine.completeTurn("answered");
+
+    // Test High Roller & Doom Survivor badges at Round Complete!
+    let targetSlotKind: "wild" | "doom" = "wild";
+    let blockEngineRef: ReturnType<typeof createGameEngine> | null = null;
+    const blockEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [shieldCard, doomPenaltyCard],
+      randomInt: max => {
+        if (max === 5 && blockEngineRef) {
+          const idx = blockEngineRef
+            .getSnapshot()
+            .wheelSlices.findIndex(s => s.wildcardSlot === targetSlotKind);
+          if (idx >= 0) return idx;
+        }
+        return max === 8 ? 1 : 0;
+      }
+    });
+    blockEngineRef = blockEngine;
+    blockEngine.addPlayer("Maya", "Female");
+    blockEngine.addPlayer("Leo", "Male");
+    blockEngine.addPlayer("Sam", "Non-binary");
+
+    // Turn 1: Maya lands WILD -> gets Golden Shield + completes turn
+    targetSlotKind = "wild";
+    blockEngine.spinWheel();
+    blockEngine.flipWildcardCard();
+    blockEngine.resolveWildcardCard();
+    expect(blockEngine.getSnapshot().players[0].shields).toBe(1);
+    expect(blockEngine.getSnapshot().playedCount).toBe(1);
+
+    // Turn 2: Leo lands DOOM -> completes penalty
+    targetSlotKind = "doom";
+    blockEngine.spinWheel();
+    blockEngine.flipWildcardCard();
+    blockEngine.resolveWildcardCard();
+    blockEngine.completeTurn("penalty");
+    expect(blockEngine.getSnapshot().playedCount).toBe(2);
+
+    // Turn 3: Sam lands DOOM -> completes penalty -> Round Complete with High Roller & Doom Survivor!
+    blockEngine.spinWheel();
+    blockEngine.flipWildcardCard();
+    blockEngine.resolveWildcardCard();
+    const roundEnd = blockEngine.completeTurn("penalty");
+    expect(roundEnd.roundComplete).toBe(true);
+    expect(roundEnd.badges.some(b => b.id === "high-roller")).toBe(true);
+    expect(roundEnd.badges.some(b => b.id === "doom-survivor")).toBe(true);
+
+    // Verify UNO Reverse bounces holder to neighbor!
+    const revEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [reverseCard, doomPenaltyCard],
+      randomInt: max => (max === 3 ? 1 : max === 8 ? 1 : 0) // 2 players -> 3 slices, index 1 is WILD
+    });
+    revEngine.addPlayer("Maya", "Female");
+    revEngine.addPlayer("Leo", "Male");
+    revEngine.spinWheel(); // Maya (idx 0) lands WILD
+    revEngine.flipWildcardCard();
+    const revRes = revEngine.resolveWildcardCard();
+    expect(revRes.action).toBe("question");
+    expect(revRes.target?.name).toBe("Leo"); // bounced to neighbor!
+
+    // Penalties Off safeguard check + victim pick on Doom Roulette!
+    const rouletteEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [reverseCard, doomRouletteCard],
+      randomInt: max => (max === 5 ? 3 : 0)
+    });
+    rouletteEngine.addPlayer("Maya", "Female");
+    rouletteEngine.addPlayer("Leo", "Male");
+    rouletteEngine.addPlayer("Sam", "Non-binary");
+    rouletteEngine.setPenaltiesEnabled(false); // Penalties Off safeguard!
+    rouletteEngine.spinWheel();
+    rouletteEngine.flipWildcardCard();
+    expect(rouletteEngine.resolveWildcardCard().action).toBe("victim-pick");
+    const samId = rouletteEngine.getSnapshot().players[2].id;
+    const victimRes = rouletteEngine.assignWildcardVictim(samId);
+    expect(victimRes.ok).toBe(true);
+    expect(victimRes.action).toBe("question"); // Penalties Off -> safe Deep Dive question!
+    expect(rouletteEngine.getSnapshot().selectedLevel).toBe("Deep Dive");
+    expect(rouletteEngine.getSnapshot().activePlayer?.id).toBe(samId);
+    rouletteEngine.completeTurn("answered");
+
+    // Shield deflection directly on a Card of Doom + Shield Master badge!
+    let ambushCall = 0;
+    let pickLeoNext = false;
+    const shieldBlockFlow = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [shieldCard, doomPenaltyCard],
+      randomInt: max => {
+        if (max === 3) return 1; // WILD slice in 2-player standard
+        if (max === 2) return pickLeoNext ? 1 : 0;
+        if (max === 8) return ambushCall++ === 0 ? 1 : 0; // 1st WILD = shield, 2nd WILD = Doom ambush!
+        return 0;
+      }
+    });
+    shieldBlockFlow.addPlayer("Maya", "Female");
+    shieldBlockFlow.addPlayer("Leo", "Male");
+    ambushCall = 0; // reset after initial deck shuffles
+    shieldBlockFlow.spinWheel(); // Maya -> shield
+    shieldBlockFlow.flipWildcardCard();
+    shieldBlockFlow.resolveWildcardCard();
+    expect(shieldBlockFlow.getSnapshot().players[0].shields).toBe(1);
+    // Leo takes regular turn so both have played
+    shieldBlockFlow.setFunModes({ wildcards: false, challenges: false });
+    pickLeoNext = true;
+    shieldBlockFlow.spinWheel();
+    shieldBlockFlow.completeTurn("answered");
+    pickLeoNext = false;
+    // Now both played -> next spin picks index 0 (Maya) for Doom ambush!
+    shieldBlockFlow.setFunModes({ wildcards: true });
+    shieldBlockFlow.spinWheel();
+    const doomFlip = shieldBlockFlow.flipWildcardCard();
+    expect(doomFlip.card?.tier).toBe("doom");
+    expect(doomFlip.canUseShield).toBe(true);
+    const blocked = shieldBlockFlow.useShieldOnWildcard();
+    expect(blocked.ok).toBe(true);
+    expect(blocked.blockedPlayer?.shields).toBe(0);
+    expect(blocked.blockedPlayer?.stats.shieldsUsed).toBe(1);
+    expect(blocked.blockedPlayer?.stats.doomsSurvived).toBe(1);
+    expect(blocked.turnResult?.badges.some(b => b.id === "shield-master")).toBe(true);
   });
 
   it("draws a bonus challenge card (1-in-8) and allows switching to a regular question", () => {

@@ -37,9 +37,9 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
               ? "Paused in The Impressionalist so the wheel stays 100% players."
               : isTod
               ? "Paused in Truth or Dare so both wheel rings stay 100% players."
-              : playerCount < 3
-                ? "Adds Double, Pass, Group, and Swap slices once 3+ players join (capped at 25% of wheel)."
-                : "Adds up to 3 Gold wildcard slices alongside equal player slices."
+              : playerCount < 2
+                ? "Adds gleaming Gold WILD and Obsidian DOOM slices once 2+ players join (48 UNO & Casino cards)."
+                : "Adds Gold WILD and Obsidian DOOM slices drawing from 48 UNO, VIP Shield, Curse, and Doom cards."
     },
     {
       key: "groupVote",
@@ -135,6 +135,31 @@ export function FunModesCard({ gameMode, funModes, playerCount, onUpdate }: FunM
                   </span>
                 </button>
               </div>
+
+              {item.key === "wildcards" && isOn && !paused ? (
+                <div className="timer-duration-row" role="group" aria-label="Wildcard chaos intensity">
+                  <span className="small-caps-label">Wild &amp; Doom density</span>
+                  <div className="timer-duration-pills">
+                    {(
+                      [
+                        { value: "standard", label: "Standard" },
+                        { value: "chaos", label: "UNO Chaos" }
+                      ] as const
+                    ).map(opt => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        id={`btn-wildcard-intensity-${opt.value}`}
+                        className="control-pill"
+                        aria-pressed={funModes.wildcardIntensity === opt.value}
+                        onClick={() => onUpdate({ wildcardIntensity: opt.value })}
+                      >
+                        <span className="btn-label">{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
 
               {item.key === "timer" && isOn && !builtIn ? (
                 <div className="timer-duration-row" role="group" aria-label="Timer duration">

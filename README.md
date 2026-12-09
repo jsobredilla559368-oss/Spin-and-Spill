@@ -29,7 +29,7 @@ Because browsers block `fetch()` requests over `file://`, always serve the app (
 
 Configure all 5 modes inside the **Fun modes** section in Setup (saved in `localStorage`):
 
-- **Wildcard slices** (default On): Adds up to 3 special Brass slices (`Double Question`, `Pass to a Friend`, `Group Question`, `Swap Level`) alongside equal player slices once 3+ players join, capped at 25% of the wheel.
+- **Wildcard slices** (default On, with **Standard** or **UNO Chaos** density): Adds gleaming Gold **WILD** and Obsidian **DOOM** slices right onto the wheel for 2 to 12 players, drawing from 48 unique UNO & Casino cards (`wildcards.json`) across 4 tiers: **VIP Gold** (collectible Golden Shields, Safe Passes, Dealer's Choice), **UNO Action** (`+2`, `+4`, `UNO Reverse`, `All-In`, `Wild Level Shift`), **Table Curses** (pinned speech/timer modifiers), and **Cards of Doom** (`The Card of Doom`, `Double Doom`, `Doom Roulette`, `Streak Wipeout`). Landing on one opens the interactive **3D Tap-to-Flip Casino Felt Spotlight** with holographic foil sheen, custom casino/doom audio, Golden Shield blocking, and **High Roller / Doom Survivor / Shield Master** round badges.
 - **Group vote** (default On): Shows a post-answer rating card (`Loved it`, `Interesting`, `Want more`) with a tally reveal.
 - **Timer ring** (default Off): Adds an optional 30s or 60s Brass countdown ring around prompts with Pause/Resume and a gentle finish notice (never auto-skips).
 - **Challenge cards** (default On): Mixes occasional clean tabletop dares and speed prompts from `challenges.json` into spins (1 in 8 chance on player slices).
@@ -81,7 +81,7 @@ Switch to **The Impressionalist** with 2 to 12 players in Setup or between turns
 
 ## How to add questions, penalties, challenges, King dares, Carrot bluffs, Sing decks, or Impressions
 
-`questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, `carrotBluffs.json`, `singSongs.json`, `singTwists.json`, and `impressions.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
+`questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, `carrotBluffs.json`, `singSongs.json`, `singTwists.json`, `impressions.json`, and `wildcards.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
 
 - **Questions (`questions.json`):** `{ "id": "ib-121", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly", "category": "...", "text": "..." }`
 - **Penalties (`penalties.json`):** `{ "id": "pen-049", "type": "physical" | "spoken", "text": "..." }`
@@ -91,6 +91,7 @@ Switch to **The Impressionalist** with 2 to 12 players in Setup or between turns
 - **Sing Songs (`singSongs.json`):** `{ "id": "ss-105", "title": "...", "artist": "...", "vibe": "Pop Anthems" | "Throwbacks" | "Disney & Movies" | "Karaoke Classics" | "Indie & Alt Pop" | "OPM Hits", "era": "2020s", "youtubeId": "<11-char-YouTube-ID>" }`
 - **Sing Twists (`singTwists.json`):** `{ "id": "st-085", "category": "Vocal Style" | "Acting & Stage" | "Crowd Play", "title": "...", "text": "..." }`
 - **Impressions (`impressions.json`):** `{ "id": "imp-101", "pack": "Hollywood Movies" | "TV & Streaming Series" | "Pinoy Cinema & Series", "actor": "...", "character": "...", "work": "...", "year": "2022", "line": "...", "deliveryCue": "...", "imagePath": "/actors/...", "imageCredit": "Photo via Wikimedia Commons" }`
+- **Wildcards (`wildcards.json`):** `{ "id": "wc-049", "tier": "vip" | "action" | "curse" | "doom", "mechanic": "...", "indexCode": "+4", "title": "...", "subtitle": "...", "ruleText": "...", "curseBanner": null, "questionCount": 4, "penaltyCount": 0, "forceLevel": null, "forceTimerSeconds": null }`
 
 Keep all entries strictly clean (no insults, indecency, discrimination, trauma, health, religion, politics, money, or sexuality) and avoid em dashes.
 

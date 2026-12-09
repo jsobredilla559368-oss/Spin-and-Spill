@@ -10,7 +10,9 @@ import type {
   QuestionItem,
   TruthOrDareChoice,
   VoteCounts,
-  WildcardKind
+  WildcardCardItem,
+  WildcardKind,
+  WildcardTurnState
 } from "../engine/gameEngine";
 import {
   EASE_EDITORIAL,
@@ -20,6 +22,7 @@ import {
 } from "../motion/presets";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
+import { WildcardCasinoStage } from "./WildcardCasinoStage";
 
 interface CardDeckProps {
   gameMode: GameMode;
@@ -28,7 +31,13 @@ interface CardDeckProps {
   activeAsker: Player | null;
   activePronouns: PronounSet | null;
   activeWildcard: WildcardKind | null;
+  wildcardState: WildcardTurnState | null;
+  activeCurse: WildcardCardItem | null;
+  wildcardNote: string | null;
   doubleRemaining: number;
+  questionTotal: number;
+  penaltiesRemaining: number;
+  penaltyTotal: number;
   pendingPassFrom: Player | null;
   truthOrDareChoice: TruthOrDareChoice | null;
   currentQuestion: QuestionItem | null;
@@ -41,6 +50,10 @@ interface CardDeckProps {
   onChooseTruthOrDare: (choice: TruthOrDareChoice) => void;
   onTruthOrDareCompleted: (choice: TruthOrDareChoice) => void;
   onAssignPassedPlayer: (playerId: string) => void;
+  onFlipWildcard: () => void;
+  onResolveWildcard: (choice?: "penalty" | "questions") => void;
+  onAssignWildcardVictim: (targetPlayerId: string) => void;
+  onUseShield: () => void;
   onAnswered: () => void;
   onNextDoubleQuestion: () => void;
   onCantAnswer: () => void;
@@ -50,6 +63,7 @@ interface CardDeckProps {
   onCompleteVote: (votes: VoteCounts) => void;
   onSkipVote: () => void;
   onPenaltyDone: () => void;
+  onNextMultiPenalty: () => void;
   onSwapPenalty: () => void;
 }
 
@@ -60,7 +74,13 @@ export function CardDeck({
   activeAsker,
   activePronouns,
   activeWildcard,
+  wildcardState,
+  activeCurse,
+  wildcardNote,
   doubleRemaining,
+  questionTotal,
+  penaltiesRemaining,
+  penaltyTotal,
   pendingPassFrom,
   truthOrDareChoice,
   currentQuestion,
@@ -73,6 +93,10 @@ export function CardDeck({
   onChooseTruthOrDare,
   onTruthOrDareCompleted,
   onAssignPassedPlayer,
+  onFlipWildcard,
+  onResolveWildcard,
+  onAssignWildcardVictim,
+  onUseShield,
   onAnswered,
   onNextDoubleQuestion,
   onCantAnswer,
@@ -82,13 +106,17 @@ export function CardDeck({
   onCompleteVote,
   onSkipVote,
   onPenaltyDone,
+  onNextMultiPenalty,
   onSwapPenalty
 }: CardDeckProps) {
   const prefersReducedMotion = useReducedMotion();
   const isTod = gameMode === "truth-or-dare";
 
-  const hasPassChooser = Boolean(pendingPassFrom && !isSpinning);
-  const hasPenalty = Boolean(currentPenalty && !isSpinning);
+  const hasCasinoWildcard = Boolean(
+    !isTod && wildcardState && wildcardState.phase !== "resolved" && !isSpinning
+  );
+  const hasPassChooser = Boolean(!hasCasinoWildcard && pendingPassFrom && !isSpinning);
+  const hasPenalty = Boolean(!hasCasinoWildcard && currentPenalty && !isSpinning);
   const hasTodActive = Boolean(
     isTod && activePlayer && activeAsker && truthOrDareChoice && !hasPenalty && !awaitingVote && !isSpinning
   );
@@ -96,29 +124,31 @@ export function CardDeck({
     isTod && activePlayer && activeAsker && !truthOrDareChoice && !hasPenalty && !awaitingVote && !isSpinning
   );
   const hasChallenge = Boolean(
-    !isTod && currentChallenge && activePlayer && !hasPenalty && !awaitingVote && !isSpinning
+    !isTod && !hasCasinoWildcard && currentChallenge && activePlayer && !hasPenalty && !awaitingVote && !isSpinning
   );
   const hasQuestion = Boolean(
-    !isTod && currentQuestion && !hasPenalty && !hasChallenge && !awaitingVote && !isSpinning
+    !isTod && !hasCasinoWildcard && currentQuestion && !hasPenalty && !hasChallenge && !awaitingVote && !isSpinning
   );
 
-  const cardKey = hasPassChooser
-    ? `pass-${pendingPassFrom!.id}`
-    : awaitingVote
-      ? `vote-${activePlayer?.id ?? "group"}`
-      : hasPenalty
-        ? `penalty-${currentPenalty!.id}`
-        : hasTodActive
-          ? `tod-active-${activeAsker!.id}-${activePlayer!.id}-${truthOrDareChoice}`
-          : hasTodChoice
-            ? `tod-choice-${activeAsker!.id}-${activePlayer!.id}`
-            : hasChallenge
-              ? `challenge-${currentChallenge!.id}`
-              : hasQuestion
-                ? `question-${currentQuestion!.id}-${doubleRemaining}`
-                : isSpinning
-                  ? `spinning-${gameMode}`
-                  : `idle-${gameMode}`;
+  const cardKey = hasCasinoWildcard
+    ? `casino-${wildcardState!.sequenceNumber}-${wildcardState!.phase === "victim-pick" ? "pick" : "felt"}`
+    : hasPassChooser
+      ? `pass-${pendingPassFrom!.id}`
+      : awaitingVote
+        ? `vote-${activePlayer?.id ?? "group"}`
+        : hasPenalty
+          ? `penalty-${currentPenalty!.id}-${penaltiesRemaining}`
+          : hasTodActive
+            ? `tod-active-${activeAsker!.id}-${activePlayer!.id}-${truthOrDareChoice}`
+            : hasTodChoice
+              ? `tod-choice-${activeAsker!.id}-${activePlayer!.id}`
+              : hasChallenge
+                ? `challenge-${currentChallenge!.id}`
+                : hasQuestion
+                  ? `question-${currentQuestion!.id}-${doubleRemaining}`
+                  : isSpinning
+                    ? `spinning-${gameMode}`
+                    : `idle-${gameMode}`;
 
   const activePromptText = hasChallenge
     ? currentChallenge!.text
@@ -133,20 +163,23 @@ export function CardDeck({
 
   const isGroupQuestion = activeWildcard === "group-question" && !activePlayer;
 
+  const questionStep = Math.max(1, questionTotal - doubleRemaining);
+  const penaltyStep = Math.max(1, penaltyTotal - penaltiesRemaining);
+
   const questionMetaLabel = useMemo(() => {
     if (!currentQuestion) return "";
-    if (activeWildcard === "double-question") {
-      const part = doubleRemaining > 0 ? "1 of 2" : "2 of 2";
-      return `Double Question (${part}) / ${currentQuestion.level} / ${currentQuestion.category}`;
+    if (questionTotal > 1) {
+      const label = questionTotal === 4 ? "UNO +4 Hot Seat" : "Double Question";
+      return `${label} (${questionStep} of ${questionTotal}) / ${currentQuestion.level} / ${currentQuestion.category}`;
     }
     if (activeWildcard === "group-question") {
-      return `Group Question / ${currentQuestion.level} / ${currentQuestion.category}`;
+      return `All-In Table Question / ${currentQuestion.level} / ${currentQuestion.category}`;
     }
     if (activeWildcard === "swap-level") {
-      return `Level Swapped / ${currentQuestion.level} / ${currentQuestion.category}`;
+      return `Level Shifted / ${currentQuestion.level} / ${currentQuestion.category}`;
     }
     return `${currentQuestion.level} / ${currentQuestion.category}`;
-  }, [activeWildcard, currentQuestion, doubleRemaining]);
+  }, [activeWildcard, currentQuestion, questionStep, questionTotal]);
 
   const turnLineText = useMemo(() => {
     if (isGroupQuestion) {
@@ -161,7 +194,18 @@ export function CardDeck({
   return (
     <div className="deck-slot">
       <AnimatePresence mode="wait" initial={false}>
-        {hasPassChooser ? (
+        {hasCasinoWildcard && wildcardState ? (
+          <WildcardCasinoStage
+            key={cardKey}
+            players={players}
+            wildcardState={wildcardState}
+            penaltiesEnabled={penaltiesEnabled}
+            onFlipCard={onFlipWildcard}
+            onResolveCard={onResolveWildcard}
+            onAssignVictim={onAssignWildcardVictim}
+            onUseShield={onUseShield}
+          />
+        ) : hasPassChooser ? (
           <motion.article
             key={cardKey}
             id="pass-chooser-card"
@@ -212,31 +256,58 @@ export function CardDeck({
             transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
             <p id="penalty-meta" className="prompt-meta">
-              {currentPenalty!.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} /{" "}
-              {activePlayer ? activePlayer.name : "Group"}
+              {penaltyTotal > 1
+                ? `Double Doom Forfeit (${penaltyStep} of ${penaltyTotal}) / ${currentPenalty!.type === "physical" ? "Physical" : "Spoken"}`
+                : `${currentPenalty!.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} / ${activePlayer ? activePlayer.name : "Group"}`}
             </p>
+            {wildcardNote ? (
+              <div className="wildcard-note-pill is-doom">{wildcardNote}</div>
+            ) : null}
             <p id="penalty-turn-line" className="turn-line">
               {activePlayer && activePronouns
                 ? isTod
                   ? `${activePlayer.name} refused the ${truthOrDareChoice ?? "prompt"}. Here is ${activePronouns.possessive} harmless forfeit:`
-                  : `${activePlayer.name} passed on the prompt. Here is ${activePronouns.possessive} penalty:`
-                : "Here is a harmless penalty for passing:"}
+                  : `${activePlayer.name} faces a lighthearted penalty:`
+                : "Here is a harmless penalty for the table:"}
             </p>
             <h2 id="penalty-text" className="question-text-static">
               {currentPenalty!.text}
             </h2>
 
             <div className="card-actions">
-              <button
-                type="button"
-                id="btn-penalty-done"
-                className="btn btn-gold"
-                onClick={onPenaltyDone}
-              >
-                <span className="btn-label">
-                  {isTod ? "Forfeit completed" : "Penalty completed"}
-                </span>
-              </button>
+              {penaltiesRemaining > 0 ? (
+                <button
+                  type="button"
+                  id="btn-penalty-next"
+                  className="btn btn-primary"
+                  onClick={onNextMultiPenalty}
+                >
+                  <span className="btn-label">
+                    Next forfeit ({penaltyStep + 1} of {penaltyTotal})
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  id="btn-penalty-done"
+                  className="btn btn-gold"
+                  onClick={onPenaltyDone}
+                >
+                  <span className="btn-label">
+                    {isTod ? "Forfeit completed" : "Penalty completed"}
+                  </span>
+                </button>
+              )}
+              {!isTod && activePlayer && activePlayer.shields > 0 ? (
+                <button
+                  type="button"
+                  id="btn-penalty-shield"
+                  className="btn btn-gold"
+                  onClick={onUseShield}
+                >
+                  <span className="btn-label">Use Golden Shield (Block!)</span>
+                </button>
+              ) : null}
               {currentPenalty!.type === "physical" ? (
                 <button
                   type="button"
@@ -456,13 +527,30 @@ export function CardDeck({
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
             transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
           >
-            {funModes.timer ? (
+            {activeCurse?.forceTimerSeconds ? (
+              <TimerRing
+                durationSeconds={activeCurse.forceTimerSeconds}
+                resetKey={`${cardKey}-curse`}
+                expiredMessage="Speed Blitz clock is up! Wrap up your answer!"
+              />
+            ) : funModes.timer ? (
               <TimerRing durationSeconds={funModes.timerSeconds} resetKey={cardKey} />
             ) : null}
 
             <p id="question-meta" className="prompt-meta">
               {questionMetaLabel}
             </p>
+            {wildcardNote ? (
+              <div className="wildcard-note-pill">{wildcardNote}</div>
+            ) : null}
+            {activeCurse?.curseBanner ? (
+              <div id="active-curse-banner" className="active-curse-banner" role="status">
+                <span className="active-curse-kicker">
+                  {activeCurse.indexCode} · Active Curse: {activeCurse.title}
+                </span>
+                <p className="active-curse-text">{activeCurse.curseBanner}</p>
+              </div>
+            ) : null}
             <p id="question-turn-line" className="turn-line">
               {turnLineText}
             </p>
@@ -496,7 +584,9 @@ export function CardDeck({
                   className="btn btn-primary"
                   onClick={onNextDoubleQuestion}
                 >
-                  <span className="btn-label">Next question (2 of 2)</span>
+                  <span className="btn-label">
+                    Next question ({questionStep + 1} of {questionTotal})
+                  </span>
                 </button>
               ) : (
                 <button
@@ -508,6 +598,17 @@ export function CardDeck({
                   <span className="btn-label">Answered</span>
                 </button>
               )}
+
+              {activePlayer && activePlayer.shields > 0 ? (
+                <button
+                  type="button"
+                  id="btn-question-shield"
+                  className="btn btn-gold"
+                  onClick={onUseShield}
+                >
+                  <span className="btn-label">Use Golden Shield (Skip)</span>
+                </button>
+              ) : null}
 
               <button
                 type="button"

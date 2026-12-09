@@ -41,4 +41,13 @@ describe("SoundEngine volume controls", () => {
     expect(engine.getLevel()).toBe("off");
     expect(engine.isEnabled()).toBe(false);
   });
+
+  it("safely invokes casino, wildcard, doom, and shield SFX without AudioContext", () => {
+    const engine = new SoundEngine();
+    expect(() => engine.playCasinoDeal()).not.toThrow();
+    expect(() => engine.playCasinoJackpot()).not.toThrow();
+    expect(() => engine.playWildcardReveal()).not.toThrow();
+    expect(() => engine.playDoomSting()).not.toThrow();
+    expect(() => engine.playShieldDeflect()).not.toThrow();
+  });
 });

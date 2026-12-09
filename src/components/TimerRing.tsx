@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
 
 interface TimerRingProps {
-  durationSeconds: 30 | 60;
+  durationSeconds: number;
   resetKey: string;
   expiredMessage?: string;
 }

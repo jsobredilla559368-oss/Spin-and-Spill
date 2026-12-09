@@ -71,6 +71,25 @@ export const WILDCARD_KINDS = [
   "swap-level"
 ] as const;
 
+export const WILDCARD_TIERS = ["vip", "action", "curse", "doom"] as const;
+export const WILDCARD_INTENSITIES = ["standard", "chaos"] as const;
+export const WILDCARD_MECHANICS = [
+  "grant-shield",
+  "skip-safe",
+  "dealers-choice",
+  "draw-two",
+  "draw-four",
+  "reverse-neighbor",
+  "pass-to-friend",
+  "group-all-in",
+  "swap-level",
+  "curse-question",
+  "doom-penalty",
+  "doom-double",
+  "doom-roulette",
+  "doom-bankrupt"
+] as const;
+
 export const MIN_PLAYERS = 2;
 export const MIN_KINGS_GAME_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
@@ -95,7 +114,8 @@ export type SliceColorKey =
   | "emerald"
   | "berry"
   | "teal"
-  | "wildcard-gold";
+  | "wildcard-gold"
+  | "wildcard-doom";
 export type TurnOutcome =
   | "answered"
   | "penalty"
@@ -108,9 +128,14 @@ export type TurnOutcome =
   | "sing-completed"
   | "impression-completed";
 export type WildcardKind = (typeof WILDCARD_KINDS)[number];
+export type WildcardTier = (typeof WILDCARD_TIERS)[number];
+export type WildcardIntensity = (typeof WILDCARD_INTENSITIES)[number];
+export type WildcardMechanic = (typeof WILDCARD_MECHANICS)[number];
+export type WildcardPhase = "sealed" | "revealed" | "victim-pick" | "resolved";
 
 export interface FunModesConfig {
   wildcards: boolean;
+  wildcardIntensity: WildcardIntensity;
   groupVote: boolean;
   timer: boolean;
   timerSeconds: 30 | 60;
@@ -120,6 +145,7 @@ export interface FunModesConfig {
 
 export const DEFAULT_FUN_MODES: FunModesConfig = {
   wildcards: true,
+  wildcardIntensity: "standard",
   groupVote: true,
   timer: false,
   timerSeconds: 30,
@@ -144,6 +170,9 @@ export interface PlayerStats {
   firstTakeSongs: number;
   impressionsCompleted: number;
   oneTakeImpressions: number;
+  wildcardsPlayed: number;
+  doomsSurvived: number;
+  shieldsUsed: number;
   lovedVotes: number;
   currentStreak: number;
   bestStreak: number;
@@ -154,7 +183,33 @@ export interface Player {
   name: string;
   gender: GenderOption;
   playedThisRound: boolean;
+  shields: number;
   stats: PlayerStats;
+}
+
+export interface WildcardCardItem {
+  id: string;
+  tier: WildcardTier;
+  mechanic: WildcardMechanic;
+  indexCode: string;
+  title: string;
+  subtitle: string;
+  ruleText: string;
+  curseBanner: string | null;
+  questionCount: number;
+  penaltyCount: number;
+  forceLevel: IntensityLevel | null;
+  forceTimerSeconds: number | null;
+}
+
+export interface WildcardTurnState {
+  phase: WildcardPhase;
+  slotType: "wild" | "doom";
+  card: WildcardCardItem;
+  holderId: string;
+  targetId: string | null;
+  shieldBlocked: boolean;
+  sequenceNumber: number;
 }
 
 export interface QuestionItem {
@@ -292,6 +347,7 @@ export interface WheelSlice {
   fullLabel: string;
   playerId?: string;
   wildcardKind?: WildcardKind;
+  wildcardSlot?: "wild" | "doom";
   secretNumber?: number;
   colorKey: SliceColorKey;
 }
@@ -324,6 +380,8 @@ export interface RoundStats {
   songRerollsUsed: number;
   impressionsCompleted: number;
   impressionRecastsUsed: number;
+  wildcardsDrawn: number;
+  doomsTriggered: number;
 }
 
 export interface VoteCounts {
@@ -356,6 +414,8 @@ export interface SpinResult {
   asker?: Player | null;
   pronouns?: PronounSet | null;
   wildcardKind?: WildcardKind | null;
+  wildcardSlot?: "wild" | "doom" | null;
+  wildcardCard?: WildcardCardItem | null;
   pendingPassFrom?: Player | null;
   sliceAngle?: number;
   wheelRotation?: number;
@@ -405,7 +465,13 @@ export interface GameSnapshot {
   activeAsker: Player | null;
   activePronouns: PronounSet | null;
   activeWildcard: WildcardKind | null;
+  wildcardState: WildcardTurnState | null;
+  activeCurse: WildcardCardItem | null;
+  wildcardNote: string | null;
   doubleRemaining: number;
+  questionTotal: number;
+  penaltiesRemaining: number;
+  penaltyTotal: number;
   pendingPassFrom: Player | null;
   truthOrDareChoice: TruthOrDareChoice | null;
   currentQuestion: QuestionItem | null;
@@ -444,12 +510,64 @@ export interface SavedPreferences {
 const SLICE_KEYS: readonly SliceColorKey[] = ["coral", "gold", "cobalt", "emerald", "berry", "teal"];
 const PLAYER_TONAL_KEYS: readonly SliceColorKey[] = ["coral", "cobalt", "emerald", "berry", "teal"];
 
-const WILDCARD_META: Record<WildcardKind, { short: string; full: string }> = {
-  "double-question": { short: "Double", full: "Double Question" },
-  "pass-to-friend": { short: "Pass", full: "Pass to a Friend" },
-  "group-question": { short: "Group", full: "Group Question" },
-  "swap-level": { short: "Swap Level", full: "Swap Level" }
-};
+const FALLBACK_WILDCARD_CARDS: readonly WildcardCardItem[] = [
+  {
+    id: "wc-fb-1",
+    tier: "action",
+    mechanic: "draw-two",
+    indexCode: "+2",
+    title: "UNO Draw Two",
+    subtitle: "Double Question Stack",
+    ruleText: "Answer 2 questions back to back before your turn ends.",
+    curseBanner: null,
+    questionCount: 2,
+    penaltyCount: 0,
+    forceLevel: null,
+    forceTimerSeconds: null
+  },
+  {
+    id: "wc-fb-2",
+    tier: "action",
+    mechanic: "pass-to-friend",
+    indexCode: "PASS",
+    title: "Hot Potato Pass",
+    subtitle: "Pick Any Target",
+    ruleText: "Choose any friend at the table to answer this question.",
+    curseBanner: null,
+    questionCount: 1,
+    penaltyCount: 0,
+    forceLevel: null,
+    forceTimerSeconds: null
+  },
+  {
+    id: "wc-fb-3",
+    tier: "action",
+    mechanic: "group-all-in",
+    indexCode: "ALL",
+    title: "All-In Table Question",
+    subtitle: "Everyone Answers",
+    ruleText: "Every player at the table answers this prompt together.",
+    curseBanner: null,
+    questionCount: 1,
+    penaltyCount: 0,
+    forceLevel: null,
+    forceTimerSeconds: null
+  },
+  {
+    id: "wc-fb-4",
+    tier: "doom",
+    mechanic: "doom-penalty",
+    indexCode: "DOOM",
+    title: "The Card of Doom",
+    subtitle: "Instant House Forfeit",
+    ruleText: "Draw an immediate forfeit card unless you burn a Golden Shield.",
+    curseBanner: null,
+    questionCount: 0,
+    penaltyCount: 1,
+    forceLevel: "Deep Dive",
+    forceTimerSeconds: null
+  }
+];
 
 function emptyPlayerStats(): PlayerStats {
   return {
@@ -469,6 +587,9 @@ function emptyPlayerStats(): PlayerStats {
     firstTakeSongs: 0,
     impressionsCompleted: 0,
     oneTakeImpressions: 0,
+    wildcardsPlayed: 0,
+    doomsSurvived: 0,
+    shieldsUsed: 0,
     lovedVotes: 0,
     currentStreak: 0,
     bestStreak: 0
@@ -591,18 +712,41 @@ export function assignSliceColors(count: number): SliceColorKey[] {
 }
 
 /**
- * Build wheel slices with equal player representation and up to 3 wildcard slices
- * capped at <= 25% of the wheel. Zero adjacent color collisions.
+ * Build wheel slices with equal player representation plus gleaming Gold WILD
+ * and Obsidian DOOM slices for 2-12 players. Zero adjacent color collisions.
  */
 export function buildWheelSlices(
   players: readonly Player[],
   wildcardsEnabled: boolean,
-  roundNumber = 1
+  roundNumber = 1,
+  wildcardIntensity: WildcardIntensity = "standard"
 ): WheelSlice[] {
   if (players.length === 0) return [];
 
-  const wildcardCount =
-    wildcardsEnabled && players.length >= 3 ? Math.min(3, Math.floor(players.length / 3)) : 0;
+  let wildcardCount = 0;
+  if (wildcardsEnabled && players.length >= 2) {
+    if (wildcardIntensity === "chaos") {
+      wildcardCount =
+        players.length === 2
+          ? 2
+          : players.length <= 4
+            ? 3
+            : players.length <= 7
+              ? 4
+              : players.length <= 10
+                ? 5
+                : 6;
+    } else {
+      wildcardCount =
+        players.length === 2
+          ? 1
+          : players.length <= 5
+            ? 2
+            : players.length <= 8
+              ? 3
+              : 4;
+    }
+  }
 
   if (wildcardCount === 0) {
     const colors = assignSliceColors(players.length);
@@ -616,11 +760,12 @@ export function buildWheelSlices(
     }));
   }
 
-  // Spread wildcard slots evenly after player indices
-  const insertAfterIndices = new Set<number>();
+  // Spread wildcard/doom slices evenly after player indices so every player keeps 1 equal slice
+  const insertsAfter = new Map<number, number>();
   for (let w = 0; w < wildcardCount; w++) {
     const slot = Math.floor(((w + 1) * players.length) / (wildcardCount + 1)) - 1;
-    insertAfterIndices.add(Math.max(0, Math.min(players.length - 1, slot)));
+    const clamped = Math.max(0, Math.min(players.length - 1, slot));
+    insertsAfter.set(clamped, (insertsAfter.get(clamped) ?? 0) + 1);
   }
 
   const raw: Array<Omit<WheelSlice, "colorKey">> = [];
@@ -633,24 +778,38 @@ export function buildWheelSlices(
       fullLabel: p.name,
       playerId: p.id
     });
-    if (insertAfterIndices.has(idx)) {
-      const kind = WILDCARD_KINDS[(roundNumber - 1 + wildSeq) % WILDCARD_KINDS.length];
+    const toInsert = insertsAfter.get(idx) ?? 0;
+    for (let k = 0; k < toInsert; k++) {
+      const slotType: "wild" | "doom" =
+        wildcardCount === 1
+          ? roundNumber % 2 === 0
+            ? "doom"
+            : "wild"
+          : (wildSeq + roundNumber - 1) % 2 === 1
+            ? "doom"
+            : "wild";
+      const compatKind = WILDCARD_KINDS[(roundNumber - 1 + wildSeq) % WILDCARD_KINDS.length];
       wildSeq++;
       raw.push({
-        id: `wc-${kind}-${wildSeq}`,
+        id: `wc-${slotType}-${wildSeq}`,
         kind: "wildcard",
-        label: WILDCARD_META[kind].short,
-        fullLabel: WILDCARD_META[kind].full,
-        wildcardKind: kind
+        label: slotType === "doom" ? "DOOM" : "WILD",
+        fullLabel: slotType === "doom" ? "Card of Doom" : "Casino Wild Card",
+        wildcardKind: compatKind,
+        wildcardSlot: slotType
       });
     }
   });
 
-  // Assign wildcard-gold to wildcards and vivid party hues to players without collisions
+  // Assign Gold to WILD, Obsidian-Crimson to DOOM, and vivid party hues to players without collisions
   const assigned: WheelSlice[] = raw.map((item, idx) => ({
     ...item,
     colorKey:
-      item.kind === "wildcard" ? "wildcard-gold" : PLAYER_TONAL_KEYS[idx % PLAYER_TONAL_KEYS.length]
+      item.kind === "wildcard"
+        ? item.wildcardSlot === "doom"
+          ? "wildcard-doom"
+          : "wildcard-gold"
+        : PLAYER_TONAL_KEYS[idx % PLAYER_TONAL_KEYS.length]
   }));
 
   for (let i = 0; i < assigned.length; i++) {
@@ -897,6 +1056,27 @@ export function computeRoundBadges(
     v => `${v} answered`
   );
   addTopBadge(
+    "high-roller",
+    "High Roller",
+    p => p.stats.wildcardsPlayed,
+    1,
+    v => `${v} ${v === 1 ? "wildcard" : "wildcards"}`
+  );
+  addTopBadge(
+    "doom-survivor",
+    "Doom Survivor",
+    p => p.stats.doomsSurvived,
+    1,
+    v => `${v} ${v === 1 ? "doom" : "dooms"}`
+  );
+  addTopBadge(
+    "shield-master",
+    "Shield Master",
+    p => p.stats.shieldsUsed,
+    1,
+    v => `${v} ${v === 1 ? "block" : "blocks"}`
+  );
+  addTopBadge(
     "crowd-favorite",
     "Crowd Favorite",
     p => p.stats.lovedVotes,
@@ -934,6 +1114,7 @@ export function createGameEngine(options: {
   singSongs?: readonly SingSongItem[];
   singTwists?: readonly SingTwistItem[];
   impressions?: readonly ImpressionItem[];
+  wildcards?: readonly WildcardCardItem[];
   randomInt?: (max: number) => number;
 } = {}) {
   const {
@@ -945,6 +1126,7 @@ export function createGameEngine(options: {
     singSongs = [],
     singTwists = [],
     impressions = [],
+    wildcards = FALLBACK_WILDCARD_CARDS,
     randomInt = defaultRandomInt
   } = options;
 
@@ -971,7 +1153,15 @@ export function createGameEngine(options: {
   let truthOrDareChoice: TruthOrDareChoice | null = null;
   let lastTodPair: { askerId: string; answererId: string } | null = null;
   let activeWildcard: WildcardKind | null = null;
+  let wildcardState: WildcardTurnState | null = null;
+  let wildcardSeq = 0;
+  let activeCurse: WildcardCardItem | null = null;
+  let wildcardNote: string | null = null;
+  let activeTurnWasDoom = false;
   let doubleRemaining = 0;
+  let questionTotal = 1;
+  let penaltiesRemaining = 0;
+  let penaltyTotal = 1;
   let pendingPassFromId: string | null = null;
   let currentQuestion: QuestionItem | null = null;
   let currentChallenge: ChallengeItem | null = null;
@@ -991,8 +1181,48 @@ export function createGameEngine(options: {
     songsCompleted: 0,
     songRerollsUsed: 0,
     impressionsCompleted: 0,
-    impressionRecastsUsed: 0
+    impressionRecastsUsed: 0,
+    wildcardsDrawn: 0,
+    doomsTriggered: 0
   };
+
+  const wildcardPool = wildcards.length > 0 ? [...wildcards] : [...FALLBACK_WILDCARD_CARDS];
+  const wildOnlyPool = wildcardPool.filter(c => c.tier !== "doom");
+  const doomOnlyPool = wildcardPool.filter(c => c.tier === "doom");
+  let wildCardDeck: WildcardCardItem[] = shuffleArray(
+    wildOnlyPool.length > 0 ? wildOnlyPool : wildcardPool,
+    randomInt
+  );
+  let doomCardDeck: WildcardCardItem[] = shuffleArray(
+    doomOnlyPool.length > 0 ? doomOnlyPool : wildcardPool,
+    randomInt
+  );
+
+  function drawWildcardCard(slotType: "wild" | "doom"): WildcardCardItem {
+    // DOOM slice always deals a Doom card; WILD slice deals VIP/Action/Curse with a rare 1-in-8 Doom ambush
+    const useDoom =
+      doomOnlyPool.length > 0 && (slotType === "doom" || (wildOnlyPool.length > 0 && randomInt(8) === 0));
+    if (useDoom) {
+      if (doomCardDeck.length === 0) {
+        doomCardDeck = shuffleArray(doomOnlyPool, randomInt);
+      }
+      return doomCardDeck.pop() ?? doomOnlyPool[0];
+    }
+    const basePool = wildOnlyPool.length > 0 ? wildOnlyPool : wildcardPool;
+    if (wildCardDeck.length === 0) {
+      wildCardDeck = shuffleArray(basePool, randomInt);
+    }
+    return wildCardDeck.pop() ?? basePool[0];
+  }
+
+  function isHarmfulWildcard(card: WildcardCardItem): boolean {
+    return (
+      card.tier === "doom" ||
+      card.tier === "curse" ||
+      card.mechanic === "draw-two" ||
+      card.mechanic === "draw-four"
+    );
+  }
 
   let kingsState: KingsGameState | null = null;
   let kingDealAssignments = new Map<string, { role: "king" | "number"; secretNumber: number | null }>();
@@ -1138,7 +1368,14 @@ export function createGameEngine(options: {
     activeAskerId = null;
     truthOrDareChoice = null;
     activeWildcard = null;
+    wildcardState = null;
+    activeCurse = null;
+    wildcardNote = null;
+    activeTurnWasDoom = false;
     doubleRemaining = 0;
+    questionTotal = 1;
+    penaltiesRemaining = 0;
+    penaltyTotal = 1;
     pendingPassFromId = null;
     currentQuestion = null;
     currentChallenge = null;
@@ -1171,6 +1408,7 @@ export function createGameEngine(options: {
       name: check.value,
       gender: safeGender,
       playedThisRound: false,
+      shields: 0,
       stats: emptyPlayerStats()
     };
     players = [...players, player];
@@ -1996,8 +2234,15 @@ export function createGameEngine(options: {
 
   function setFunModes(patch: Partial<FunModesConfig>): FunModesConfig {
     const nextTimerSeconds = patch.timerSeconds === 60 ? 60 : patch.timerSeconds === 30 ? 30 : funModes.timerSeconds;
+    const nextIntensity: WildcardIntensity =
+      patch.wildcardIntensity === "chaos"
+        ? "chaos"
+        : patch.wildcardIntensity === "standard"
+          ? "standard"
+          : funModes.wildcardIntensity;
     funModes = {
       wildcards: typeof patch.wildcards === "boolean" ? patch.wildcards : funModes.wildcards,
+      wildcardIntensity: nextIntensity,
       groupVote: typeof patch.groupVote === "boolean" ? patch.groupVote : funModes.groupVote,
       timer: typeof patch.timer === "boolean" ? patch.timer : funModes.timer,
       timerSeconds: nextTimerSeconds,
@@ -2077,6 +2322,324 @@ export function createGameEngine(options: {
     activePlayerId = target.id;
     const draw = drawQuestion();
     return { ok: true, winner: target, ...draw };
+  }
+
+  function flipWildcardCard(): { ok: boolean; card: WildcardCardItem | null; canUseShield: boolean } {
+    if (gameMode !== "question-deck" || !wildcardState || wildcardState.phase !== "sealed") {
+      return { ok: false, card: null, canUseShield: false };
+    }
+    const holder = players.find(p => p.id === wildcardState!.holderId) ?? null;
+    const card = wildcardState.card;
+    wildcardState = {
+      ...wildcardState,
+      phase: "revealed"
+    };
+    const canUseShield = Boolean(holder && holder.shields > 0 && isHarmfulWildcard(card));
+    return { ok: true, card, canUseShield };
+  }
+
+  function useShieldOnWildcard(): { ok: boolean; blockedPlayer: Player | null; turnResult: TurnCompletionResult | null } {
+    const targetId =
+      wildcardState && wildcardState.phase === "revealed"
+        ? wildcardState.holderId
+        : activePlayerId;
+    if (!targetId) {
+      return { ok: false, blockedPlayer: null, turnResult: null };
+    }
+    const target = players.find(p => p.id === targetId) ?? null;
+    if (!target || target.shields <= 0) {
+      return { ok: false, blockedPlayer: null, turnResult: null };
+    }
+    const wasDoom = Boolean(activeTurnWasDoom || wildcardState?.card.tier === "doom");
+    const wasWildcard = Boolean(wildcardState);
+    players = players.map(p => {
+      if (p.id !== target.id) return p;
+      const nextStreak = p.stats.currentStreak + 1;
+      return {
+        ...p,
+        playedThisRound: true,
+        shields: Math.max(0, p.shields - 1),
+        stats: {
+          ...p.stats,
+          shieldsUsed: p.stats.shieldsUsed + 1,
+          wildcardsPlayed: p.stats.wildcardsPlayed + (wasWildcard ? 1 : 0),
+          doomsSurvived: p.stats.doomsSurvived + (wasDoom ? 1 : 0),
+          currentStreak: nextStreak,
+          bestStreak: Math.max(p.stats.bestStreak, nextStreak)
+        }
+      };
+    });
+
+    turnStats.answered++;
+    clearTransientTurn();
+
+    const roundComplete = players.length >= MIN_PLAYERS && players.every(p => p.playedThisRound);
+    const badges = roundComplete && funModes.badges ? computeRoundBadges(players, gameMode) : [];
+    const blockedPlayer = players.find(p => p.id === target.id) ?? null;
+
+    return {
+      ok: true,
+      blockedPlayer,
+      turnResult: {
+        roundNumber,
+        roundComplete,
+        playedCount: players.filter(p => p.playedThisRound).length,
+        totalPlayers: players.length,
+        turnStats: { ...turnStats },
+        badges
+      }
+    };
+  }
+
+  function resolveWildcardCard(choice: "penalty" | "questions" = "penalty"): {
+    ok: boolean;
+    action: "completed" | "victim-pick" | "question" | "penalty" | "none";
+    target?: Player | null;
+    draw?: DrawQuestionResult;
+    penaltyDraw?: DrawPenaltyResult;
+    turnResult?: TurnCompletionResult;
+  } {
+    if (gameMode !== "question-deck" || !wildcardState || wildcardState.phase !== "revealed") {
+      return { ok: false, action: "none" };
+    }
+
+    const card = wildcardState.card;
+    const holder = players.find(p => p.id === wildcardState!.holderId) ?? players[0] ?? null;
+    if (!holder) return { ok: false, action: "none" };
+
+    // Credit wildcard play immediately
+    players = players.map(p =>
+      p.id === holder.id
+        ? {
+            ...p,
+            stats: {
+              ...p.stats,
+              wildcardsPlayed: p.stats.wildcardsPlayed + 1
+            }
+          }
+        : p
+    );
+
+    activeTurnWasDoom = card.tier === "doom";
+
+    if (card.mechanic === "grant-shield") {
+      players = players.map(p =>
+        p.id === holder.id ? { ...p, shields: p.shields + 1 } : p
+      );
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const turnResult = completeTurn("answered");
+      return { ok: true, action: "completed", target: holder, turnResult };
+    }
+
+    if (card.mechanic === "skip-safe") {
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const turnResult = completeTurn("answered");
+      return { ok: true, action: "completed", target: holder, turnResult };
+    }
+
+    if (
+      card.mechanic === "dealers-choice" ||
+      card.mechanic === "pass-to-friend" ||
+      card.mechanic === "doom-roulette"
+    ) {
+      pendingPassFromId = holder.id;
+      activePlayerId = null;
+      wildcardState = { ...wildcardState, phase: "victim-pick" };
+      return { ok: true, action: "victim-pick", target: null };
+    }
+
+    if (card.mechanic === "draw-two" || card.mechanic === "draw-four") {
+      const count = card.mechanic === "draw-four" ? 4 : 2;
+      activeWildcard = "double-question";
+      questionTotal = count;
+      doubleRemaining = count - 1;
+      activePlayerId = holder.id;
+      wildcardNote = `${card.title} (${card.indexCode})!`;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      if (card.forceLevel) selectedLevel = card.forceLevel;
+      const draw = drawQuestion();
+      return { ok: true, action: "question", target: holder, draw };
+    }
+
+    if (card.mechanic === "reverse-neighbor") {
+      const idx = players.findIndex(p => p.id === holder.id);
+      const neighbor = players[(idx + 1) % players.length] ?? holder;
+      activePlayerId = neighbor.id;
+      questionTotal = 1;
+      doubleRemaining = 0;
+      wildcardNote = `UNO Reverse! Bounced from ${holder.name} to ${neighbor.name}.`;
+      wildcardState = { ...wildcardState, phase: "resolved", targetId: neighbor.id };
+      const draw = drawQuestion();
+      return { ok: true, action: "question", target: neighbor, draw };
+    }
+
+    if (card.mechanic === "group-all-in") {
+      activeWildcard = "group-question";
+      activePlayerId = null;
+      questionTotal = 1;
+      doubleRemaining = 0;
+      wildcardNote = `${card.title}: Everyone at the table answers!`;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const draw = drawQuestion();
+      return { ok: true, action: "question", target: null, draw };
+    }
+
+    if (card.mechanic === "swap-level") {
+      const nextIdx = (LEVELS.indexOf(selectedLevel) + 1) % LEVELS.length;
+      selectedLevel = card.forceLevel ?? LEVELS[nextIdx];
+      activeWildcard = "swap-level";
+      activePlayerId = holder.id;
+      questionTotal = 1;
+      doubleRemaining = 0;
+      wildcardNote = `Wild Level Shift -> ${selectedLevel}!`;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const draw = drawQuestion();
+      return { ok: true, action: "question", target: holder, draw };
+    }
+
+    if (card.mechanic === "curse-question") {
+      if (card.forceLevel) selectedLevel = card.forceLevel;
+      activeCurse = card;
+      activePlayerId = holder.id;
+      questionTotal = 1;
+      doubleRemaining = 0;
+      wildcardNote = null;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const draw = drawQuestion();
+      return { ok: true, action: "question", target: holder, draw };
+    }
+
+    if (card.mechanic === "doom-penalty") {
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      if (penaltiesEnabled && penalties.length > 0) {
+        penaltyTotal = 1;
+        penaltiesRemaining = 0;
+        wildcardNote = `${card.title}: Immediate House Forfeit!`;
+        const penaltyDraw = drawPenalty();
+        return { ok: true, action: "penalty", target: holder, penaltyDraw };
+      }
+      selectedLevel = "Deep Dive";
+      questionTotal = 1;
+      doubleRemaining = 0;
+      wildcardNote = `${card.title} (Penalties Off -> Deep Dive!)`;
+      const draw = drawQuestion();
+      return { ok: true, action: "question", target: holder, draw };
+    }
+
+    if (card.mechanic === "doom-double") {
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      if (choice === "questions" || !penaltiesEnabled || penalties.length === 0) {
+        selectedLevel = "Deep Dive";
+        activeWildcard = "double-question";
+        questionTotal = 2;
+        doubleRemaining = 1;
+        wildcardNote = `${card.title}: Survive 2 Deep Dive prompts to escape!`;
+        const draw = drawQuestion();
+        return { ok: true, action: "question", target: holder, draw };
+      }
+      penaltyTotal = 2;
+      penaltiesRemaining = 1;
+      wildcardNote = `${card.title}: Complete 2 consecutive forfeits!`;
+      const penaltyDraw = drawPenalty();
+      return { ok: true, action: "penalty", target: holder, penaltyDraw };
+    }
+
+    // doom-bankrupt: resets streak to 0 + forces a Deep Dive prompt
+    players = players.map(p =>
+      p.id === holder.id
+        ? { ...p, stats: { ...p.stats, currentStreak: 0 } }
+        : p
+    );
+    selectedLevel = "Deep Dive";
+    activeCurse = card;
+    activePlayerId = holder.id;
+    questionTotal = 1;
+    doubleRemaining = 0;
+    wildcardNote = `${card.title}: Streak reset to 0!`;
+    wildcardState = { ...wildcardState, phase: "resolved" };
+    const draw = drawQuestion();
+    return { ok: true, action: "question", target: holder, draw };
+  }
+
+  function assignWildcardVictim(targetPlayerId: string): {
+    ok: boolean;
+    action: "question" | "penalty" | "none";
+    winner: Player | null;
+    draw?: DrawQuestionResult;
+    penaltyDraw?: DrawPenaltyResult;
+  } {
+    const target = players.find(p => p.id === targetPlayerId) ?? null;
+    if (!target || !wildcardState || wildcardState.phase !== "victim-pick") {
+      return { ok: false, action: "none", winner: null };
+    }
+    const card = wildcardState.card;
+    const holder = players.find(p => p.id === wildcardState!.holderId) ?? null;
+    pendingPassFromId = null;
+    activePlayerId = target.id;
+    wildcardState = {
+      ...wildcardState,
+      phase: "resolved",
+      targetId: target.id
+    };
+
+    if (card.mechanic === "doom-roulette") {
+      activeTurnWasDoom = true;
+      if (penaltiesEnabled && penalties.length > 0) {
+        penaltyTotal = 1;
+        penaltiesRemaining = 0;
+        wildcardNote = holder
+          ? `${card.title}: ${holder.name} targeted ${target.name}!`
+          : `${card.title}: Doom forfeit!`;
+        const penaltyDraw = drawPenalty();
+        return { ok: true, action: "penalty", winner: target, penaltyDraw };
+      }
+      selectedLevel = "Deep Dive";
+      questionTotal = 1;
+      doubleRemaining = 0;
+      wildcardNote = holder
+        ? `${card.title}: ${holder.name} targeted ${target.name} (Deep Dive)!`
+        : `${card.title}: Deep Dive!`;
+      const draw = drawQuestion();
+      return { ok: true, action: "question", winner: target, draw };
+    }
+
+    if (card.forceLevel) {
+      selectedLevel = card.forceLevel;
+    }
+    questionTotal = 1;
+    doubleRemaining = 0;
+    wildcardNote = holder
+      ? `${card.title}: ${holder.name} picked ${target.name}!`
+      : card.title;
+    const draw = drawQuestion();
+    return { ok: true, action: "question", winner: target, draw };
+  }
+
+  function advanceMultiPenalty(): { hasMore: boolean; penaltyDraw: DrawPenaltyResult | null } {
+    if (penaltiesRemaining <= 0) {
+      return { hasMore: false, penaltyDraw: null };
+    }
+    penaltiesRemaining--;
+    turnStats.penaltiesTaken++;
+    if (activePlayerId) {
+      players = players.map(p =>
+        p.id === activePlayerId
+          ? {
+              ...p,
+              stats: {
+                ...p.stats,
+                penaltiesTaken: p.stats.penaltiesTaken + 1
+              }
+            }
+          : p
+      );
+    }
+    const penaltyDraw = drawPenalty();
+    return { hasMore: true, penaltyDraw };
   }
 
   function spinWheel(): SpinResult {
@@ -2394,7 +2957,16 @@ export function createGameEngine(options: {
       };
     }
 
-    const slices = buildWheelSlices(players, funModes.wildcards, roundNumber);
+    if (wildcardState && wildcardState.phase !== "resolved") {
+      return { ok: false, error: "Flip and resolve the current Casino Wildcard before spinning again." };
+    }
+
+    const slices = buildWheelSlices(
+      players,
+      funModes.wildcards,
+      roundNumber,
+      funModes.wildcardIntensity
+    );
     const winnerSliceIndex = randomInt(slices.length);
     const winnerSlice = slices[winnerSliceIndex];
 
@@ -2425,6 +2997,8 @@ export function createGameEngine(options: {
           winner,
           pronouns: getPronouns(winner.gender),
           wildcardKind: null,
+          wildcardSlot: null,
+          wildcardCard: null,
           pendingPassFrom: null,
           sliceAngle,
           wheelRotation,
@@ -2444,6 +3018,8 @@ export function createGameEngine(options: {
         winner,
         pronouns: getPronouns(winner.gender),
         wildcardKind: null,
+        wildcardSlot: null,
+        wildcardCard: null,
         pendingPassFrom: null,
         sliceAngle,
         wheelRotation,
@@ -2452,74 +3028,47 @@ export function createGameEngine(options: {
       };
     }
 
-    // Wildcard slice landed
-    const kind = winnerSlice.wildcardKind || "group-question";
-    activeWildcard = kind;
+    // Casino Wild or Card of Doom slice landed!
+    const slotType: "wild" | "doom" = winnerSlice.wildcardSlot === "doom" ? "doom" : "wild";
+    const card = drawWildcardCard(slotType);
+    const unplayed = players.filter(p => !p.playedThisRound);
+    const holderPool = unplayed.length > 0 ? unplayed : players;
+    const holder = holderPool[randomInt(holderPool.length)] ?? players[0];
 
-    if (kind === "pass-to-friend") {
-      const chooser = players[randomInt(players.length)];
-      pendingPassFromId = chooser.id;
-      activePlayerId = null;
-      return {
-        ok: true,
-        winnerSliceIndex,
-        winnerSlice,
-        winner: null,
-        pronouns: null,
-        wildcardKind: kind,
-        pendingPassFrom: chooser,
-        sliceAngle,
-        wheelRotation,
-        question: null,
-        challenge: null,
-        remaining: decks.get(selectedLevel)?.length ?? 0,
-        total: questionsByLevel.get(selectedLevel)?.length ?? 0,
-        reshuffled: false
-      };
+    activePlayerId = holder.id;
+    activeWildcard = winnerSlice.wildcardKind ?? "group-question";
+    wildcardSeq++;
+    turnStats.wildcardsDrawn++;
+    if (card.tier === "doom") {
+      turnStats.doomsTriggered++;
     }
+    wildcardState = {
+      phase: "sealed",
+      slotType,
+      card,
+      holderId: holder.id,
+      targetId: null,
+      shieldBlocked: false,
+      sequenceNumber: wildcardSeq
+    };
 
-    if (kind === "group-question") {
-      activePlayerId = null;
-      const draw = drawQuestion();
-      return {
-        ok: true,
-        winnerSliceIndex,
-        winnerSlice,
-        winner: null,
-        pronouns: null,
-        wildcardKind: kind,
-        pendingPassFrom: null,
-        sliceAngle,
-        wheelRotation,
-        challenge: null,
-        ...draw
-      };
-    }
-
-    if (kind === "swap-level") {
-      const nextIdx = (LEVELS.indexOf(selectedLevel) + 1) % LEVELS.length;
-      selectedLevel = LEVELS[nextIdx];
-    }
-
-    if (kind === "double-question") {
-      doubleRemaining = 1;
-    }
-
-    const pickedPlayer = players[randomInt(players.length)];
-    activePlayerId = pickedPlayer.id;
-    const draw = drawQuestion();
     return {
       ok: true,
       winnerSliceIndex,
       winnerSlice,
-      winner: pickedPlayer,
-      pronouns: getPronouns(pickedPlayer.gender),
-      wildcardKind: kind,
+      winner: holder,
+      pronouns: getPronouns(holder.gender),
+      wildcardKind: activeWildcard,
+      wildcardSlot: slotType,
+      wildcardCard: card,
       pendingPassFrom: null,
       sliceAngle,
       wheelRotation,
+      question: null,
       challenge: null,
-      ...draw
+      remaining: decks.get(selectedLevel)?.length ?? 0,
+      total: questionsByLevel.get(selectedLevel)?.length ?? 0,
+      reshuffled: false
     };
   }
 
@@ -2878,6 +3427,7 @@ export function createGameEngine(options: {
             outcome === "truth-completed" ||
             outcome === "dare-completed";
           const nextStreak = didAnswer ? p.stats.currentStreak + 1 : 0;
+          const survivedDoom = activeTurnWasDoom && (didAnswer || outcome === "penalty");
           return {
             ...p,
             playedThisRound: true,
@@ -2891,6 +3441,7 @@ export function createGameEngine(options: {
               daresCompleted:
                 p.stats.daresCompleted + (outcome === "dare-completed" ? 1 : 0),
               penaltiesTaken: p.stats.penaltiesTaken + (outcome === "penalty" ? 1 : 0),
+              doomsSurvived: p.stats.doomsSurvived + (survivedDoom ? 1 : 0),
               currentStreak: nextStreak,
               bestStreak: Math.max(p.stats.bestStreak, nextStreak)
             }
@@ -2940,11 +3491,14 @@ export function createGameEngine(options: {
       songsCompleted: 0,
       songRerollsUsed: 0,
       impressionsCompleted: 0,
-      impressionRecastsUsed: 0
+      impressionRecastsUsed: 0,
+      wildcardsDrawn: 0,
+      doomsTriggered: 0
     };
     players = players.map(p => ({
       ...p,
       playedThisRound: false,
+      shields: 0,
       stats: emptyPlayerStats()
     }));
     lastTodPair = null;
@@ -2974,7 +3528,12 @@ export function createGameEngine(options: {
       ? players.length >= MIN_KINGS_GAME_PLAYERS
         ? buildSecretNumberSlices(players.length - 1)
         : []
-      : buildWheelSlices(players, isNoWildcard ? false : funModes.wildcards, roundNumber);
+      : buildWheelSlices(
+          players,
+          isNoWildcard ? false : funModes.wildcards,
+          roundNumber,
+          funModes.wildcardIntensity
+        );
 
     return {
       gameMode,
@@ -2991,7 +3550,15 @@ export function createGameEngine(options: {
       activeAsker,
       activePronouns: activePlayer ? getPronouns(activePlayer.gender) : null,
       activeWildcard,
+      wildcardState: wildcardState
+        ? { ...wildcardState, card: { ...wildcardState.card } }
+        : null,
+      activeCurse: activeCurse ? { ...activeCurse } : null,
+      wildcardNote,
       doubleRemaining,
+      questionTotal,
+      penaltiesRemaining,
+      penaltyTotal,
       pendingPassFrom,
       truthOrDareChoice,
       currentQuestion,
@@ -3154,6 +3721,11 @@ export function createGameEngine(options: {
     switchChallengeToQuestion,
     advanceDoubleQuestion,
     assignPassedPlayer,
+    flipWildcardCard,
+    useShieldOnWildcard,
+    resolveWildcardCard,
+    assignWildcardVictim,
+    advanceMultiPenalty,
     spinWheel,
     drawPenalty,
     swapToSpokenPenalty,

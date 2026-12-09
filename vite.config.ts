@@ -11,7 +11,8 @@ const ROOT_DATA_FILES = [
   "carrotBluffs.json",
   "singSongs.json",
   "singTwists.json",
-  "impressions.json"
+  "impressions.json",
+  "wildcards.json"
 ] as const;
 
 /**

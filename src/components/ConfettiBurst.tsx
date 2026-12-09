@@ -3,7 +3,7 @@ import { useReducedMotion } from "framer-motion";
 
 interface ConfettiBurstProps {
   burstKey: number;
-  intensity?: "win" | "round";
+  intensity?: "win" | "round" | "casino-gold" | "doom";
 }
 
 interface ConfettiPiece {
@@ -29,6 +29,24 @@ const CONFETTI_COLORS = [
   "#06B6D4"
 ] as const;
 
+const CASINO_GOLD_COLORS = [
+  "#FFD12A",
+  "#FFB703",
+  "#FFF1C2",
+  "#10B981",
+  "#F59E0B",
+  "#FFFFFF"
+] as const;
+
+const DOOM_COLORS = [
+  "#FF3B30",
+  "#D93218",
+  "#18181B",
+  "#FFB703",
+  "#991B1B",
+  "#FF6B4A"
+] as const;
+
 export function ConfettiBurst({ burstKey, intensity = "win" }: ConfettiBurstProps) {
   const prefersReducedMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -47,13 +65,27 @@ export function ConfettiBurst({ burstKey, intensity = "win" }: ConfettiBurstProp
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const count = intensity === "round" ? 84 : 46;
+    const count =
+      intensity === "round"
+        ? 84
+        : intensity === "casino-gold"
+          ? 70
+          : intensity === "doom"
+            ? 56
+            : 46;
+    const palette =
+      intensity === "casino-gold"
+        ? CASINO_GOLD_COLORS
+        : intensity === "doom"
+          ? DOOM_COLORS
+          : CONFETTI_COLORS;
     const originX = width * 0.5;
-    const originY = intensity === "round" ? height * 0.34 : height * 0.28;
+    const originY = intensity === "round" ? height * 0.34 : height * 0.3;
 
     const pieces: ConfettiPiece[] = Array.from({ length: count }, (_, idx) => {
-      const spread = (Math.random() - 0.5) * Math.PI * 1.15;
-      const speed = (intensity === "round" ? 7.5 : 6.2) + Math.random() * 6.5;
+      const spread = (Math.random() - 0.5) * Math.PI * (intensity === "doom" ? 1.55 : 1.15);
+      const speed =
+        (intensity === "round" || intensity === "casino-gold" ? 7.5 : 6.4) + Math.random() * 6.5;
       return {
         x: originX + (Math.random() - 0.5) * 90,
         y: originY + (Math.random() - 0.5) * 30,
@@ -61,11 +93,11 @@ export function ConfettiBurst({ burstKey, intensity = "win" }: ConfettiBurstProp
         vy: -Math.cos(spread) * speed - Math.random() * 2.5,
         w: 7 + Math.random() * 6,
         h: 10 + Math.random() * 7,
-        color: CONFETTI_COLORS[idx % CONFETTI_COLORS.length],
+        color: palette[idx % palette.length],
         angle: Math.random() * Math.PI * 2,
-        spin: (Math.random() - 0.5) * 0.26,
+        spin: (Math.random() - 0.5) * 0.28,
         alpha: 1,
-        shape: idx % 3 === 0 ? "diamond" : "rect"
+        shape: intensity === "casino-gold" || intensity === "doom" || idx % 3 === 0 ? "diamond" : "rect"
       };
     });
 

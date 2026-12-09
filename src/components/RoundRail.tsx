@@ -121,6 +121,11 @@ export function RoundRail({
                 {player.name}
                 {suffix}
               </span>
+              {gameMode === "question-deck" && player.shields > 0 ? (
+                <span className="rail-shield-pill" title={`${player.name} holds ${player.shields} Golden Shield`}>
+                  Shield x{player.shields}
+                </span>
+              ) : null}
             </li>
           );
         })}

@@ -4452,6 +4452,522 @@ button:disabled {
   }
 }
 
+/* ============================================================================
+   Question Deck: Luxury Casino Felt Spotlight, 3D Foil Cards & Cards of Doom
+   ============================================================================ */
+
+.rail-shield-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background-color: var(--gold);
+  color: var(--on-gold);
+  border: 2px solid var(--border-strong);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.wildcard-note-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background-color: var(--gold-soft);
+  color: var(--text-primary);
+  border: 2px solid var(--border-strong);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.wildcard-note-pill.is-doom {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.active-curse-banner {
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--berry-soft);
+  border: 2.5px solid var(--border-strong);
+  border-left: 7px solid var(--berry);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.active-curse-kicker {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--berry-text);
+}
+
+.active-curse-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--text-primary);
+}
+
+.casino-felt-stage {
+  position: relative;
+  border: 3px solid #18181B;
+  color: #FFFDF7;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: hidden;
+}
+
+.casino-felt-stage.is-wild {
+  background: radial-gradient(circle at 50% 24%, #115E49 0%, #0B3B2E 68%, #07281F 100%);
+  box-shadow: 0 8px 0 #18181B, inset 0 0 0 3px rgba(255, 183, 3, 0.46);
+}
+
+.casino-felt-stage.is-doom {
+  background: radial-gradient(circle at 50% 22%, #3F101E 0%, #220A12 68%, #13050A 100%);
+  box-shadow: 0 8px 0 #18181B, inset 0 0 0 3px rgba(255, 91, 59, 0.5);
+}
+
+[data-theme="dark"] .casino-felt-stage {
+  border-color: rgba(255, 253, 247, 0.16);
+}
+
+[data-theme="dark"] .casino-felt-stage.is-wild {
+  box-shadow: 0 8px 0 #070812, inset 0 0 0 3px rgba(255, 183, 3, 0.48);
+}
+
+[data-theme="dark"] .casino-felt-stage.is-doom {
+  box-shadow: 0 8px 0 #070812, inset 0 0 0 3px rgba(255, 91, 59, 0.52);
+}
+
+.casino-felt-stage.is-doom-impact {
+  animation: doomCardShake 0.34s ease-out 0.12s 1;
+}
+
+@keyframes doomCardShake {
+  0% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-7px, 2px, 0) rotate(-0.6deg); }
+  45% { transform: translate3d(7px, -2px, 0) rotate(0.6deg); }
+  70% { transform: translate3d(-4px, 1px, 0) rotate(-0.3deg); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.casino-felt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.casino-tier-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  border: 2px solid #18181B;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.casino-tier-chip.is-vip {
+  background-color: #FFB703;
+  color: #18181B;
+}
+
+.casino-tier-chip.is-doom {
+  background-color: #FF5B3B;
+  color: #111322;
+}
+
+.casino-holder-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: rgba(255, 253, 247, 0.14);
+  border: 2px solid rgba(255, 253, 247, 0.34);
+  color: #FFFDF7;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.casino-felt-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.5rem, 3vw, 2.05rem);
+  line-height: 1.15;
+  color: #FFFDF7;
+}
+
+.casino-felt-sub {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: rgba(255, 253, 247, 0.88);
+}
+
+.casino-victim-btn {
+  background-color: #FFFDF7;
+  color: #18181B;
+  border-color: #18181B;
+}
+
+/* 3D Flip Playing Card */
+.casino-card-scene {
+  width: min(100%, 352px);
+  min-height: 446px;
+  margin: 4px auto;
+  perspective: 1200px;
+}
+
+.casino-card-flipper {
+  position: relative;
+  width: 100%;
+  min-height: 446px;
+  transform-style: preserve-3d;
+}
+
+.casino-card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  border: 4px solid #18181B;
+  box-shadow: 0 10px 0 #18181B, 0 22px 44px rgba(0, 0, 0, 0.42);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.casino-card-back {
+  transform: rotateY(0deg);
+}
+
+.casino-card-back.is-wild {
+  background: linear-gradient(155deg, #1E293B 0%, #111322 52%, #0F2E28 100%);
+  color: #FFD12A;
+}
+
+.casino-card-back.is-doom {
+  background: linear-gradient(155deg, #2D0C14 0%, #150910 55%, #09090D 100%);
+  color: #FF6B4A;
+}
+
+.casino-card-back-btn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 438px;
+  padding: 20px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  cursor: pointer;
+}
+
+.casino-card-back-btn:focus-visible {
+  outline: 3px solid #FFD12A;
+  outline-offset: -6px;
+}
+
+.casino-corner-pip {
+  position: absolute;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  opacity: 0.92;
+}
+
+.casino-corner-pip.is-tl {
+  top: 14px;
+  left: 16px;
+}
+
+.casino-corner-pip.is-br {
+  bottom: 14px;
+  right: 16px;
+  transform: rotate(180deg);
+}
+
+.casino-back-frame {
+  width: 100%;
+  flex: 1;
+  margin: 22px 0 6px;
+  padding: 20px 16px;
+  border-radius: 14px;
+  border: 2.5px solid currentColor;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.07), transparent 72%);
+}
+
+.casino-filigree-emblem {
+  width: 96px;
+  height: 96px;
+}
+
+.casino-back-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.65rem;
+  letter-spacing: 0.06em;
+  line-height: 1.08;
+}
+
+.casino-back-sub {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgba(255, 253, 247, 0.84);
+}
+
+.casino-tap-ribbon {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  border: 2px solid #18181B;
+  background-color: #FFD12A;
+  color: #18181B;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 0 #18181B;
+}
+
+.casino-card-back.is-wild .casino-tap-ribbon {
+  background-color: #FFD12A;
+  color: #18181B;
+}
+
+.casino-card-back.is-doom .casino-tap-ribbon {
+  background-color: #FF6B4A;
+  color: #111322;
+}
+
+/* Revealed Card Front Faces */
+.casino-card-front {
+  transform: rotateY(180deg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.casino-card-front.is-tier-vip {
+  background: linear-gradient(155deg, #FFF8DC 0%, #FFE082 52%, #F5B700 100%);
+  color: #18181B;
+}
+
+.casino-card-front.is-tier-action {
+  background: linear-gradient(155deg, #FFFFFF 0%, #EFF6FF 55%, #DBEAFE 100%);
+  color: #18181B;
+  box-shadow: 0 10px 0 #18181B, inset 0 0 0 6px #1D4ED8;
+}
+
+.casino-card-front.is-tier-curse {
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF2F8 58%, #FCE7F3 100%);
+  color: #18181B;
+  box-shadow: 0 10px 0 #18181B, inset 0 0 0 6px #BE185D;
+}
+
+.casino-card-front.is-tier-doom {
+  background: linear-gradient(160deg, #211520 0%, #111322 55%, #2D0C14 100%);
+  color: #FFFDF7;
+  box-shadow: 0 10px 0 #070812, inset 0 0 0 6px #FF5B3B;
+}
+
+/* One-shot diagonal holographic foil glint sweep */
+.casino-foil-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.56) 49%,
+    rgba(255, 232, 133, 0.35) 54%,
+    transparent 64%
+  );
+  transform: translateX(-85%);
+  animation: casinoFoilSweep 1.05s var(--ease-editorial) 0.16s 1 forwards;
+  pointer-events: none;
+  z-index: 4;
+}
+
+@keyframes casinoFoilSweep {
+  0% {
+    transform: translateX(-85%);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(95%);
+    opacity: 0;
+  }
+}
+
+.casino-corner-index {
+  position: absolute;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 2.5px solid #18181B;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  background-color: #18181B;
+  color: #FFD12A;
+  z-index: 3;
+}
+
+.casino-card-front.is-tier-action .casino-corner-index {
+  background-color: #1D4ED8;
+  color: #FFFFFF;
+}
+
+.casino-card-front.is-tier-curse .casino-corner-index {
+  background-color: #BE185D;
+  color: #FFFFFF;
+}
+
+.casino-card-front.is-tier-doom .casino-corner-index {
+  background-color: #FF5B3B;
+  color: #111322;
+  border-color: #FFD12A;
+}
+
+.casino-corner-index.is-tl {
+  top: 14px;
+  left: 14px;
+}
+
+.casino-corner-index.is-br {
+  bottom: 14px;
+  right: 14px;
+  transform: rotate(180deg);
+}
+
+.casino-front-inner {
+  position: relative;
+  z-index: 2;
+  padding: 28px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.casino-front-tier-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.casino-crest-svg {
+  width: 58px;
+  height: 58px;
+}
+
+.casino-card-front.is-tier-vip .casino-crest-svg {
+  color: #8A5800;
+}
+
+.casino-card-front.is-tier-action .casino-crest-svg {
+  color: #1D4ED8;
+}
+
+.casino-card-front.is-tier-curse .casino-crest-svg {
+  color: #BE185D;
+}
+
+.casino-card-front.is-tier-doom .casino-crest-svg {
+  color: #FF6B4A;
+}
+
+.casino-front-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  line-height: 1.08;
+}
+
+.casino-card-front.is-tier-doom .casino-front-title {
+  color: #FFC933;
+}
+
+.casino-front-subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  opacity: 0.82;
+}
+
+.casino-front-rule-box {
+  margin-top: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2.5px solid #18181B;
+  background-color: #FFFFFF;
+  color: #18181B;
+}
+
+.casino-card-front.is-tier-doom .casino-front-rule-box {
+  background-color: rgba(255, 253, 247, 0.1);
+  border-color: rgba(255, 91, 59, 0.55);
+  color: #FFFDF7;
+}
+
+.casino-front-rule-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.42;
+}
+
+.casino-stage-actions {
+  justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .casino-card-scene,
+  .casino-card-flipper {
+    min-height: 410px;
+  }
+
+  .casino-card-back-btn {
+    min-height: 402px;
+  }
+}
+
 /* Reduced Motion: simple 150ms opacity transitions only */
 @media (prefers-reduced-motion: reduce) {
   .btn,
@@ -4471,7 +4987,10 @@ button:disabled {
   .btn-link-subtle,
   .mystery-box-btn,
   .clapperboard-trigger,
-  .clapper-top-arm {
+  .clapper-top-arm,
+  .casino-card-flipper,
+  .casino-felt-stage,
+  .casino-foil-sheen {
     transition-property: opacity !important;
     transition-duration: 150ms !important;
     transition-timing-function: linear !important;
@@ -4494,5 +5013,32 @@ button:disabled {
   .wheel-bulb.is-chasing,
   .slot-bulb.is-chasing {
     animation: none !important;
+  }
+
+  .casino-card-scene .casino-card-front {
+    transform: none !important;
+    backface-visibility: visible !important;
+    -webkit-backface-visibility: visible !important;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms linear !important;
+  }
+
+  .casino-card-scene .casino-card-back {
+    transform: none !important;
+    backface-visibility: visible !important;
+    -webkit-backface-visibility: visible !important;
+    opacity: 1;
+    transition: opacity 150ms linear !important;
+  }
+
+  .casino-card-scene.is-flipped .casino-card-back {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .casino-card-scene.is-flipped .casino-card-front {
+    opacity: 1;
+    pointer-events: auto;
   }
 }

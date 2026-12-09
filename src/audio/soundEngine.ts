@@ -522,6 +522,215 @@ export class SoundEngine {
     chime.start(now + 0.065);
     chime.stop(now + 0.3);
   }
+
+  /**
+   * Crisp 3-tap cardstock riffle and velvet felt slide when a face-down Casino card is dealt.
+   */
+  playCasinoDeal(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    [0, 0.048, 0.095].forEach((offset, idx) => {
+      const start = now + offset;
+      const len = Math.floor(ctx.sampleRate * 0.042);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.45);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1400 + idx * 340, start);
+      bp.Q.setValueAtTime(1.1, start);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.36 + idx * 0.06, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.045);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(out);
+      src.start(start);
+    });
+
+    // Subtle warm felt thump as the card settles
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = "sine";
+    thump.frequency.setValueAtTime(180, now + 0.12);
+    thump.frequency.exponentialRampToValueAtTime(72, now + 0.19);
+    thumpGain.gain.setValueAtTime(0.28, now + 0.12);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    thump.connect(thumpGain);
+    thumpGain.connect(out);
+    thump.start(now + 0.12);
+    thump.stop(now + 0.21);
+  }
+
+  /**
+   * Lush high-roller gold foil jackpot flourish for VIP Gold cards.
+   */
+  playCasinoJackpot(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Warm grounding chord root
+    const bass = ctx.createOscillator();
+    const bassGain = ctx.createGain();
+    bass.type = "triangle";
+    bass.frequency.setValueAtTime(261.63, now);
+    bassGain.gain.setValueAtTime(0.26, now);
+    bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    bass.connect(bassGain);
+    bassGain.connect(out);
+    bass.start(now);
+    bass.stop(now + 0.68);
+
+    // Rising lush Cmaj9 harp shimmer
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.32, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.44);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.46);
+
+      if (idx >= notes.length - 2) {
+        const glint = ctx.createOscillator();
+        const glintGain = ctx.createGain();
+        glint.type = "sine";
+        glint.frequency.setValueAtTime(freq * 2, start);
+        glintGain.gain.setValueAtTime(0.12, start);
+        glintGain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+        glint.connect(glintGain);
+        glintGain.connect(out);
+        glint.start(start);
+        glint.stop(start + 0.38);
+      }
+    });
+  }
+
+  /**
+   * Punchy UNO Action & Table Curse casino flip reveal chord.
+   */
+  playWildcardReveal(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.048;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.34, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.34);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    });
+  }
+
+  /**
+   * Dramatic cinematic Card of Doom sting (low ominous brass drop + obsidian ring).
+   */
+  playDoomSting(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Deep sub impact drop
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(138, now);
+    sub.frequency.exponentialRampToValueAtTime(48, now + 0.42);
+    subGain.gain.setValueAtTime(0.54, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+    sub.connect(subGain);
+    subGain.connect(out);
+    sub.start(now);
+    sub.stop(now + 0.58);
+
+    // Filtered low brass tritone stab (D2 + Ab2)
+    [73.42, 103.83, 155.56].forEach((freq, idx) => {
+      const brass = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      brass.type = "sawtooth";
+      brass.frequency.setValueAtTime(freq, now + 0.02);
+      brass.frequency.exponentialRampToValueAtTime(freq * 0.96, now + 0.62);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(920 - idx * 140, now + 0.02);
+      filter.frequency.exponentialRampToValueAtTime(220, now + 0.62);
+
+      g.gain.setValueAtTime(0.22, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
+
+      brass.connect(filter);
+      filter.connect(g);
+      g.connect(out);
+      brass.start(now + 0.02);
+      brass.stop(now + 0.68);
+    });
+
+    // Sharp eerie metallic glint
+    const glint = ctx.createOscillator();
+    const glintGain = ctx.createGain();
+    glint.type = "sine";
+    glint.frequency.setValueAtTime(1244.51, now + 0.04);
+    glint.frequency.exponentialRampToValueAtTime(1174.66, now + 0.36);
+    glintGain.gain.setValueAtTime(0.14, now + 0.04);
+    glintGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    glint.connect(glintGain);
+    glintGain.connect(out);
+    glint.start(now + 0.04);
+    glint.stop(now + 0.4);
+  }
+
+  /**
+   * Bright crystalline Golden Shield deflection chime when blocking a Doom or +4 card.
+   */
+  playShieldDeflect(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    const notes = [880, 1318.51, 1760];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.3, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.38);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.4);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

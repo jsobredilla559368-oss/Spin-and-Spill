@@ -69,6 +69,8 @@
   --slice-teal-fg: #FFFFFF;
   --slice-wildcard-bg: #FFD12A;
   --slice-wildcard-fg: #18181B;
+  --slice-doom-bg: #18181B;
+  --slice-doom-fg: #FF6B4A;
 
   --wheel-rim: #18181B;
   --wheel-rim-accent: #FFB703;
@@ -148,6 +150,8 @@
   --slice-teal-fg: #FFFFFF;
   --slice-wildcard-bg: #FFD12A;
   --slice-wildcard-fg: #18181B;
+  --slice-doom-bg: #18181B;
+  --slice-doom-fg: #FF6B4A;
 
   --wheel-rim: #090B16;
   --wheel-rim-accent: #FFC933;

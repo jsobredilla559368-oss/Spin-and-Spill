@@ -736,7 +736,7 @@ export function SetupStage({
               : players.length < 2
                 ? "Each friend you add claims an equal slice on the wheel."
                 : wildcardCount > 0
-                  ? `${players.length} equal player slices plus ${wildcardCount} Gold wildcard slice${wildcardCount > 1 ? "s" : ""}.`
+                  ? `${players.length} equal player slices plus ${wildcardCount} Gold WILD & Obsidian DOOM slice${wildcardCount > 1 ? "s" : ""}.`
                   : `${players.length} equal slices ready. Start whenever your table is set.`}
         </p>
       </motion.aside>
