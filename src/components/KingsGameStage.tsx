@@ -15,6 +15,7 @@ interface KingsGameStageProps {
   players: readonly Player[];
   kingsState: KingsGameState | null;
   currentPenalty: PenaltyItem | null;
+  remoteMode?: boolean;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -71,6 +72,7 @@ export function KingsGameStage({
   players,
   kingsState,
   currentPenalty,
+  remoteMode = false,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -200,7 +202,7 @@ export function KingsGameStage({
                 {currentPenalty.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} /{" "}
                 {subjectNames}
               </p>
-              <PenaltyBadges penalty={currentPenalty} />
+              <PenaltyBadges penalty={currentPenalty} remoteMode={remoteMode} />
             </div>
             <p id="penalty-turn-line" className="turn-line">
               {subjectNames} refused the Royal Decree. Complete this harmless forfeit:

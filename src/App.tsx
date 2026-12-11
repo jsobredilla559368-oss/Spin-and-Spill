@@ -15,6 +15,7 @@ import {
   type KingDareItem,
   type PenaltyItem,
   type PenaltySpice,
+  type PlaySetting,
   type QuestionItem,
   type SavedPreferences,
   type SingSongItem,
@@ -1145,6 +1146,14 @@ export function App() {
     syncState();
   };
 
+  const handleSelectPlaySetting = (setting: PlaySetting) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.setPlaySetting(setting);
+    soundEngine.playCardDeal();
+    syncState();
+  };
+
   const handleOpenCarrotPeek = () => {
     const eng = engineRef.current;
     if (!eng) return;
@@ -1734,6 +1743,7 @@ export function App() {
               canStart={snapshot?.canStart ?? false}
               isSpinning={isSpinning}
               penaltiesEnabled={snapshot?.penaltiesEnabled ?? true}
+              playSetting={snapshot?.playSetting ?? "in-person"}
               soundLevel={soundLevel}
               theme={theme}
               onSwitchScreen={() => {
@@ -1746,6 +1756,13 @@ export function App() {
                 const eng = engineRef.current;
                 if (!eng || !snapshot) return;
                 eng.setPenaltiesEnabled(!snapshot.penaltiesEnabled);
+                syncState();
+              }}
+              onTogglePlaySetting={() => {
+                const eng = engineRef.current;
+                if (!eng || !snapshot) return;
+                eng.setPlaySetting(snapshot.playSetting === "remote" ? "in-person" : "remote");
+                soundEngine.playCardDeal();
                 syncState();
               }}
               onCycleSound={() => {
@@ -1779,6 +1796,7 @@ export function App() {
                     funModes={snapshot.funModes}
                     penaltiesEnabled={snapshot.penaltiesEnabled}
                     penaltySpice={snapshot.penaltySpice}
+                    playSetting={snapshot.playSetting}
                     activePenaltyPoolCount={snapshot.activePenaltyPoolCount}
                     carrotTimerSeconds={snapshot.carrotTimerSeconds}
                     selectedSingVibe={snapshot.selectedSingVibe}
@@ -1794,6 +1812,7 @@ export function App() {
                     onSelectLevel={handleSelectLevel}
                     onUpdateFunModes={handleUpdateFunModes}
                     onSelectPenaltySpice={handleSelectPenaltySpice}
+                    onSelectPlaySetting={handleSelectPlaySetting}
                     onSetCarrotTimerSeconds={handleSetCarrotTimerSeconds}
                     onSelectSingVibe={handleSelectSingVibe}
                     onSelectImpressionPack={handleSelectImpressionPack}
@@ -1869,6 +1888,7 @@ export function App() {
                     currentPenalty={snapshot.currentPenalty}
                     awaitingVote={snapshot.awaitingVote}
                     penaltiesEnabled={snapshot.penaltiesEnabled}
+                    playSetting={snapshot.playSetting}
                     reshuffleMessage={reshuffleMessage}
                     liveAnnouncement={liveAnnouncement}
                     onSelectGameMode={handleSelectGameMode}
@@ -1941,7 +1961,7 @@ export function App() {
                 <p className="footer-note">
                   500 clean questions, 48 UNO wild &amp; doom cards, 104 sing-along songs, 84 vocal
                   twists, 100 movie &amp; series impressions, 32 King dares, 32 Carrot bluffs, 24
-                  challenges, {penaltiesCount || 152} forfeits.
+                  challenges, {penaltiesCount || 188} forfeits (112 call-ready).
                 </p>
               </div>
             </footer>

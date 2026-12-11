@@ -20,6 +20,7 @@ interface ImpressionalistStageProps {
   selectedImpressionPack: ImpressionPack;
   activeImpressionPoolCount: number;
   currentPenalty: PenaltyItem | null;
+  remoteMode?: boolean;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -127,6 +128,7 @@ export function ImpressionalistStage({
   selectedImpressionPack,
   activeImpressionPoolCount,
   currentPenalty,
+  remoteMode = false,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -207,7 +209,7 @@ export function ImpressionalistStage({
             <span className="prompt-meta">
               Stage Cut Forfeit / {currentPenalty.type === "physical" ? "Physical" : "Spoken"}
             </span>
-            <PenaltyBadges penalty={currentPenalty} />
+            <PenaltyBadges penalty={currentPenalty} remoteMode={remoteMode} />
           </div>
 
           <p className="player-turn-cue">

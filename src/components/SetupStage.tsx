@@ -15,6 +15,7 @@ import {
   type IntensityLevel,
   type LevelSummary,
   type PenaltySpice,
+  type PlaySetting,
   type Player,
   type SingSongItem,
   type SingVibe,
@@ -33,6 +34,7 @@ interface SetupStageProps {
   funModes: FunModesConfig;
   penaltiesEnabled: boolean;
   penaltySpice: PenaltySpice;
+  playSetting: PlaySetting;
   activePenaltyPoolCount: number;
   carrotTimerSeconds: CarrotTimerSeconds;
   selectedSingVibe: SingVibe;
@@ -48,6 +50,7 @@ interface SetupStageProps {
   onSelectLevel: (level: IntensityLevel) => void;
   onUpdateFunModes: (patch: Partial<FunModesConfig>) => void;
   onSelectPenaltySpice: (spice: PenaltySpice) => void;
+  onSelectPlaySetting: (setting: PlaySetting) => void;
   onSetCarrotTimerSeconds: (seconds: CarrotTimerSeconds) => void;
   onSelectSingVibe: (vibe: SingVibe) => void;
   onSelectImpressionPack: (pack: ImpressionPack) => void;
@@ -76,6 +79,7 @@ export function SetupStage({
   funModes,
   penaltiesEnabled,
   penaltySpice,
+  playSetting,
   activePenaltyPoolCount,
   carrotTimerSeconds,
   selectedSingVibe,
@@ -91,6 +95,7 @@ export function SetupStage({
   onSelectLevel,
   onUpdateFunModes,
   onSelectPenaltySpice,
+  onSelectPlaySetting,
   onSetCarrotTimerSeconds,
   onSelectSingVibe,
   onSelectImpressionPack,
@@ -649,9 +654,11 @@ export function SetupStage({
             playerCount={players.length}
             penaltiesEnabled={penaltiesEnabled}
             penaltySpice={penaltySpice}
+            playSetting={playSetting}
             activePenaltyPoolCount={activePenaltyPoolCount}
             onUpdate={onUpdateFunModes}
             onSelectPenaltySpice={onSelectPenaltySpice}
+            onSelectPlaySetting={onSelectPlaySetting}
           />
 
           <div>

@@ -1,15 +1,18 @@
 import { cycleSoundLevel, type SoundLevel } from "../audio/soundEngine";
+import type { PlaySetting } from "../engine/gameEngine";
 
 interface TopBarProps {
   screen: "error" | "setup" | "play";
   canStart: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
+  playSetting: PlaySetting;
   soundLevel: SoundLevel;
   theme: "light" | "dark";
   onSwitchScreen: () => void;
   onOpenGuide: () => void;
   onTogglePenalties: () => void;
+  onTogglePlaySetting: () => void;
   onCycleSound: () => void;
   onToggleTheme: () => void;
 }
@@ -25,11 +28,13 @@ export function TopBar({
   canStart,
   isSpinning,
   penaltiesEnabled,
+  playSetting,
   soundLevel,
   theme,
   onSwitchScreen,
   onOpenGuide,
   onTogglePenalties,
+  onTogglePlaySetting,
   onCycleSound,
   onToggleTheme
 }: TopBarProps) {
@@ -97,6 +102,18 @@ export function TopBar({
             onClick={onCycleSound}
           >
             <span className="btn-label">{SOUND_LABELS[soundLevel]}</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-toggle-play-setting"
+            className="control-pill"
+            aria-pressed={playSetting === "remote"}
+            onClick={onTogglePlaySetting}
+          >
+            <span className="btn-label">
+              {playSetting === "remote" ? "Call mode: On" : "Call mode: Off"}
+            </span>
           </button>
 
           <button

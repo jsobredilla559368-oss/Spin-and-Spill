@@ -6,11 +6,20 @@ const TIER_LABEL: Record<PenaltyTier, string> = {
   doom: "Doom-Grade"
 };
 
-export function PenaltyBadges({ penalty }: { penalty: PenaltyItem }) {
+export function PenaltyBadges({
+  penalty,
+  remoteMode = false
+}: {
+  penalty: PenaltyItem;
+  remoteMode?: boolean;
+}) {
   const tier: PenaltyTier = penalty.tier ?? "mild";
   return (
     <div className="penalty-badge-row" aria-label="Forfeit tier and category">
       <span className={`penalty-tier-pill is-${tier}`}>{TIER_LABEL[tier]}</span>
+      {remoteMode && penalty.remoteFriendly !== false ? (
+        <span className="penalty-remote-pill">Call-ready</span>
+      ) : null}
       {penalty.category ? <span className="penalty-cat-pill">{penalty.category}</span> : null}
     </div>
   );

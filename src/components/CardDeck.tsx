@@ -44,6 +44,7 @@ interface CardDeckProps {
   currentQuestion: QuestionItem | null;
   currentChallenge: ChallengeItem | null;
   currentPenalty: PenaltyItem | null;
+  remoteMode?: boolean;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -87,6 +88,7 @@ export function CardDeck({
   currentQuestion,
   currentChallenge,
   currentPenalty,
+  remoteMode = false,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -266,7 +268,7 @@ export function CardDeck({
                   ? `Double Doom Forfeit (${penaltyStep} of ${penaltyTotal}) / ${currentPenalty!.type === "physical" ? "Physical" : "Spoken"}`
                   : `${currentPenalty!.type === "physical" ? "Physical forfeit" : "Spoken forfeit"} / ${activePlayer ? activePlayer.name : "Group"}`}
               </p>
-              <PenaltyBadges penalty={currentPenalty!} />
+              <PenaltyBadges penalty={currentPenalty!} remoteMode={remoteMode} />
             </div>
             {wildcardNote ? (
               <div className="wildcard-note-pill is-doom">{wildcardNote}</div>

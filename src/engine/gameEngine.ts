@@ -75,6 +75,7 @@ export const WILDCARD_TIERS = ["vip", "action", "curse", "doom"] as const;
 export const WILDCARD_INTENSITIES = ["standard", "chaos"] as const;
 export const PENALTY_TIERS = ["mild", "bold", "doom"] as const;
 export const PENALTY_SPICES = ["all", "mild", "bold-doom"] as const;
+export const PLAY_SETTINGS = ["in-person", "remote"] as const;
 export const WILDCARD_MECHANICS = [
   "grant-shield",
   "skip-safe",
@@ -134,6 +135,7 @@ export type WildcardTier = (typeof WILDCARD_TIERS)[number];
 export type WildcardIntensity = (typeof WILDCARD_INTENSITIES)[number];
 export type PenaltyTier = (typeof PENALTY_TIERS)[number];
 export type PenaltySpice = (typeof PENALTY_SPICES)[number];
+export type PlaySetting = (typeof PLAY_SETTINGS)[number];
 export type WildcardMechanic = (typeof WILDCARD_MECHANICS)[number];
 export type WildcardPhase = "sealed" | "revealed" | "victim-pick" | "resolved";
 
@@ -204,6 +206,7 @@ export interface WildcardCardItem {
   penaltyCount: number;
   forceLevel: IntensityLevel | null;
   forceTimerSeconds: number | null;
+  remoteFriendly?: boolean;
 }
 
 export interface WildcardTurnState {
@@ -228,12 +231,14 @@ export interface PenaltyItem {
   type: "physical" | "spoken";
   tier: PenaltyTier;
   category: string;
+  remoteFriendly: boolean;
   text: string;
 }
 
 export interface ChallengeItem {
   id: string;
   category: string;
+  remoteFriendly?: boolean;
   text: string;
 }
 
@@ -464,6 +469,7 @@ export interface GameSnapshot {
   selectedLevel: IntensityLevel;
   penaltiesEnabled: boolean;
   penaltySpice: PenaltySpice;
+  playSetting: PlaySetting;
   activePenaltyPoolCount: number;
   funModes: FunModesConfig;
   roundNumber: number;
@@ -509,6 +515,7 @@ export interface SavedPreferences {
   selectedLevel: IntensityLevel;
   penaltiesEnabled: boolean;
   penaltySpice?: PenaltySpice;
+  playSetting?: PlaySetting;
   funModes?: Partial<FunModesConfig>;
   carrotTimerSeconds?: CarrotTimerSeconds;
   selectedSingVibe?: SingVibe;
@@ -1154,6 +1161,7 @@ export function createGameEngine(options: {
   let selectedLevel: IntensityLevel = LEVELS[0];
   let penaltiesEnabled = true;
   let penaltySpice: PenaltySpice = "all";
+  let playSetting: PlaySetting = "in-person";
   let lastPenaltyPoolKey: "mild" | "mild-bold" | "bold-doom" | "doom" = "mild-bold";
   let funModes: FunModesConfig = { ...DEFAULT_FUN_MODES };
   let roundNumber = 1;
@@ -1211,19 +1219,48 @@ export function createGameEngine(options: {
 
   function drawWildcardCard(slotType: "wild" | "doom"): WildcardCardItem {
     // DOOM slice always deals a Doom card; WILD slice deals VIP/Action/Curse with a rare 1-in-8 Doom ambush
+    const filterSetting = (pool: WildcardCardItem[]) => {
+      if (playSetting !== "remote") return pool;
+      const remoteOnly = pool.filter(c => c.remoteFriendly !== false);
+      return remoteOnly.length > 0 ? remoteOnly : pool;
+    };
+    const activeDoomPool = filterSetting(doomOnlyPool);
+    const activeWildPool = filterSetting(wildOnlyPool.length > 0 ? wildOnlyPool : wildcardPool);
     const useDoom =
-      doomOnlyPool.length > 0 && (slotType === "doom" || (wildOnlyPool.length > 0 && randomInt(8) === 0));
+      activeDoomPool.length > 0 &&
+      (slotType === "doom" || (activeWildPool.length > 0 && randomInt(8) === 0));
     if (useDoom) {
-      if (doomCardDeck.length === 0) {
-        doomCardDeck = shuffleArray(doomOnlyPool, randomInt);
+      let picked: WildcardCardItem | undefined;
+      for (let tries = 0; tries < 2; tries++) {
+        if (doomCardDeck.length === 0) {
+          doomCardDeck = shuffleArray(activeDoomPool, randomInt);
+        }
+        while (doomCardDeck.length > 0) {
+          const candidate = doomCardDeck.pop()!;
+          if (playSetting !== "remote" || candidate.remoteFriendly !== false) {
+            picked = candidate;
+            break;
+          }
+        }
+        if (picked) break;
       }
-      return doomCardDeck.pop() ?? doomOnlyPool[0];
+      return picked ?? activeDoomPool[0];
     }
-    const basePool = wildOnlyPool.length > 0 ? wildOnlyPool : wildcardPool;
-    if (wildCardDeck.length === 0) {
-      wildCardDeck = shuffleArray(basePool, randomInt);
+    let picked: WildcardCardItem | undefined;
+    for (let tries = 0; tries < 2; tries++) {
+      if (wildCardDeck.length === 0) {
+        wildCardDeck = shuffleArray(activeWildPool, randomInt);
+      }
+      while (wildCardDeck.length > 0) {
+        const candidate = wildCardDeck.pop()!;
+        if (playSetting !== "remote" || candidate.remoteFriendly !== false) {
+          picked = candidate;
+          break;
+        }
+      }
+      if (picked) break;
     }
-    return wildCardDeck.pop() ?? basePool[0];
+    return picked ?? activeWildPool[0];
   }
 
   function isHarmfulWildcard(card: WildcardCardItem): boolean {
@@ -1412,7 +1449,12 @@ export function createGameEngine(options: {
     poolKey: "mild" | "mild-bold" | "bold-doom" | "doom",
     spokenOnly = false
   ): PenaltyItem[] {
-    const byType = spokenOnly ? penalties.filter(p => p.type === "spoken") : [...penalties];
+    const bySetting =
+      playSetting === "remote"
+        ? penalties.filter(p => p.remoteFriendly !== false)
+        : [...penalties];
+    const base = bySetting.length > 0 ? bySetting : [...penalties];
+    const byType = spokenOnly ? base.filter(p => p.type === "spoken") : base;
     const matching = byType.filter(p => {
       const tier: PenaltyTier = p.tier ?? "mild";
       if (poolKey === "mild") return tier === "mild";
@@ -1426,7 +1468,9 @@ export function createGameEngine(options: {
   function getActivePenaltyPoolCount(): number {
     if (penaltySpice === "mild") return getPenaltiesForPool("mild").length;
     if (penaltySpice === "bold-doom") return getPenaltiesForPool("bold-doom").length;
-    return penalties.length;
+    return playSetting === "remote"
+      ? penalties.filter(p => p.remoteFriendly !== false).length
+      : penalties.length;
   }
 
   let challengeDeck = shuffleArray(challenges, randomInt);
@@ -2275,6 +2319,13 @@ export function createGameEngine(options: {
     return penaltySpice;
   }
 
+  function setPlaySetting(setting: PlaySetting): PlaySetting {
+    if ((PLAY_SETTINGS as readonly string[]).includes(setting)) {
+      playSetting = setting;
+    }
+    return playSetting;
+  }
+
   function setFunModes(patch: Partial<FunModesConfig>): FunModesConfig {
     const nextTimerSeconds = patch.timerSeconds === 60 ? 60 : patch.timerSeconds === 30 ? 30 : funModes.timerSeconds;
     const nextIntensity: WildcardIntensity =
@@ -2335,10 +2386,25 @@ export function createGameEngine(options: {
 
   function drawChallenge(): ChallengeItem | null {
     if (challenges.length === 0) return null;
-    if (challengeDeck.length === 0) {
-      challengeDeck = shuffleArray(challenges, randomInt);
+    const eligible =
+      playSetting === "remote"
+        ? challenges.filter(c => c.remoteFriendly !== false)
+        : [...challenges];
+    const source = eligible.length > 0 ? eligible : [...challenges];
+    let item: ChallengeItem | null = null;
+    for (let tries = 0; tries < 2; tries++) {
+      if (challengeDeck.length === 0) {
+        challengeDeck = shuffleArray(source, randomInt);
+      }
+      while (challengeDeck.length > 0) {
+        const candidate = challengeDeck.pop()!;
+        if (playSetting !== "remote" || candidate.remoteFriendly !== false) {
+          item = candidate;
+          break;
+        }
+      }
+      if (item) break;
     }
-    const item = challengeDeck.pop() || null;
     currentChallenge = item;
     currentQuestion = null;
     currentPenalty = null;
@@ -3121,13 +3187,14 @@ export function createGameEngine(options: {
       return { penalty: null, canSwap: false, reshuffled: false };
     }
     const poolKey = getPenaltyPoolKey(Boolean(options?.preferDoom));
+    const cacheKey = `${playSetting}:${poolKey}`;
     lastPenaltyPoolKey = poolKey;
-    let queue = penaltyPoolDecks.get(poolKey);
+    let queue = penaltyPoolDecks.get(cacheKey);
     let reshuffled = false;
     if (!queue || queue.length === 0) {
       const source = getPenaltiesForPool(poolKey, false);
       queue = shuffleArray(source, randomInt);
-      penaltyPoolDecks.set(poolKey, queue);
+      penaltyPoolDecks.set(cacheKey, queue);
       reshuffled = true;
     }
     const penalty = queue.pop() || null;
@@ -3141,22 +3208,23 @@ export function createGameEngine(options: {
 
   function swapToSpokenPenalty(): DrawPenaltyResult {
     const poolKey = lastPenaltyPoolKey;
+    const cacheKey = `${playSetting}:${poolKey}`;
     const allSpoken = getPenaltiesForPool(poolKey, true);
     if (allSpoken.length === 0) {
       return { penalty: currentPenalty, canSwap: false, reshuffled: false };
     }
-    let queue = spokenPenaltyPoolDecks.get(poolKey);
+    let queue = spokenPenaltyPoolDecks.get(cacheKey);
     let reshuffled = false;
     if (!queue || queue.length === 0) {
       queue = shuffleArray(allSpoken, randomInt);
-      spokenPenaltyPoolDecks.set(poolKey, queue);
+      spokenPenaltyPoolDecks.set(cacheKey, queue);
       reshuffled = true;
     }
     let next = queue.pop() || null;
     if (currentPenalty && next && next.id === currentPenalty.id && allSpoken.length > 1) {
       if (queue.length === 0) {
         queue = shuffleArray(allSpoken, randomInt);
-        spokenPenaltyPoolDecks.set(poolKey, queue);
+        spokenPenaltyPoolDecks.set(cacheKey, queue);
         reshuffled = true;
       }
       const alt = queue.pop() || null;
@@ -3595,6 +3663,7 @@ export function createGameEngine(options: {
       selectedLevel,
       penaltiesEnabled,
       penaltySpice,
+      playSetting,
       activePenaltyPoolCount: getActivePenaltyPoolCount(),
       funModes: { ...funModes },
       roundNumber,
@@ -3672,6 +3741,7 @@ export function createGameEngine(options: {
       selectedLevel,
       penaltiesEnabled,
       penaltySpice,
+      playSetting,
       funModes: { ...funModes },
       carrotTimerSeconds,
       selectedSingVibe,
@@ -3723,6 +3793,9 @@ export function createGameEngine(options: {
     if (typeof saved.penaltySpice === "string" && (PENALTY_SPICES as readonly string[]).includes(saved.penaltySpice)) {
       penaltySpice = saved.penaltySpice as PenaltySpice;
     }
+    if (typeof saved.playSetting === "string" && (PLAY_SETTINGS as readonly string[]).includes(saved.playSetting)) {
+      playSetting = saved.playSetting as PlaySetting;
+    }
     if (saved.funModes && typeof saved.funModes === "object") {
       setFunModes(saved.funModes);
     }
@@ -3773,6 +3846,7 @@ export function createGameEngine(options: {
     setLevel,
     setPenaltiesEnabled,
     setPenaltySpice,
+    setPlaySetting,
     setFunModes,
     getLevelSummary,
     drawQuestion,

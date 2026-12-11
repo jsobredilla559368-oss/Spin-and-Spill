@@ -2036,6 +2036,27 @@ button:disabled {
   line-height: 1.2;
 }
 
+.penalty-remote-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background-color: var(--teal-soft);
+  color: var(--teal-text);
+  border: 2px solid var(--teal);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.card-penalty.is-doom-grade .penalty-remote-pill {
+  background-color: rgba(15, 118, 110, 0.32);
+  color: #99F6E4;
+  border-color: #2DD4BF;
+}
+
 .card-penalty.is-doom-grade {
   background-color: #200912;
   background-image: radial-gradient(circle at 50% 18%, #3E101E 0%, #200912 68%, #12050A 100%);

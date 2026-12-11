@@ -21,6 +21,7 @@ interface CarrotBoxStageProps {
   carrotTimerSeconds: CarrotTimerSeconds;
   spotlight?: boolean;
   currentPenalty: PenaltyItem | null;
+  remoteMode?: boolean;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -189,6 +190,7 @@ export function CarrotBoxStage({
   carrotTimerSeconds,
   spotlight = false,
   currentPenalty,
+  remoteMode = false,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -289,7 +291,7 @@ export function CarrotBoxStage({
             <span className="prompt-meta">
               Empty Box Forfeit / {currentPenalty.type === "physical" ? "Physical" : "Spoken"}
             </span>
-            <PenaltyBadges penalty={currentPenalty} />
+            <PenaltyBadges penalty={currentPenalty} remoteMode={remoteMode} />
           </div>
 
           <p className="player-turn-cue">

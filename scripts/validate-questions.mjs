@@ -202,9 +202,11 @@ const seenPIds = new Set();
 const seenPNorm = new Map();
 const pTokenList = [];
 const penaltyTierCounts = { mild: 0, bold: 0, doom: 0 };
+const penaltyRemoteTierCounts = { mild: 0, bold: 0, doom: 0 };
 const penaltyCatCounts = {};
 let physicalCount = 0;
 let spokenCount = 0;
+let remotePenaltyCount = 0;
 
 for (let i = 0; i < penalties.length; i++) {
   const p = penalties[i];
@@ -220,10 +222,18 @@ for (let i = 0; i < penalties.length; i++) {
   } else {
     spokenCount++;
   }
+  if (typeof p.remoteFriendly !== "boolean") {
+    errors.push(`Penalty ${p.id} missing boolean "remoteFriendly".`);
+  } else if (p.remoteFriendly) {
+    remotePenaltyCount++;
+  }
   if (!VALID_PENALTY_TIERS.has(p.tier)) {
     errors.push(`Penalty ${p.id} invalid tier "${p.tier}".`);
   } else {
     penaltyTierCounts[p.tier]++;
+    if (p.remoteFriendly === true) {
+      penaltyRemoteTierCounts[p.tier]++;
+    }
   }
   if (!VALID_PENALTY_CATEGORIES.has(p.category)) {
     errors.push(`Penalty ${p.id} invalid category "${p.category}".`);
@@ -251,15 +261,21 @@ for (let i = 0; i < penalties.length; i++) {
   pTokenList.push({ id: p.id, text: p.text, tokens: contentTokens(p.text) });
 }
 
-if (penalties.length < 150) {
-  errors.push(`Total penalties ${penalties.length} is below required 150.`);
+if (penalties.length < 180) {
+  errors.push(`Total penalties ${penalties.length} is below required 180.`);
 }
-if (physicalCount < 70 || spokenCount < 70) {
-  errors.push(`Need balanced physical (${physicalCount}) and spoken (${spokenCount}) penalties (target >= 70 each).`);
+if (physicalCount < 70 || spokenCount < 100) {
+  errors.push(`Need balanced physical (${physicalCount}) and spoken (${spokenCount}) penalties.`);
+}
+if (remotePenaltyCount < 100) {
+  errors.push(`Remote-friendly penalties ${remotePenaltyCount} is below required 100.`);
 }
 for (const tier of VALID_PENALTY_TIERS) {
-  if ((penaltyTierCounts[tier] || 0) < 48) {
-    errors.push(`Penalty tier "${tier}" has only ${penaltyTierCounts[tier] || 0} items (target >= 48).`);
+  if ((penaltyTierCounts[tier] || 0) < 55) {
+    errors.push(`Penalty tier "${tier}" has only ${penaltyTierCounts[tier] || 0} items (target >= 55).`);
+  }
+  if ((penaltyRemoteTierCounts[tier] || 0) < 35) {
+    errors.push(`Remote penalty tier "${tier}" has only ${penaltyRemoteTierCounts[tier] || 0} items (target >= 35).`);
   }
 }
 
@@ -735,7 +751,7 @@ for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
   const cats = levelCategories[lvl] ? [...levelCategories[lvl]].join(", ") : "none";
   console.log(`- ${lvl}: ${actual} (target >= ${target}) | categories (${levelCategories[lvl]?.size || 0}): ${cats}`);
 }
-console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, spoken: ${spokenCount}) | tiers: mild (${penaltyTierCounts.mild}), bold (${penaltyTierCounts.bold}), doom (${penaltyTierCounts.doom}) | categories (${Object.keys(penaltyCatCounts).length}): ${Object.entries(penaltyCatCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
+console.log(`Total penalties: ${penalties.length} (physical: ${physicalCount}, spoken: ${spokenCount}, remote-ready: ${remotePenaltyCount}) | tiers: mild (${penaltyTierCounts.mild}, remote ${penaltyRemoteTierCounts.mild}), bold (${penaltyTierCounts.bold}, remote ${penaltyRemoteTierCounts.bold}), doom (${penaltyTierCounts.doom}, remote ${penaltyRemoteTierCounts.doom}) | categories (${Object.keys(penaltyCatCounts).length}): ${Object.entries(penaltyCatCounts).map(([k, v]) => `${k} (${v})`).join(", ")}`);
 console.log(`Total challenges: ${challenges.length} | categories (${challengeCats.size}): ${[...challengeCats].join(", ")}`);
 console.log(`Total king dares: ${kingDares.length} (1-player: ${kingSingleCount}, 2-player: ${kingPairCount}) | categories (${kingCats.size}): ${[...kingCats].join(", ")}`);
 console.log(`Total carrot bluffs: ${carrotBluffs.length} (swapper: ${swapperBluffCount}, bluffer: ${blufferTacticCount}) | categories (${carrotCats.size}): ${[...carrotCats].join(", ")}`);

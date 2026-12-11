@@ -12,6 +12,7 @@ import type {
   KingsGameState,
   LevelSummary,
   PenaltyItem,
+  PlaySetting,
   Player,
   PronounSet,
   QuestionItem,
@@ -81,6 +82,7 @@ interface PlayStageProps {
   currentPenalty: PenaltyItem | null;
   awaitingVote: boolean;
   penaltiesEnabled: boolean;
+  playSetting: PlaySetting;
   reshuffleMessage: string;
   liveAnnouncement: string;
   onSelectGameMode: (mode: GameMode) => void;
@@ -185,6 +187,7 @@ export function PlayStage({
   currentPenalty,
   awaitingVote,
   penaltiesEnabled,
+  playSetting,
   reshuffleMessage,
   liveAnnouncement,
   onSelectGameMode,
@@ -604,6 +607,7 @@ export function PlayStage({
                 players={players}
                 kingsState={kingsState}
                 currentPenalty={currentPenalty}
+                remoteMode={playSetting === "remote"}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -630,6 +634,7 @@ export function PlayStage({
                 carrotTimerSeconds={carrotTimerSeconds}
                 spotlight={isCarrotSpotlight}
                 currentPenalty={currentPenalty}
+                remoteMode={playSetting === "remote"}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -659,6 +664,7 @@ export function PlayStage({
                 selectedSingVibe={selectedSingVibe}
                 activeSongPoolCount={activeSongPoolCount}
                 currentPenalty={currentPenalty}
+                remoteMode={playSetting === "remote"}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -683,6 +689,7 @@ export function PlayStage({
                 selectedImpressionPack={selectedImpressionPack}
                 activeImpressionPoolCount={activeImpressionPoolCount}
                 currentPenalty={currentPenalty}
+                remoteMode={playSetting === "remote"}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -718,6 +725,7 @@ export function PlayStage({
                 currentQuestion={currentQuestion}
                 currentChallenge={currentChallenge}
                 currentPenalty={currentPenalty}
+                remoteMode={playSetting === "remote"}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}

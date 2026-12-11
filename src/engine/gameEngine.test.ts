@@ -495,13 +495,14 @@ describe("Spin & Know gameEngine", () => {
     expect(engine.drawPenalty().penalty).toBeNull();
   });
 
-  it("routes 152 tiered penalties by context (Mild/Bold vs Doom-Grade), preserves tier on spoken swap, and persists Forfeit Spice", () => {
-    expect(penalties.length).toBe(152);
+  it("routes 188 tiered penalties by context (Mild/Bold vs Doom-Grade), preserves tier on spoken swap, and persists Forfeit Spice", () => {
+    expect(penalties.length).toBe(188);
     expect(penalties.filter(p => p.type === "physical").length).toBe(76);
-    expect(penalties.filter(p => p.type === "spoken").length).toBe(76);
-    expect(penalties.filter(p => p.tier === "mild").length).toBe(52);
-    expect(penalties.filter(p => p.tier === "bold").length).toBe(52);
-    expect(penalties.filter(p => p.tier === "doom").length).toBe(48);
+    expect(penalties.filter(p => p.type === "spoken").length).toBe(112);
+    expect(penalties.filter(p => p.remoteFriendly).length).toBe(112);
+    expect(penalties.filter(p => p.tier === "mild").length).toBe(64);
+    expect(penalties.filter(p => p.tier === "bold").length).toBe(64);
+    expect(penalties.filter(p => p.tier === "doom").length).toBe(60);
 
     const engine = createGameEngine({
       questions,
@@ -513,9 +514,10 @@ describe("Spin & Know gameEngine", () => {
     engine.addPlayer("Maya", "Female");
     engine.addPlayer("Leo", "Male");
 
-    // Default "all" spice: regular skips draw mild or bold, never doom
+    // Default "all" spice + "in-person" setting: regular skips draw mild or bold, never doom
     expect(engine.getSnapshot().penaltySpice).toBe("all");
-    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(152);
+    expect(engine.getSnapshot().playSetting).toBe("in-person");
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(188);
     const seenRegular = new Set<string>();
     for (let i = 0; i < 16; i++) {
       const res = engine.drawPenalty();
@@ -534,13 +536,13 @@ describe("Spin & Know gameEngine", () => {
 
     // "mild" spice locks even Doom cards to mild forfeits
     engine.setPenaltySpice("mild");
-    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(52);
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(64);
     const mildEvenOnDoom = engine.drawPenalty({ preferDoom: true });
     expect(mildEvenOnDoom.penalty?.tier).toBe("mild");
 
     // "bold-doom" spice draws bold or doom on regular skips and doom on Doom cards
     engine.setPenaltySpice("bold-doom");
-    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(100);
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(124);
     for (let i = 0; i < 12; i++) {
       const res = engine.drawPenalty();
       expect(["bold", "doom"]).toContain(res.penalty!.tier);
@@ -553,7 +555,7 @@ describe("Spin & Know gameEngine", () => {
     const rehydrated = createGameEngine({ questions, penalties, challenges, wildcards });
     rehydrated.hydratePrefs(saved);
     expect(rehydrated.getSnapshot().penaltySpice).toBe("bold-doom");
-    expect(rehydrated.getSnapshot().activePenaltyPoolCount).toBe(100);
+    expect(rehydrated.getSnapshot().activePenaltyPoolCount).toBe(124);
 
     // Real Card of Doom flow (Double Doom) automatically pulls doom-grade on BOTH 1st & 2nd forfeits under "all"
     const doomDoubleCard = wildcards.find(c => c.mechanic === "doom-double")!;
@@ -591,6 +593,99 @@ describe("Spin & Know gameEngine", () => {
     const secondDoom = exactDoomEngine.advanceMultiPenalty();
     expect(secondDoom.hasMore).toBe(true);
     expect(secondDoom.penaltyDraw?.penalty?.tier).toBe("doom");
+  });
+
+  it("filters penalties, wildcards, and challenges cleanly in Remote Call mode and persists playSetting", () => {
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards,
+      randomInt: max => max - 1
+    });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+
+    engine.setPlaySetting("remote");
+    expect(engine.getSnapshot().playSetting).toBe("remote");
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(112);
+
+    // Every regular draw in Remote Call mode is remoteFriendly: true and Mild/Bold
+    for (let i = 0; i < 30; i++) {
+      const res = engine.drawPenalty();
+      expect(res.penalty).not.toBeNull();
+      expect(res.penalty!.remoteFriendly).toBe(true);
+      expect(res.penalty!.type).toBe("spoken");
+      expect(["mild", "bold"]).toContain(res.penalty!.tier);
+    }
+
+    // Every Doom draw in Remote Call mode is remoteFriendly: true and Doom-Grade
+    for (let i = 0; i < 20; i++) {
+      const res = engine.drawPenalty({ preferDoom: true });
+      expect(res.penalty).not.toBeNull();
+      expect(res.penalty!.remoteFriendly).toBe(true);
+      expect(res.penalty!.type).toBe("spoken");
+      expect(res.penalty!.tier).toBe("doom");
+    }
+
+    // Spice pool counts adapt in Remote Call mode (38 mild / 74 bold-doom)
+    engine.setPenaltySpice("mild");
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(38);
+    engine.setPenaltySpice("bold-doom");
+    expect(engine.getSnapshot().activePenaltyPoolCount).toBe(74);
+
+    // Challenges skip remoteFriendly: false items (ch-004, ch-007, ch-015, ch-019)
+    for (let i = 0; i < 25; i++) {
+      const ch = engine.drawChallenge();
+      expect(ch).not.toBeNull();
+      expect(ch!.remoteFriendly).not.toBe(false);
+    }
+
+    // Wildcards skip remoteFriendly: false items (wc-029, wc-032)
+    const remoteWcEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: wildcards.filter(w => w.tier === "curse"),
+      randomInt: () => 0
+    });
+    remoteWcEngine.setPlaySetting("remote");
+    remoteWcEngine.setFunModes({ wildcards: true, wildcardIntensity: "chaos", challenges: false });
+    remoteWcEngine.addPlayer("Maya", "Female");
+    remoteWcEngine.addPlayer("Leo", "Male");
+    remoteWcEngine.addPlayer("Sam", "Non-binary");
+    remoteWcEngine.addPlayer("Ria", "Female");
+    const wildSliceIdx = remoteWcEngine.getSnapshot().wheelSlices.findIndex(s => s.wildcardSlot === "wild");
+    const curseCheckEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: wildcards.filter(w => w.tier === "curse"),
+      randomInt: max => (wildSliceIdx < max ? wildSliceIdx : 0)
+    });
+    curseCheckEngine.setPlaySetting("remote");
+    curseCheckEngine.setFunModes({ wildcards: true, wildcardIntensity: "chaos", challenges: false });
+    curseCheckEngine.addPlayer("Maya", "Female");
+    curseCheckEngine.addPlayer("Leo", "Male");
+    curseCheckEngine.addPlayer("Sam", "Non-binary");
+    curseCheckEngine.addPlayer("Ria", "Female");
+    for (let i = 0; i < 12; i++) {
+      curseCheckEngine.spinWheel();
+      const wc = curseCheckEngine.getSnapshot().wildcardState?.card;
+      expect(wc).toBeDefined();
+      expect(wc!.remoteFriendly).not.toBe(false);
+      curseCheckEngine.flipWildcardCard();
+      curseCheckEngine.resolveWildcardCard();
+      curseCheckEngine.completeTurn("answered");
+    }
+
+    // Preference persistence roundtrip
+    const saved = engine.exportPrefs();
+    expect(saved.playSetting).toBe("remote");
+    const rehydrated = createGameEngine({ questions, penalties, challenges, wildcards });
+    rehydrated.hydratePrefs(saved);
+    expect(rehydrated.getSnapshot().playSetting).toBe("remote");
+    expect(rehydrated.getSnapshot().activePenaltyPoolCount).toBe(74);
   });
 
   it("tallies group votes and computes end-of-round badges strictly from real counts", () => {

@@ -24,6 +24,7 @@ interface SingTwistStageProps {
   selectedSingVibe: SingVibe;
   activeSongPoolCount: number;
   currentPenalty: PenaltyItem | null;
+  remoteMode?: boolean;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -50,6 +51,7 @@ export function SingTwistStage({
   selectedSingVibe,
   activeSongPoolCount,
   currentPenalty,
+  remoteMode = false,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -128,7 +130,7 @@ export function SingTwistStage({
             <span className="prompt-meta">
               Stage Fright Forfeit / {currentPenalty.type === "physical" ? "Physical" : "Spoken"}
             </span>
-            <PenaltyBadges penalty={currentPenalty} />
+            <PenaltyBadges penalty={currentPenalty} remoteMode={remoteMode} />
           </div>
 
           <p className="player-turn-cue">

@@ -1,4 +1,9 @@
-import { type FunModesConfig, type GameMode, type PenaltySpice } from "../engine/gameEngine";
+import {
+  type FunModesConfig,
+  type GameMode,
+  type PenaltySpice,
+  type PlaySetting
+} from "../engine/gameEngine";
 
 interface FunModesCardProps {
   gameMode: GameMode;
@@ -6,9 +11,11 @@ interface FunModesCardProps {
   playerCount: number;
   penaltiesEnabled?: boolean;
   penaltySpice?: PenaltySpice;
+  playSetting?: PlaySetting;
   activePenaltyPoolCount?: number;
   onUpdate: (patch: Partial<FunModesConfig>) => void;
   onSelectPenaltySpice?: (spice: PenaltySpice) => void;
+  onSelectPlaySetting?: (setting: PlaySetting) => void;
 }
 
 export function FunModesCard({
@@ -17,9 +24,11 @@ export function FunModesCard({
   playerCount,
   penaltiesEnabled = true,
   penaltySpice = "all",
-  activePenaltyPoolCount = 152,
+  playSetting = "in-person",
+  activePenaltyPoolCount = 188,
   onUpdate,
-  onSelectPenaltySpice
+  onSelectPenaltySpice,
+  onSelectPlaySetting
 }: FunModesCardProps) {
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
@@ -197,6 +206,47 @@ export function FunModesCard({
           );
         })}
 
+        {onSelectPlaySetting ? (
+          <div id="play-setting-panel" className="fun-mode-item">
+            <div className="fun-mode-row">
+              <div className="fun-mode-copy">
+                <span className="fun-mode-title">Play setting</span>
+                <span className="fun-mode-desc">
+                  {playSetting === "remote"
+                    ? "Voice & chat-first (cameras optional). Filters out room-only forfeits, curses, and challenges for calls."
+                    : "Full living-room deck including physical stunts, room mimes, and spoken forfeits."}
+                </span>
+              </div>
+              <span className="tabular-meta">
+                {playSetting === "remote" ? "Voice & chat" : "In-person"}
+              </span>
+            </div>
+
+            <div className="timer-duration-row" role="group" aria-label="Play setting">
+              <span className="small-caps-label">Where you are playing</span>
+              <div className="timer-duration-pills">
+                {(
+                  [
+                    { value: "in-person", label: "In-person" },
+                    { value: "remote", label: "Remote call" }
+                  ] as const
+                ).map(opt => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    id={`btn-play-setting-${opt.value}`}
+                    className="control-pill"
+                    aria-pressed={playSetting === opt.value}
+                    onClick={() => onSelectPlaySetting(opt.value)}
+                  >
+                    <span className="btn-label">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {penaltiesEnabled && onSelectPenaltySpice ? (
           <div id="forfeit-spice-panel" className="fun-mode-item">
             <div className="fun-mode-row">
@@ -210,7 +260,9 @@ export function FunModesCard({
                       : "Skips draw Mild & Bold forfeits while Cards of Doom automatically trigger Doom-Grade showstoppers."}
                 </span>
               </div>
-              <span className="tabular-meta">{activePenaltyPoolCount} forfeits</span>
+              <span className="tabular-meta">
+                {activePenaltyPoolCount} {playSetting === "remote" ? "call forfeits" : "forfeits"}
+              </span>
             </div>
 
             <div className="timer-duration-row" role="group" aria-label="Forfeit spice level">

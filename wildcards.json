@@ -403,7 +403,8 @@
     "questionCount": 1,
     "penaltyCount": 0,
     "forceLevel": null,
-    "forceTimerSeconds": null
+    "forceTimerSeconds": null,
+    "remoteFriendly": false
   },
   {
     "id": "wc-030",
@@ -445,7 +446,8 @@
     "questionCount": 1,
     "penaltyCount": 0,
     "forceLevel": null,
-    "forceTimerSeconds": null
+    "forceTimerSeconds": null,
+    "remoteFriendly": false
   },
   {
     "id": "wc-033",

@@ -84,7 +84,7 @@ Switch to **The Impressionalist** with 2 to 12 players in Setup or between turns
 `questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, `carrotBluffs.json`, `singSongs.json`, `singTwists.json`, `impressions.json`, and `wildcards.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
 
 - **Questions (`questions.json`):** `{ "id": "ib-121", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly", "category": "...", "text": "..." }`
-- **Penalties (`penalties.json`):** 152 tiered forfeits (`76` physical, `76` spoken; `52` mild, `52` bold, `48` doom across 6 categories) `{ "id": "pen-153", "type": "physical" | "spoken", "tier": "mild" | "bold" | "doom", "category": "Stage & Acting" | "Vocal & Improv" | "Speed & Mind" | "Tabletop & Props" | "Social Spotlight" | "Group Chaos", "text": "..." }`
+- **Penalties (`penalties.json`):** 188 tiered forfeits (`76` physical, `112` spoken; `64` mild, `64` bold, `60` doom; `112` voice & chat-first `remoteFriendly: true` call forfeits across 6 categories) `{ "id": "pen-189", "type": "physical" | "spoken", "tier": "mild" | "bold" | "doom", "category": "...", "remoteFriendly": true, "text": "..." }`
 - **Challenges (`challenges.json`):** `{ "id": "ch-025", "category": "Speed Round" | "Storyteller" | "Tabletop Twist" | "Group Play", "text": "..." }`
 - **King Dares (`kingDares.json`):** `{ "id": "kd-033", "players": 1 | 2, "category": "Performance" | "Teamwork" | "Speed" | "Silly", "text": "{A} ... {B} ..." }`
 - **Carrot Bluffs (`carrotBluffs.json`):** `{ "id": "cb-033", "role": "swapper" | "bluffer", "category": "Interrogation" | "Bluff Tactic", "text": "..." }`
