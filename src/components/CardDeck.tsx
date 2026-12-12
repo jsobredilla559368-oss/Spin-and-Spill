@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type {
   ChallengeItem,
@@ -56,6 +56,7 @@ interface CardDeckProps {
   onResolveWildcard: (choice?: "penalty" | "questions") => void;
   onAssignWildcardVictim: (targetPlayerId: string) => void;
   onUseShield: () => void;
+  onUsePowerDeflect: (targetPlayerId: string) => void;
   onAnswered: () => void;
   onNextDoubleQuestion: () => void;
   onCantAnswer: () => void;
@@ -100,6 +101,7 @@ export function CardDeck({
   onResolveWildcard,
   onAssignWildcardVictim,
   onUseShield,
+  onUsePowerDeflect,
   onAnswered,
   onNextDoubleQuestion,
   onCantAnswer,
@@ -114,6 +116,19 @@ export function CardDeck({
 }: CardDeckProps) {
   const prefersReducedMotion = useReducedMotion();
   const isTod = gameMode === "truth-or-dare";
+  const [deflectPickerOpen, setDeflectPickerOpen] = useState(false);
+
+  useEffect(() => {
+    setDeflectPickerOpen(false);
+  }, [activePlayer?.id, currentQuestion?.id, currentChallenge?.id, currentPenalty?.id, isSpinning]);
+
+  const deflectTargets = useMemo(
+    () => (activePlayer ? players.filter(p => p.id !== activePlayer.id) : []),
+    [players, activePlayer]
+  );
+  const canUseDeflect = Boolean(
+    !isTod && activePlayer && activePlayer.deflects > 0 && deflectTargets.length > 0
+  );
 
   const hasCasinoWildcard = Boolean(
     !isTod && wildcardState && wildcardState.phase !== "resolved" && !isSpinning
@@ -524,7 +539,44 @@ export function CardDeck({
               >
                 <span className="btn-label">Regular question</span>
               </button>
+              {canUseDeflect ? (
+                <button
+                  type="button"
+                  id="btn-challenge-deflect"
+                  className="btn btn-cobalt"
+                  onClick={() => setDeflectPickerOpen(prev => !prev)}
+                >
+                  <span className="btn-label">
+                    {deflectPickerOpen
+                      ? "Cancel Power Deflect"
+                      : `Use Power Deflect (x${activePlayer!.deflects})`}
+                  </span>
+                </button>
+              ) : null}
             </div>
+            {deflectPickerOpen && canUseDeflect ? (
+              <div id="power-deflect-picker" className="deflect-picker-box" role="region" aria-label="Choose Power Deflect target">
+                <p className="deflect-picker-label">
+                  Bounce this challenge onto a rival ({activePlayer!.name} stays safe):
+                </p>
+                <div className="pass-picker-grid">
+                  {deflectTargets.map(friend => (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      id={`btn-deflect-target-${friend.id}`}
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        setDeflectPickerOpen(false);
+                        onUsePowerDeflect(friend.id);
+                      }}
+                    >
+                      <span className="btn-label">{friend.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </motion.article>
         ) : hasQuestion ? (
           <motion.article
@@ -620,6 +672,21 @@ export function CardDeck({
                 </button>
               ) : null}
 
+              {canUseDeflect ? (
+                <button
+                  type="button"
+                  id="btn-question-deflect"
+                  className="btn btn-cobalt"
+                  onClick={() => setDeflectPickerOpen(prev => !prev)}
+                >
+                  <span className="btn-label">
+                    {deflectPickerOpen
+                      ? "Cancel Power Deflect"
+                      : `Use Power Deflect (x${activePlayer!.deflects})`}
+                  </span>
+                </button>
+              ) : null}
+
               <button
                 type="button"
                 id="btn-cant-answer"
@@ -639,6 +706,29 @@ export function CardDeck({
                 <span className="btn-label">New question</span>
               </button>
             </div>
+            {deflectPickerOpen && canUseDeflect ? (
+              <div id="power-deflect-picker" className="deflect-picker-box" role="region" aria-label="Choose Power Deflect target">
+                <p className="deflect-picker-label">
+                  Bounce this question onto a rival ({activePlayer!.name} stays safe):
+                </p>
+                <div className="pass-picker-grid">
+                  {deflectTargets.map(friend => (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      id={`btn-deflect-target-${friend.id}`}
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        setDeflectPickerOpen(false);
+                        onUsePowerDeflect(friend.id);
+                      }}
+                    >
+                      <span className="btn-label">{friend.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </motion.article>
         ) : (
           <motion.article

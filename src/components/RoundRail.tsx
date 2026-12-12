@@ -122,8 +122,13 @@ export function RoundRail({
                 {suffix}
               </span>
               {gameMode === "question-deck" && player.shields > 0 ? (
-                <span className="rail-shield-pill" title={`${player.name} holds ${player.shields} Golden Shield`}>
+                <span className="rail-shield-pill" title={`${player.name} holds ${player.shields} Golden Shield (carries across rounds)`}>
                   Shield x{player.shields}
+                </span>
+              ) : null}
+              {gameMode === "question-deck" && player.deflects > 0 ? (
+                <span className="rail-deflect-pill" title={`${player.name} holds ${player.deflects} Power Deflect card (carries across rounds)`}>
+                  Deflect x{player.deflects}
                 </span>
               ) : null}
             </li>

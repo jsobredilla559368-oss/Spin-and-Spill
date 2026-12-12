@@ -13,7 +13,9 @@ export function StatusView({ mode, errorMessage, onRetry }: StatusViewProps) {
         </h1>
         <div id="state-loading" className="status-panel" aria-live="polite">
           <h2 className="status-title">Loading question deck…</h2>
-          <p className="status-copy">Preparing 500 clean questions and 48 harmless penalties.</p>
+          <p className="status-copy">
+            Preparing 1,500 clean questions, 64 casino cards, and 188 harmless forfeits.
+          </p>
         </div>
       </section>
     );

@@ -87,7 +87,7 @@ describe("Spin & Know gameEngine", () => {
     }
   });
 
-  it("builds Gold WILD and Obsidian DOOM slices for 2-12 players in standard & chaos modes without color collisions", () => {
+  it("builds Gold WILD, Obsidian DOOM, and Royal Sapphire JACKPOT slices for 2-12 players in standard & chaos modes without color collisions", () => {
     const emptyStats = {
       answered: 0,
       penaltiesTaken: 0,
@@ -107,7 +107,9 @@ describe("Spin & Know gameEngine", () => {
       oneTakeImpressions: 0,
       wildcardsPlayed: 0,
       doomsSurvived: 0,
+      jackpotsHit: 0,
       shieldsUsed: 0,
+      deflectsUsed: 0,
       lovedVotes: 0,
       currentStreak: 0,
       bestStreak: 0
@@ -120,6 +122,7 @@ describe("Spin & Know gameEngine", () => {
         gender: "Prefer not to say",
         playedThisRound: false,
         shields: 0,
+        deflects: 0,
         stats: { ...emptyStats }
       }));
 
@@ -128,11 +131,12 @@ describe("Spin & Know gameEngine", () => {
       const stdPlayers = stdSlices.filter(s => s.kind === "player");
 
       expect(stdPlayers).toHaveLength(n);
-      expect(stdWilds.length).toBeGreaterThanOrEqual(1);
+      expect(stdWilds.length).toBeGreaterThanOrEqual(2);
       expect(stdWilds.length).toBeLessThanOrEqual(4);
+      expect(stdWilds.some(s => s.wildcardSlot === "wild")).toBe(true);
+      expect(stdWilds.some(s => s.wildcardSlot === "doom")).toBe(true);
       if (n >= 3) {
-        expect(stdWilds.some(s => s.wildcardSlot === "wild")).toBe(true);
-        expect(stdWilds.some(s => s.wildcardSlot === "doom")).toBe(true);
+        expect(stdWilds.some(s => s.wildcardSlot === "jackpot")).toBe(true);
       }
 
       for (let i = 0; i < stdSlices.length; i++) {
@@ -144,13 +148,14 @@ describe("Spin & Know gameEngine", () => {
       expect(chaosWilds.length).toBeGreaterThan(stdWilds.length);
       expect(chaosWilds.some(s => s.wildcardSlot === "wild")).toBe(true);
       expect(chaosWilds.some(s => s.wildcardSlot === "doom")).toBe(true);
+      expect(chaosWilds.some(s => s.wildcardSlot === "jackpot")).toBe(true);
       for (let i = 0; i < chaosSlices.length; i++) {
         expect(chaosSlices[i].colorKey).not.toBe(chaosSlices[(i + 1) % chaosSlices.length].colorKey);
       }
     }
   });
 
-  it("spins monotonically, draws all 120 Ice Breaker questions without repeat, then reshuffles", () => {
+  it("spins monotonically, draws all 250 Ice Breaker questions without repeat, then reshuffles", () => {
     let seq = 1;
     const engine = createGameEngine({
       questions,
@@ -173,9 +178,9 @@ describe("Spin & Know gameEngine", () => {
 
     const seen = new Set<string>([spin.question!.id]);
     let sawReshuffle = false;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 250; i++) {
       const draw = engine.drawQuestion();
-      if (i < 119) {
+      if (i < 249) {
         expect(draw.reshuffled).toBe(false);
         expect(seen.has(draw.question!.id)).toBe(false);
         seen.add(draw.question!.id);
@@ -184,16 +189,70 @@ describe("Spin & Know gameEngine", () => {
         sawReshuffle = true;
       }
     }
-    expect(seen.size).toBe(120);
+    expect(seen.size).toBe(250);
     expect(sawReshuffle).toBe(true);
   });
 
-  it("runs full 48-card Casino Wildcards & Cards of Doom lifecycle (+4, Reverse, Shield block, Double Doom, Doom Roulette, Badges & Chaos prefs)", () => {
-    expect(wildcards.length).toBe(48);
+  it("supports all 6 intensity levels (1,500 total, 250 each), persists Hot Seat & After Hours, and cycles all 6 on Wild Level Shift", () => {
+    expect(LEVELS).toEqual([
+      "Ice Breaker",
+      "Getting Closer",
+      "Deep Dive",
+      "Fun & Silly",
+      "Hot Seat",
+      "After Hours"
+    ]);
+    expect(questions).toHaveLength(1500);
+
+    const engine = createGameEngine({ questions, penalties, challenges, wildcards });
+    const summary = engine.getLevelSummary();
+    expect(summary).toHaveLength(6);
+    for (const item of summary) {
+      expect(item.total).toBe(250);
+      expect(item.remaining).toBe(250);
+    }
+
+    expect(engine.setLevel("Hot Seat")).toBe(true);
+    expect(engine.drawQuestion().question?.level).toBe("Hot Seat");
+    expect(engine.setLevel("After Hours")).toBe(true);
+    expect(engine.drawQuestion().question?.level).toBe("After Hours");
+
+    const saved = engine.exportPrefs();
+    expect(saved.selectedLevel).toBe("After Hours");
+    const restored = createGameEngine({ questions, penalties, challenges, wildcards });
+    restored.hydratePrefs(saved);
+    expect(restored.getSnapshot().selectedLevel).toBe("After Hours");
+
+    // Wild Level Shift cycles all 6 levels seamlessly (Fun & Silly -> Hot Seat -> After Hours -> Ice Breaker)
+    const swapCard = wildcards.find(c => c.mechanic === "swap-level")!;
+    const shiftEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [swapCard],
+      randomInt: max => (max === 6 ? 1 : max === 8 ? 1 : 0)
+    });
+    shiftEngine.addPlayer("Maya", "Female");
+    shiftEngine.addPlayer("Leo", "Male");
+    shiftEngine.addPlayer("Sam", "Non-binary");
+    shiftEngine.setLevel("Fun & Silly");
+
+    for (const expectedNext of ["Hot Seat", "After Hours", "Ice Breaker"] as const) {
+      shiftEngine.spinWheel();
+      shiftEngine.flipWildcardCard();
+      shiftEngine.resolveWildcardCard();
+      expect(shiftEngine.getSnapshot().selectedLevel).toBe(expectedNext);
+      shiftEngine.completeTurn("answered");
+    }
+  });
+
+  it("runs full 64-card Casino Wildcards, Sapphire Jackpot & Cards of Doom lifecycle (+4, Reverse, Shield block, Double Doom, Doom Roulette, Badges & Chaos prefs)", () => {
+    expect(wildcards.length).toBe(64);
     expect(wildcards.filter(c => c.tier === "vip")).toHaveLength(12);
     expect(wildcards.filter(c => c.tier === "action")).toHaveLength(12);
     expect(wildcards.filter(c => c.tier === "curse")).toHaveLength(12);
     expect(wildcards.filter(c => c.tier === "doom")).toHaveLength(12);
+    expect(wildcards.filter(c => c.tier === "jackpot")).toHaveLength(16);
 
     // Build focused custom deck to deterministically exercise key mechanics end-to-end
     const shieldCard = wildcards.find(c => c.mechanic === "grant-shield")!;
@@ -210,7 +269,7 @@ describe("Spin & Know gameEngine", () => {
       penalties,
       challenges,
       wildcards: [shieldCard, doomPenaltyCard],
-      randomInt: max => (max === 5 ? 1 : max === 8 ? 1 : 0) // 3 players standard -> 5 slices: index 1 is WILD, index 3 is DOOM
+      randomInt: max => (max === 6 ? 1 : max === 8 ? 1 : 0) // 3 players standard -> 6 slices: index 1 is WILD, index 3 is DOOM, index 5 is JACKPOT
     });
     shieldEngine.addPlayer("Maya", "Female");
     shieldEngine.addPlayer("Leo", "Male");
@@ -242,7 +301,7 @@ describe("Spin & Know gameEngine", () => {
       penalties,
       challenges,
       wildcards: [drawFourCard, reverseCard, curseCard, doomDoubleCard, doomRouletteCard, doomPenaltyCard],
-      randomInt: max => (max === 5 ? forcedSlice : max === 8 ? 1 : 0)
+      randomInt: max => (max === 6 ? forcedSlice : max === 8 ? 1 : 0)
     });
     chaosEngine.setFunModes({ wildcardIntensity: "chaos", badges: true });
     expect(chaosEngine.getSnapshot().funModes.wildcardIntensity).toBe("chaos");
@@ -266,7 +325,7 @@ describe("Spin & Know gameEngine", () => {
       penalties,
       challenges,
       wildcards: [drawFourCard, doomDoubleCard],
-      randomInt: max => (max === 5 ? 1 : max === 8 ? 1 : 0)
+      randomInt: max => (max === 6 ? 1 : max === 8 ? 1 : 0)
     });
     fourEngine.addPlayer("Maya", "Female");
     fourEngine.addPlayer("Leo", "Male");
@@ -289,7 +348,7 @@ describe("Spin & Know gameEngine", () => {
       penalties,
       challenges,
       wildcards: [shieldCard, doomDoubleCard],
-      randomInt: max => (max === 5 ? 3 : 0) // index 3 is DOOM slice!
+      randomInt: max => (max === 6 ? 3 : 0) // index 3 is DOOM slice!
     });
     doomEngine.addPlayer("Maya", "Female");
     doomEngine.addPlayer("Leo", "Male");
@@ -332,7 +391,7 @@ describe("Spin & Know gameEngine", () => {
       challenges,
       wildcards: [shieldCard, doomPenaltyCard],
       randomInt: max => {
-        if (max === 5 && blockEngineRef) {
+        if (max === 6 && blockEngineRef) {
           const idx = blockEngineRef
             .getSnapshot()
             .wheelSlices.findIndex(s => s.wildcardSlot === targetSlotKind);
@@ -377,7 +436,7 @@ describe("Spin & Know gameEngine", () => {
       penalties,
       challenges,
       wildcards: [reverseCard, doomPenaltyCard],
-      randomInt: max => (max === 3 ? 1 : max === 8 ? 1 : 0) // 2 players -> 3 slices, index 1 is WILD
+      randomInt: max => (max === 4 ? 1 : max === 8 ? 1 : 0) // 2 players standard -> 4 slices, index 1 is WILD
     });
     revEngine.addPlayer("Maya", "Female");
     revEngine.addPlayer("Leo", "Male");
@@ -393,7 +452,7 @@ describe("Spin & Know gameEngine", () => {
       penalties,
       challenges,
       wildcards: [reverseCard, doomRouletteCard],
-      randomInt: max => (max === 5 ? 3 : 0)
+      randomInt: max => (max === 6 ? 3 : 0)
     });
     rouletteEngine.addPlayer("Maya", "Female");
     rouletteEngine.addPlayer("Leo", "Male");
@@ -419,7 +478,7 @@ describe("Spin & Know gameEngine", () => {
       challenges,
       wildcards: [shieldCard, doomPenaltyCard],
       randomInt: max => {
-        if (max === 3) return 1; // WILD slice in 2-player standard
+        if (max === 4) return 1; // WILD slice in 2-player standard (4 slices)
         if (max === 2) return pickLeoNext ? 1 : 0;
         if (max === 8) return ambushCall++ === 0 ? 1 : 0; // 1st WILD = shield, 2nd WILD = Doom ambush!
         return 0;
@@ -686,6 +745,168 @@ describe("Spin & Know gameEngine", () => {
     rehydrated.hydratePrefs(saved);
     expect(rehydrated.getSnapshot().playSetting).toBe("remote");
     expect(rehydrated.getSnapshot().activePenaltyPoolCount).toBe(74);
+  });
+
+  it("exercises all 5 Royal Sapphire JACKPOT mechanics, Jackpot Winner badge, and cross-round Shield + Power Deflect carryover", () => {
+    const doubleShieldCard = wildcards.find(c => c.mechanic === "jackpot-double-shield")!;
+    const stealShieldCard = wildcards.find(c => c.mechanic === "jackpot-steal-shield")!;
+    const crownStreakCard = wildcards.find(c => c.mechanic === "jackpot-crown-streak")!;
+    const tributeCard = wildcards.find(c => c.mechanic === "jackpot-tribute")!;
+    const shieldBoostCard = wildcards.find(c => c.mechanic === "jackpot-shield-boost")!;
+
+    // 1) jackpot-double-shield (+2 Golden Shields) + jackpot-steal-shield (steal 1 from Maya -> Leo) + jackpot-crown-streak (+2 streak, +1 Power Deflect) + Jackpot Winner badge + Round 2 carryover!
+    let jackRef: ReturnType<typeof createGameEngine> | null = null;
+    const jackEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [crownStreakCard, stealShieldCard, doubleShieldCard], // popped in reverse order when randomInt=0
+      randomInt: max => {
+        if (max === 6 && jackRef) {
+          const idx = jackRef.getSnapshot().wheelSlices.findIndex(s => s.wildcardSlot === "jackpot");
+          if (idx >= 0) return idx;
+        }
+        return 0;
+      }
+    });
+    jackRef = jackEngine;
+    jackEngine.addPlayer("Maya", "Female");
+    jackEngine.addPlayer("Leo", "Male");
+    jackEngine.addPlayer("Sam", "Non-binary");
+
+    // Turn 1: Maya lands JACKPOT -> steals/double/crown (verify by card mechanic dynamically)
+    const s1 = jackEngine.spinWheel();
+    expect(s1.ok).toBe(true);
+    expect(s1.wildcardSlot).toBe("jackpot");
+    expect(s1.wildcardCard?.tier).toBe("jackpot");
+    jackEngine.flipWildcardCard();
+    const m1 = jackEngine.getSnapshot().wildcardState!.card.mechanic;
+    const r1 = jackEngine.resolveWildcardCard();
+    expect(r1.ok).toBe(true);
+    if (m1 === "jackpot-steal-shield") {
+      // No rival had a shield yet -> House Shield fallback grants +1 Shield!
+      expect(r1.action).toBe("completed");
+      expect(jackEngine.getSnapshot().players[0].shields).toBe(1);
+    }
+
+    // Turn 2 & Turn 3: Complete the rest of Round 1 across Leo & Sam
+    for (let turn = 0; turn < 2; turn++) {
+      const sp = jackEngine.spinWheel();
+      expect(sp.wildcardSlot).toBe("jackpot");
+      jackEngine.flipWildcardCard();
+      const res = jackEngine.resolveWildcardCard();
+      if (res.action === "victim-pick") {
+        // Steal from Maya who holds a Shield!
+        const shielded = jackEngine.getSnapshot().players.find(p => p.shields > 0)!;
+        const stealRes = jackEngine.assignWildcardVictim(shielded.id);
+        expect(stealRes.ok).toBe(true);
+        expect(stealRes.action).toBe("completed");
+      }
+    }
+
+    const endR1Snap = jackEngine.getSnapshot();
+    expect(endR1Snap.playedCount).toBe(3);
+    expect(endR1Snap.turnStats.jackpotsTriggered).toBe(3);
+    const badges = computeRoundBadges(endR1Snap.players, "question-deck");
+    expect(badges.some(b => b.id === "jackpot-winner")).toBe(true);
+
+    // Record total carried shields & deflects before startNextRound()
+    const totalShieldsR1 = endR1Snap.players.reduce((sum, p) => sum + p.shields, 0);
+    const totalDeflectsR1 = endR1Snap.players.reduce((sum, p) => sum + p.deflects, 0);
+    expect(totalShieldsR1).toBeGreaterThanOrEqual(2);
+    expect(totalDeflectsR1).toBe(1);
+
+    // Cross-round carryover check: startNextRound() MUST preserve shields and deflects!
+    expect(jackEngine.startNextRound()).toBe(2);
+    const r2Snap = jackEngine.getSnapshot();
+    expect(r2Snap.playedCount).toBe(0);
+    expect(r2Snap.players.reduce((sum, p) => sum + p.shields, 0)).toBe(totalShieldsR1);
+    expect(r2Snap.players.reduce((sum, p) => sum + p.deflects, 0)).toBe(totalDeflectsR1);
+
+    // Persistence across browser reloads (exportPrefs -> hydratePrefs) preserves shields and deflects!
+    const savedPrefs = jackEngine.exportPrefs();
+    const hydrated = createGameEngine({ questions, penalties, challenges, wildcards });
+    hydrated.hydratePrefs(savedPrefs);
+    expect(hydrated.getSnapshot().players.reduce((sum, p) => sum + p.shields, 0)).toBe(totalShieldsR1);
+    expect(hydrated.getSnapshot().players.reduce((sum, p) => sum + p.deflects, 0)).toBe(totalDeflectsR1);
+
+    // 2) Test jackpot-shield-boost (+1 Shield + +1 Power Deflect) and spending Power Deflect in Round 2!
+    let boostRef: ReturnType<typeof createGameEngine> | null = null;
+    let forcePlayerTurn = false;
+    const boostEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [shieldBoostCard],
+      randomInt: max => {
+        if (forcePlayerTurn) return 0; // P0 Maya
+        if (max === 6 && boostRef) {
+          const idx = boostRef.getSnapshot().wheelSlices.findIndex(s => s.wildcardSlot === "jackpot");
+          if (idx >= 0) return idx;
+        }
+        return 0;
+      }
+    });
+    boostRef = boostEngine;
+    boostEngine.setFunModes({ challenges: false });
+    boostEngine.addPlayer("Maya", "Female");
+    boostEngine.addPlayer("Leo", "Male");
+    boostEngine.addPlayer("Sam", "Non-binary");
+
+    boostEngine.spinWheel();
+    boostEngine.flipWildcardCard();
+    boostEngine.resolveWildcardCard();
+    expect(boostEngine.getSnapshot().players[0].shields).toBe(1);
+    expect(boostEngine.getSnapshot().players[0].deflects).toBe(1);
+
+    // Advance straight into Round 2 -> Maya keeps both Shield & Deflect -> spends Deflect to bounce question onto Leo!
+    boostEngine.startNextRound();
+    expect(boostEngine.getSnapshot().players[0].shields).toBe(1);
+    expect(boostEngine.getSnapshot().players[0].deflects).toBe(1);
+
+    forcePlayerTurn = true;
+    const r2Spin = boostEngine.spinWheel();
+    expect(r2Spin.winner?.name).toBe("Maya");
+    const leoId = boostEngine.getSnapshot().players[1].id;
+    const deflectRes = boostEngine.usePowerDeflect(leoId);
+    expect(deflectRes.ok).toBe(true);
+    expect(boostEngine.getSnapshot().players[0].deflects).toBe(0);
+    expect(boostEngine.getSnapshot().players[0].playedThisRound).toBe(true);
+    expect(boostEngine.getSnapshot().activePlayer?.id).toBe(leoId);
+    boostEngine.completeTurn("answered");
+
+    // 3) Test jackpot-tribute (+1 Shield for holder + forces chosen rival into Hot Seat!)
+    let tribRef: ReturnType<typeof createGameEngine> | null = null;
+    const tribEngine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      wildcards: [tributeCard],
+      randomInt: max => {
+        if (max === 6 && tribRef) {
+          const idx = tribRef.getSnapshot().wheelSlices.findIndex(s => s.wildcardSlot === "jackpot");
+          if (idx >= 0) return idx;
+        }
+        return 0;
+      }
+    });
+    tribRef = tribEngine;
+    tribEngine.addPlayer("Maya", "Female");
+    tribEngine.addPlayer("Leo", "Male");
+    tribEngine.addPlayer("Sam", "Non-binary");
+
+    tribEngine.spinWheel();
+    tribEngine.flipWildcardCard();
+    const tribPick = tribEngine.resolveWildcardCard();
+    expect(tribPick.action).toBe("victim-pick");
+    expect(tribEngine.getSnapshot().players[0].shields).toBe(1);
+    const samId = tribEngine.getSnapshot().players[2].id;
+    const tribAssign = tribEngine.assignWildcardVictim(samId);
+    expect(tribAssign.ok).toBe(true);
+    expect(tribAssign.action).toBe("question");
+    expect(tribEngine.getSnapshot().selectedLevel).toBe("Hot Seat");
+    expect(tribEngine.getSnapshot().currentQuestion?.level).toBe("Hot Seat");
+    expect(tribEngine.getSnapshot().activePlayer?.id).toBe(samId);
   });
 
   it("tallies group votes and computes end-of-round badges strictly from real counts", () => {

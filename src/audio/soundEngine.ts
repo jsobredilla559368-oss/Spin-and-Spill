@@ -731,6 +731,58 @@ export class SoundEngine {
       osc.stop(start + 0.4);
     });
   }
+
+  /**
+   * Royal Sapphire & Platinum Jackpot fanfare (shimmering Ebmaj9 platinum bell cascade).
+   */
+  playJackpotFanfare(): void {
+    const audio = this.getOutput();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Deep velvet sapphire chord foundation (Eb3 + Bb3)
+    [155.56, 233.08].forEach(freq => {
+      const pad = ctx.createOscillator();
+      const padGain = ctx.createGain();
+      pad.type = "triangle";
+      pad.frequency.setValueAtTime(freq, now);
+      padGain.gain.setValueAtTime(0.2, now);
+      padGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+      pad.connect(padGain);
+      padGain.connect(out);
+      pad.start(now);
+      pad.stop(now + 0.8);
+    });
+
+    // Shimmering platinum bell arpeggio (Eb5 -> G5 -> Bb5 -> D6 -> F6 -> Bb6)
+    const bellNotes = [622.25, 783.99, 932.33, 1174.66, 1396.91, 1864.66];
+    bellNotes.forEach((freq, idx) => {
+      const start = now + idx * 0.052;
+      const bell = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bell.type = "sine";
+      bell.frequency.setValueAtTime(freq, start);
+      bellGain.gain.setValueAtTime(0.28, start);
+      bellGain.gain.exponentialRampToValueAtTime(0.001, start + 0.46);
+      bell.connect(bellGain);
+      bellGain.connect(out);
+      bell.start(start);
+      bell.stop(start + 0.48);
+
+      // Subtle diamond shimmer overtone
+      const chime = ctx.createOscillator();
+      const chimeGain = ctx.createGain();
+      chime.type = "triangle";
+      chime.frequency.setValueAtTime(freq * 1.5, start);
+      chimeGain.gain.setValueAtTime(0.09, start);
+      chimeGain.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+      chime.connect(chimeGain);
+      chimeGain.connect(out);
+      chime.start(start);
+      chime.stop(start + 0.32);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

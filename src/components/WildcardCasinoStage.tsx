@@ -21,10 +21,37 @@ const TIER_LABELS: Record<WildcardTier, string> = {
   vip: "VIP Gold Card",
   action: "UNO Action Card",
   curse: "Table Curse",
-  doom: "Card of Doom"
+  doom: "Card of Doom",
+  jackpot: "Royal Sapphire Jackpot"
 };
 
 function TierCrest({ tier }: { tier: WildcardTier }) {
+  if (tier === "jackpot") {
+    return (
+      <svg className="casino-crest-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <polygon
+          points="18,12 46,12 58,26 32,56 6,26"
+          fill="currentColor"
+          fillOpacity="0.2"
+          stroke="currentColor"
+          strokeWidth="3.2"
+          strokeLinejoin="round"
+        />
+        <polyline
+          points="6,26 58,26"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <polyline
+          points="18,12 24,26 32,56 40,26 46,12"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
   if (tier === "vip") {
     return (
       <svg className="casino-crest-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -119,7 +146,11 @@ function TierCrest({ tier }: { tier: WildcardTier }) {
   );
 }
 
-function getResolveLabel(card: WildcardCardItem, penaltiesEnabled: boolean): string {
+function getResolveLabel(
+  card: WildcardCardItem,
+  penaltiesEnabled: boolean,
+  hasShieldedRivals: boolean
+): string {
   switch (card.mechanic) {
     case "grant-shield":
       return "Claim Golden Shield";
@@ -148,6 +179,16 @@ function getResolveLabel(card: WildcardCardItem, penaltiesEnabled: boolean): str
       return penaltiesEnabled ? "Take 2 Forfeits" : "Answer 2 Deep Dive Qs";
     case "doom-bankrupt":
       return "Reset Streak & Draw Deep Dive";
+    case "jackpot-double-shield":
+      return "Claim +2 Golden Shields";
+    case "jackpot-steal-shield":
+      return hasShieldedRivals ? "Choose rival to steal Shield" : "Claim +1 House Shield & +1 Streak";
+    case "jackpot-crown-streak":
+      return "Claim +2 Streak & +1 Deflect";
+    case "jackpot-tribute":
+      return "Pocket Shield & Pick Hot Seat Rival";
+    case "jackpot-shield-boost":
+      return "Claim +1 Shield & +1 Deflect";
     default:
       return "Continue";
   }
@@ -170,6 +211,9 @@ export function WildcardCasinoStage({
   const isRevealed = phase === "revealed";
   const isVictimPick = phase === "victim-pick";
   const isDoomVisual = isSealed ? slotType === "doom" : card.tier === "doom";
+  const isJackpotVisual = isSealed ? slotType === "jackpot" : card.tier === "jackpot";
+  const shieldedRivals = players.filter(p => p.id !== holder?.id && p.shields > 0);
+  const hasShieldedRivals = shieldedRivals.length > 0;
 
   const isHarmful =
     card.tier === "doom" ||
@@ -180,6 +224,15 @@ export function WildcardCasinoStage({
 
   if (isVictimPick) {
     const isDoomPick = card.mechanic === "doom-roulette";
+    const isStealPick = card.mechanic === "jackpot-steal-shield";
+    const isTributePick = card.mechanic === "jackpot-tribute";
+    const isJackpotPick = isStealPick || isTributePick;
+    const candidatePlayers = isStealPick
+      ? shieldedRivals
+      : isTributePick
+        ? players.filter(p => p.id !== holder?.id)
+        : players;
+    const pickList = candidatePlayers.length > 0 ? candidatePlayers : players;
     return (
       <motion.article
         key={`wc-victim-${wildcardState.sequenceNumber}`}
@@ -187,7 +240,9 @@ export function WildcardCasinoStage({
         className={
           isDoomPick
             ? "card card-prompt casino-felt-stage is-doom"
-            : "card card-prompt casino-felt-stage is-wild"
+            : isJackpotPick
+              ? "card card-prompt casino-felt-stage is-jackpot"
+              : "card card-prompt casino-felt-stage is-wild"
         }
         aria-live="polite"
         initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.96 }}
@@ -196,7 +251,15 @@ export function WildcardCasinoStage({
         transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
       >
         <div className="casino-felt-head">
-          <span className={isDoomPick ? "casino-tier-chip is-doom" : "casino-tier-chip is-vip"}>
+          <span
+            className={
+              isDoomPick
+                ? "casino-tier-chip is-doom"
+                : isJackpotPick
+                  ? "casino-tier-chip is-jackpot"
+                  : "casino-tier-chip is-vip"
+            }
+          >
             {card.indexCode} · {card.title}
           </span>
           <span className="casino-holder-pill">{holder?.name ?? "Dealer"} chooses</span>
@@ -205,12 +268,16 @@ export function WildcardCasinoStage({
         <h2 className="casino-felt-title">
           {isDoomPick
             ? `${holder?.name ?? "Player"}, pick who faces the Doom!`
-            : `${holder?.name ?? "Player"}, pick who takes the hot seat:`}
+            : isStealPick
+              ? `${holder?.name ?? "Player"}, steal 1 Golden Shield from:`
+              : isTributePick
+                ? `${holder?.name ?? "Player"}, send a rival into Hot Seat:`
+                : `${holder?.name ?? "Player"}, pick who takes the hot seat:`}
         </h2>
         <p className="casino-felt-sub">{card.ruleText}</p>
 
         <div className="pass-picker-grid">
-          {players.map(friend => (
+          {pickList.map(friend => (
             <button
               key={friend.id}
               type="button"
@@ -221,6 +288,7 @@ export function WildcardCasinoStage({
               <span className="btn-label">
                 {friend.id === holder?.id ? `${friend.name} (self)` : friend.name}
                 {friend.shields > 0 ? ` · Shield x${friend.shields}` : ""}
+                {friend.deflects > 0 ? ` · Deflect x${friend.deflects}` : ""}
               </span>
             </button>
           ))}
@@ -235,7 +303,7 @@ export function WildcardCasinoStage({
       id="wildcard-casino-stage"
       className={[
         "card card-prompt casino-felt-stage",
-        isDoomVisual ? "is-doom" : "is-wild",
+        isDoomVisual ? "is-doom" : isJackpotVisual ? "is-jackpot" : "is-wild",
         isRevealed && card.tier === "doom" && !prefersReducedMotion ? "is-doom-impact" : ""
       ]
         .filter(Boolean)
@@ -247,17 +315,28 @@ export function WildcardCasinoStage({
       transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
     >
       <div className="casino-felt-head">
-        <span className={isDoomVisual ? "casino-tier-chip is-doom" : "casino-tier-chip is-vip"}>
+        <span
+          className={
+            isDoomVisual
+              ? "casino-tier-chip is-doom"
+              : isJackpotVisual
+                ? "casino-tier-chip is-jackpot"
+                : "casino-tier-chip is-vip"
+          }
+        >
           {isSealed
             ? slotType === "doom"
               ? "Obsidian Vault · Card of Doom"
-              : "High-Roller Felt · Mystery Wild"
+              : slotType === "jackpot"
+                ? "Sapphire Vault · Royal Jackpot"
+                : "High-Roller Felt · Mystery Wild"
             : TIER_LABELS[card.tier]}
         </span>
         {holder ? (
           <span className="casino-holder-pill">
             {holder.name}
             {holder.shields > 0 ? ` · Shield x${holder.shields}` : ""}
+            {holder.deflects > 0 ? ` · Deflect x${holder.deflects}` : ""}
           </span>
         ) : null}
       </div>
@@ -288,7 +367,9 @@ export function WildcardCasinoStage({
             className={
               slotType === "doom"
                 ? "casino-card-face casino-card-back is-doom"
-                : "casino-card-face casino-card-back is-wild"
+                : slotType === "jackpot"
+                  ? "casino-card-face casino-card-back is-jackpot"
+                  : "casino-card-face casino-card-back is-wild"
             }
             aria-hidden={!isSealed}
           >
@@ -298,14 +379,20 @@ export function WildcardCasinoStage({
               className="casino-card-back-btn"
               disabled={!isSealed}
               tabIndex={isSealed ? 0 : -1}
-              aria-label={`Flip ${slotType === "doom" ? "Card of Doom" : "Casino Wild Card"} to reveal`}
+              aria-label={`Flip ${
+                slotType === "doom"
+                  ? "Card of Doom"
+                  : slotType === "jackpot"
+                    ? "Royal Sapphire Jackpot Card"
+                    : "Casino Wild Card"
+              } to reveal`}
               onClick={onFlipCard}
             >
               <span className="casino-corner-pip is-tl" aria-hidden="true">
-                {slotType === "doom" ? "DOOM" : "WILD"}
+                {slotType === "doom" ? "DOOM" : slotType === "jackpot" ? "VIP" : "WILD"}
               </span>
               <span className="casino-corner-pip is-br" aria-hidden="true">
-                {slotType === "doom" ? "DOOM" : "WILD"}
+                {slotType === "doom" ? "DOOM" : slotType === "jackpot" ? "VIP" : "WILD"}
               </span>
 
               <div className="casino-back-frame">
@@ -331,12 +418,18 @@ export function WildcardCasinoStage({
                   <circle cx="60" cy="60" r="6" fill="currentColor" />
                 </svg>
                 <span className="casino-back-title">
-                  {slotType === "doom" ? "CARD OF DOOM" : "HIGH ROLLER"}
+                  {slotType === "doom"
+                    ? "CARD OF DOOM"
+                    : slotType === "jackpot"
+                      ? "JACKPOT VAULT"
+                      : "HIGH ROLLER"}
                 </span>
                 <span className="casino-back-sub">
                   {slotType === "doom"
                     ? "High-stakes obsidian seal"
-                    : "Tap card to peel & reveal"}
+                    : slotType === "jackpot"
+                      ? "Platinum power & carry-over stash"
+                      : "Tap card to peel & reveal"}
                 </span>
               </div>
 
@@ -376,11 +469,21 @@ export function WildcardCasinoStage({
           <button
             type="button"
             id="btn-wildcard-flip"
-            className={slotType === "doom" ? "btn btn-primary btn-block" : "btn btn-gold btn-block"}
+            className={
+              slotType === "doom"
+                ? "btn btn-primary btn-block"
+                : slotType === "jackpot"
+                  ? "btn btn-cobalt btn-block"
+                  : "btn btn-gold btn-block"
+            }
             onClick={onFlipCard}
           >
             <span className="btn-label">
-              {slotType === "doom" ? "Break obsidian seal & flip" : "Flip casino card"}
+              {slotType === "doom"
+                ? "Break obsidian seal & flip"
+                : slotType === "jackpot"
+                  ? "Open Sapphire Jackpot Vault"
+                  : "Flip casino card"}
             </span>
           </button>
         </div>
@@ -429,7 +532,9 @@ export function WildcardCasinoStage({
               }
               onClick={() => onResolveCard("penalty")}
             >
-              <span className="btn-label">{getResolveLabel(card, penaltiesEnabled)}</span>
+              <span className="btn-label">
+                {getResolveLabel(card, penaltiesEnabled, hasShieldedRivals)}
+              </span>
             </button>
           )}
         </div>

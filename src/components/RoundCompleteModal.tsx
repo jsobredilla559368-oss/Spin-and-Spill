@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import type { GameMode, TurnCompletionResult } from "../engine/gameEngine";
+import type { GameMode, Player, TurnCompletionResult } from "../engine/gameEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION } from "../motion/presets";
 import { BadgeList } from "./BadgeList";
 
 interface RoundCompleteModalProps {
   summary: TurnCompletionResult | null;
   gameMode: GameMode;
+  players?: readonly Player[];
   onStartNextRound: () => void;
   onEditPlayers: () => void;
   onClose: () => void;
@@ -15,6 +16,7 @@ interface RoundCompleteModalProps {
 export function RoundCompleteModal({
   summary,
   gameMode,
+  players = [],
   onStartNextRound,
   onEditPlayers,
   onClose
@@ -137,6 +139,9 @@ export function RoundCompleteModal({
                   {summary.turnStats.wildcardsDrawn > 0
                     ? `, Wildcards: ${summary.turnStats.wildcardsDrawn}`
                     : ""}
+                  {summary.turnStats.jackpotsTriggered > 0
+                    ? `, Jackpots: ${summary.turnStats.jackpotsTriggered}`
+                    : ""}
                   {summary.turnStats.doomsTriggered > 0
                     ? `, Cards of Doom: ${summary.turnStats.doomsTriggered}`
                     : ""}
@@ -146,6 +151,32 @@ export function RoundCompleteModal({
             </p>
 
             <BadgeList badges={summary.badges} />
+
+            {gameMode === "question-deck" &&
+            players.some(p => p.shields > 0 || p.deflects > 0) ? (
+              <div id="round-carryover-strip" className="carryover-strip" aria-label="Power cards carrying into next round">
+                <span className="small-caps-label">
+                  Carrying into Round {summary.roundNumber + 1}
+                </span>
+                <ul className="carryover-list">
+                  {players
+                    .filter(p => p.shields > 0 || p.deflects > 0)
+                    .map(p => (
+                      <li key={p.id} className="carryover-item">
+                        <span className="carryover-name">{p.name}</span>
+                        <span className="carryover-pills">
+                          {p.shields > 0 ? (
+                            <span className="rail-shield-pill">Shield x{p.shields}</span>
+                          ) : null}
+                          {p.deflects > 0 ? (
+                            <span className="rail-deflect-pill">Deflect x{p.deflects}</span>
+                          ) : null}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : null}
 
             <div className="dialog-actions">
               <button

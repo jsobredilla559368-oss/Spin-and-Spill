@@ -2,10 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const TARGET_LEVELS = {
-  "Ice Breaker": 120,
-  "Getting Closer": 130,
-  "Deep Dive": 130,
-  "Fun & Silly": 120
+  "Ice Breaker": 250,
+  "Getting Closer": 250,
+  "Deep Dive": 250,
+  "Fun & Silly": 250,
+  "Hot Seat": 250,
+  "After Hours": 250
 };
 
 const STOPWORDS = new Set([
@@ -153,8 +155,8 @@ for (let i = 0; i < questions.length; i++) {
   qTokenList.push({ id: q.id, text: q.text, tokens: contentTokens(q.text) });
 }
 
-if (questions.length < 500) {
-  errors.push(`Total questions ${questions.length} is below required 500.`);
+if (questions.length < 1500) {
+  errors.push(`Total questions ${questions.length} is below required 1500.`);
 }
 
 for (const [lvl, target] of Object.entries(TARGET_LEVELS)) {
@@ -668,8 +670,8 @@ for (const pack of VALID_IMPRESSION_PACKS) {
   }
 }
 
-// Validate wildcards (Casino & UNO Cards of Doom)
-const VALID_WC_TIERS = new Set(["vip", "action", "curse", "doom"]);
+// Validate wildcards (Casino, Jackpot & UNO Cards of Doom)
+const VALID_WC_TIERS = new Set(["vip", "action", "curse", "doom", "jackpot"]);
 const VALID_WC_MECHANICS = new Set([
   "grant-shield",
   "skip-safe",
@@ -684,7 +686,12 @@ const VALID_WC_MECHANICS = new Set([
   "doom-penalty",
   "doom-double",
   "doom-roulette",
-  "doom-bankrupt"
+  "doom-bankrupt",
+  "jackpot-double-shield",
+  "jackpot-steal-shield",
+  "jackpot-crown-streak",
+  "jackpot-tribute",
+  "jackpot-shield-boost"
 ]);
 const seenWcIds = new Set();
 const seenWcTitles = new Map();
@@ -735,12 +742,13 @@ for (let i = 0; i < wildcards.length; i++) {
   }
 }
 
-if (wildcards.length < 48) {
-  errors.push(`Total wildcards ${wildcards.length} is below expected 48.`);
+if (wildcards.length < 64) {
+  errors.push(`Total wildcards ${wildcards.length} is below expected 64.`);
 }
 for (const tier of VALID_WC_TIERS) {
-  if ((wcTierCounts[tier] || 0) < 12) {
-    errors.push(`Wildcard tier "${tier}" has only ${wcTierCounts[tier] || 0} cards (target >= 12).`);
+  const minTier = tier === "jackpot" ? 16 : 12;
+  if ((wcTierCounts[tier] || 0) < minTier) {
+    errors.push(`Wildcard tier "${tier}" has only ${wcTierCounts[tier] || 0} cards (target >= ${minTier}).`);
   }
 }
 

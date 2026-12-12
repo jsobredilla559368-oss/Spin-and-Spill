@@ -33,12 +33,12 @@ interface IntroSplashProps {
 
 const DEFAULT_WHEEL_LABELS = [
   "Ice Breaker",
-  "Daily Habits",
   "Getting Closer",
-  "Shared Memories",
   "Deep Dive",
-  "Dreams & Future",
   "Fun & Silly",
+  "Hot Seat",
+  "After Hours",
+  "Wild & Jackpot",
   "Plot Twists"
 ] as const;
 
@@ -367,7 +367,7 @@ export function IntroSplash({
                     <p className="prompt-meta">Preparing cards</p>
                     <h2 className="question-text-static">Loading question deck…</h2>
                     <p className="status-copy">
-                      Checking 4 intensity levels and 16 conversation categories.
+                      Checking 6 intensity levels and 24 conversation categories.
                     </p>
                   </motion.article>
                 ) : (

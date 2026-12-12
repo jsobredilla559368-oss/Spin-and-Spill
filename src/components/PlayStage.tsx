@@ -128,6 +128,7 @@ interface PlayStageProps {
   onResolveWildcard: (choice?: "penalty" | "questions") => void;
   onAssignWildcardVictim: (targetPlayerId: string) => void;
   onUseShield: () => void;
+  onUsePowerDeflect: (targetPlayerId: string) => void;
   onAnswered: () => void;
   onNextDoubleQuestion: () => void;
   onCantAnswer: () => void;
@@ -233,6 +234,7 @@ export function PlayStage({
   onResolveWildcard,
   onAssignWildcardVictim,
   onUseShield,
+  onUsePowerDeflect,
   onAnswered,
   onNextDoubleQuestion,
   onCantAnswer,
@@ -451,7 +453,11 @@ export function PlayStage({
             ) : isWildcardSpotlight && wildcardState ? (
               <div className="dock-matchup-note">
                 <span className="small-caps-label">
-                  {wildcardState.slotType === "doom" ? "Card of Doom" : "Casino Wild"}
+                  {wildcardState.slotType === "doom"
+                    ? "Card of Doom"
+                    : wildcardState.slotType === "jackpot"
+                      ? "Royal Jackpot"
+                      : "Casino Wild"}
                 </span>
                 <p className="dock-matchup-names">
                   <strong>
@@ -737,6 +743,7 @@ export function PlayStage({
                 onResolveWildcard={onResolveWildcard}
                 onAssignWildcardVictim={onAssignWildcardVictim}
                 onUseShield={onUseShield}
+                onUsePowerDeflect={onUsePowerDeflect}
                 onAnswered={onAnswered}
                 onNextDoubleQuestion={onNextDoubleQuestion}
                 onCantAnswer={onCantAnswer}

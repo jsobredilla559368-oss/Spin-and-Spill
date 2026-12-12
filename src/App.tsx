@@ -599,7 +599,7 @@ export function App() {
   const tourTimerRef = useRef<number | null>(null);
   const [confetti, setConfetti] = useState<{
     key: number;
-    intensity: "win" | "round" | "casino-gold" | "doom";
+    intensity: "win" | "round" | "casino-gold" | "doom" | "jackpot";
   }>({
     key: 0,
     intensity: "win"
@@ -968,7 +968,9 @@ export function App() {
         setLiveAnnouncement(
           spin.wildcardSlot === "doom"
             ? `${spin.winner.name} landed on the Obsidian Card of Doom! Tap the face-down card to flip and reveal.`
-            : `${spin.winner.name} landed on a Casino Wild Card! Tap the face-down foil card to flip and reveal.`
+            : spin.wildcardSlot === "jackpot"
+              ? `${spin.winner.name} hit the Royal Sapphire Jackpot Vault! Tap the face-down platinum card to reveal.`
+              : `${spin.winner.name} landed on a Casino Wild Card! Tap the face-down foil card to flip and reveal.`
         );
         soundEngine.playCasinoDeal();
       } else if (spin.wildcardKind === "pass-to-friend" && spin.pendingPassFrom) {
@@ -1511,6 +1513,9 @@ export function App() {
     if (res.card.tier === "doom") {
       soundEngine.playDoomSting();
       setConfetti(prev => ({ key: prev.key + 1, intensity: "doom" }));
+    } else if (res.card.tier === "jackpot") {
+      soundEngine.playJackpotFanfare();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "jackpot" }));
     } else if (res.card.tier === "vip") {
       soundEngine.playCasinoJackpot();
       setConfetti(prev => ({ key: prev.key + 1, intensity: "casino-gold" }));
@@ -1558,6 +1563,17 @@ export function App() {
         `All ${res.draw.question.level} questions were played. Deck reshuffled (${res.draw.total} ready).`
       );
     }
+    if (res.action === "completed" && res.turnResult) {
+      soundEngine.playJackpotFanfare();
+      setConfetti(prev => ({ key: prev.key + 1, intensity: "jackpot" }));
+      syncState();
+      if (res.turnResult.roundComplete) {
+        soundEngine.playRoundComplete();
+        setConfetti(prev => ({ key: prev.key + 1, intensity: "round" }));
+        setRoundSummary(res.turnResult);
+      }
+      return;
+    }
     if (res.action === "penalty") {
       soundEngine.playDoomSting();
     } else {
@@ -1582,6 +1598,19 @@ export function App() {
       setConfetti(prev => ({ key: prev.key + 1, intensity: "round" }));
       setRoundSummary(res.turnResult);
     }
+  };
+
+  const handleUsePowerDeflect = (targetPlayerId: string) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.usePowerDeflect(targetPlayerId);
+    if (!res.ok) return;
+    soundEngine.playShieldDeflect();
+    setConfetti(prev => ({ key: prev.key + 1, intensity: "jackpot" }));
+    setLiveAnnouncement(
+      `${res.fromPlayer?.name ?? "Player"} used a Power Deflect card to bounce this turn onto ${res.targetPlayer?.name ?? "a rival"}!`
+    );
+    syncState();
   };
 
   const handleNextMultiPenalty = () => {
@@ -1937,6 +1966,7 @@ export function App() {
                     onResolveWildcard={handleResolveWildcard}
                     onAssignWildcardVictim={handleAssignWildcardVictim}
                     onUseShield={handleUseShield}
+                    onUsePowerDeflect={handleUsePowerDeflect}
                     onAnswered={handleAnswered}
                     onNextDoubleQuestion={handleNextDoubleQuestion}
                     onCantAnswer={handleCantAnswer}
@@ -1959,7 +1989,8 @@ export function App() {
                   Spin &amp; Know
                 </p>
                 <p className="footer-note">
-                  500 clean questions, 48 UNO wild &amp; doom cards, 104 sing-along songs, 84 vocal
+                  {(loadedQuestions.length || 1500).toLocaleString()} clean questions across 6
+                  levels, 64 UNO wild, jackpot &amp; doom cards, 104 sing-along songs, 84 vocal
                   twists, 100 movie &amp; series impressions, 32 King dares, 32 Carrot bluffs, 24
                   challenges, {penaltiesCount || 188} forfeits (112 call-ready).
                 </p>
@@ -1972,6 +2003,7 @@ export function App() {
       <RoundCompleteModal
         summary={roundSummary}
         gameMode={currentGameMode}
+        players={snapshot?.players ?? []}
         onStartNextRound={handleStartNextRound}
         onEditPlayers={handleRoundEditPlayers}
         onClose={() => setRoundSummary(null)}

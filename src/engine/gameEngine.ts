@@ -54,7 +54,9 @@ export const LEVELS = [
   "Ice Breaker",
   "Getting Closer",
   "Deep Dive",
-  "Fun & Silly"
+  "Fun & Silly",
+  "Hot Seat",
+  "After Hours"
 ] as const;
 
 export const GENDERS = [
@@ -71,7 +73,7 @@ export const WILDCARD_KINDS = [
   "swap-level"
 ] as const;
 
-export const WILDCARD_TIERS = ["vip", "action", "curse", "doom"] as const;
+export const WILDCARD_TIERS = ["vip", "action", "curse", "doom", "jackpot"] as const;
 export const WILDCARD_INTENSITIES = ["standard", "chaos"] as const;
 export const PENALTY_TIERS = ["mild", "bold", "doom"] as const;
 export const PENALTY_SPICES = ["all", "mild", "bold-doom"] as const;
@@ -90,7 +92,12 @@ export const WILDCARD_MECHANICS = [
   "doom-penalty",
   "doom-double",
   "doom-roulette",
-  "doom-bankrupt"
+  "doom-bankrupt",
+  "jackpot-double-shield",
+  "jackpot-steal-shield",
+  "jackpot-crown-streak",
+  "jackpot-tribute",
+  "jackpot-shield-boost"
 ] as const;
 
 export const MIN_PLAYERS = 2;
@@ -118,7 +125,8 @@ export type SliceColorKey =
   | "berry"
   | "teal"
   | "wildcard-gold"
-  | "wildcard-doom";
+  | "wildcard-doom"
+  | "wildcard-jackpot";
 export type TurnOutcome =
   | "answered"
   | "penalty"
@@ -132,6 +140,7 @@ export type TurnOutcome =
   | "impression-completed";
 export type WildcardKind = (typeof WILDCARD_KINDS)[number];
 export type WildcardTier = (typeof WILDCARD_TIERS)[number];
+export type WildcardSlot = "wild" | "doom" | "jackpot";
 export type WildcardIntensity = (typeof WILDCARD_INTENSITIES)[number];
 export type PenaltyTier = (typeof PENALTY_TIERS)[number];
 export type PenaltySpice = (typeof PENALTY_SPICES)[number];
@@ -178,7 +187,9 @@ export interface PlayerStats {
   oneTakeImpressions: number;
   wildcardsPlayed: number;
   doomsSurvived: number;
+  jackpotsHit: number;
   shieldsUsed: number;
+  deflectsUsed: number;
   lovedVotes: number;
   currentStreak: number;
   bestStreak: number;
@@ -190,6 +201,7 @@ export interface Player {
   gender: GenderOption;
   playedThisRound: boolean;
   shields: number;
+  deflects: number;
   stats: PlayerStats;
 }
 
@@ -211,7 +223,7 @@ export interface WildcardCardItem {
 
 export interface WildcardTurnState {
   phase: WildcardPhase;
-  slotType: "wild" | "doom";
+  slotType: WildcardSlot;
   card: WildcardCardItem;
   holderId: string;
   targetId: string | null;
@@ -358,7 +370,7 @@ export interface WheelSlice {
   fullLabel: string;
   playerId?: string;
   wildcardKind?: WildcardKind;
-  wildcardSlot?: "wild" | "doom";
+  wildcardSlot?: WildcardSlot;
   secretNumber?: number;
   colorKey: SliceColorKey;
 }
@@ -393,6 +405,7 @@ export interface RoundStats {
   impressionRecastsUsed: number;
   wildcardsDrawn: number;
   doomsTriggered: number;
+  jackpotsTriggered: number;
 }
 
 export interface VoteCounts {
@@ -425,7 +438,7 @@ export interface SpinResult {
   asker?: Player | null;
   pronouns?: PronounSet | null;
   wildcardKind?: WildcardKind | null;
-  wildcardSlot?: "wild" | "doom" | null;
+  wildcardSlot?: WildcardSlot | null;
   wildcardCard?: WildcardCardItem | null;
   pendingPassFrom?: Player | null;
   sliceAngle?: number;
@@ -511,7 +524,7 @@ export interface GameSnapshot {
 
 export interface SavedPreferences {
   gameMode?: GameMode;
-  players: Array<{ name: string; gender: GenderOption }>;
+  players: Array<{ name: string; gender: GenderOption; shields?: number; deflects?: number }>;
   selectedLevel: IntensityLevel;
   penaltiesEnabled: boolean;
   penaltySpice?: PenaltySpice;
@@ -582,6 +595,21 @@ const FALLBACK_WILDCARD_CARDS: readonly WildcardCardItem[] = [
     penaltyCount: 1,
     forceLevel: "Deep Dive",
     forceTimerSeconds: null
+  },
+  {
+    id: "wc-fb-5",
+    tier: "jackpot",
+    mechanic: "jackpot-double-shield",
+    indexCode: "+2SH",
+    title: "Platinum Double Aegis",
+    subtitle: "Royal Vault Jackpot",
+    ruleText: "Stash +2 Golden Shields straight into your carry-over vault and enjoy a safe turn.",
+    curseBanner: null,
+    questionCount: 0,
+    penaltyCount: 0,
+    forceLevel: null,
+    forceTimerSeconds: null,
+    remoteFriendly: true
   }
 ];
 
@@ -605,7 +633,9 @@ function emptyPlayerStats(): PlayerStats {
     oneTakeImpressions: 0,
     wildcardsPlayed: 0,
     doomsSurvived: 0,
+    jackpotsHit: 0,
     shieldsUsed: 0,
+    deflectsUsed: 0,
     lovedVotes: 0,
     currentStreak: 0,
     bestStreak: 0
@@ -728,8 +758,8 @@ export function assignSliceColors(count: number): SliceColorKey[] {
 }
 
 /**
- * Build wheel slices with equal player representation plus gleaming Gold WILD
- * and Obsidian DOOM slices for 2-12 players. Zero adjacent color collisions.
+ * Build wheel slices with equal player representation plus gleaming Gold WILD,
+ * Obsidian DOOM, and Royal Sapphire JACKPOT slices for 2-12 players. Zero adjacent color collisions.
  */
 export function buildWheelSlices(
   players: readonly Player[],
@@ -744,23 +774,21 @@ export function buildWheelSlices(
     if (wildcardIntensity === "chaos") {
       wildcardCount =
         players.length === 2
-          ? 2
+          ? 3
           : players.length <= 4
-            ? 3
+            ? 4
             : players.length <= 7
-              ? 4
+              ? 5
               : players.length <= 10
-                ? 5
-                : 6;
+                ? 6
+                : 7;
     } else {
       wildcardCount =
         players.length === 2
-          ? 1
-          : players.length <= 5
-            ? 2
-            : players.length <= 8
-              ? 3
-              : 4;
+          ? 2
+          : players.length <= 8
+            ? 3
+            : 4;
     }
   }
 
@@ -776,14 +804,15 @@ export function buildWheelSlices(
     }));
   }
 
-  // Spread wildcard/doom slices evenly after player indices so every player keeps 1 equal slice
+  // Spread WILD / DOOM / JACKPOT slices evenly after player indices so every player keeps 1 equal slice
   const insertsAfter = new Map<number, number>();
   for (let w = 0; w < wildcardCount; w++) {
-    const slot = Math.floor(((w + 1) * players.length) / (wildcardCount + 1)) - 1;
+    const slot = Math.floor((w * players.length) / wildcardCount);
     const clamped = Math.max(0, Math.min(players.length - 1, slot));
     insertsAfter.set(clamped, (insertsAfter.get(clamped) ?? 0) + 1);
   }
 
+  const SPECIAL_SLOTS: readonly WildcardSlot[] = ["wild", "doom", "jackpot"];
   const raw: Array<Omit<WheelSlice, "colorKey">> = [];
   let wildSeq = 0;
   players.forEach((p, idx) => {
@@ -796,35 +825,35 @@ export function buildWheelSlices(
     });
     const toInsert = insertsAfter.get(idx) ?? 0;
     for (let k = 0; k < toInsert; k++) {
-      const slotType: "wild" | "doom" =
-        wildcardCount === 1
-          ? roundNumber % 2 === 0
-            ? "doom"
-            : "wild"
-          : (wildSeq + roundNumber - 1) % 2 === 1
-            ? "doom"
-            : "wild";
+      const slotType: WildcardSlot = SPECIAL_SLOTS[(wildSeq + roundNumber - 1) % SPECIAL_SLOTS.length];
       const compatKind = WILDCARD_KINDS[(roundNumber - 1 + wildSeq) % WILDCARD_KINDS.length];
       wildSeq++;
       raw.push({
         id: `wc-${slotType}-${wildSeq}`,
         kind: "wildcard",
-        label: slotType === "doom" ? "DOOM" : "WILD",
-        fullLabel: slotType === "doom" ? "Card of Doom" : "Casino Wild Card",
+        label: slotType === "doom" ? "DOOM" : slotType === "jackpot" ? "JACKPOT" : "WILD",
+        fullLabel:
+          slotType === "doom"
+            ? "Card of Doom"
+            : slotType === "jackpot"
+              ? "Sapphire Jackpot"
+              : "Casino Wild Card",
         wildcardKind: compatKind,
         wildcardSlot: slotType
       });
     }
   });
 
-  // Assign Gold to WILD, Obsidian-Crimson to DOOM, and vivid party hues to players without collisions
+  // Assign Gold to WILD, Obsidian to DOOM, Royal Sapphire to JACKPOT, and vivid party hues to players without collisions
   const assigned: WheelSlice[] = raw.map((item, idx) => ({
     ...item,
     colorKey:
       item.kind === "wildcard"
         ? item.wildcardSlot === "doom"
           ? "wildcard-doom"
-          : "wildcard-gold"
+          : item.wildcardSlot === "jackpot"
+            ? "wildcard-jackpot"
+            : "wildcard-gold"
         : PLAYER_TONAL_KEYS[idx % PLAYER_TONAL_KEYS.length]
   }));
 
@@ -1079,6 +1108,13 @@ export function computeRoundBadges(
     v => `${v} ${v === 1 ? "wildcard" : "wildcards"}`
   );
   addTopBadge(
+    "jackpot-winner",
+    "Jackpot Winner",
+    p => p.stats.jackpotsHit,
+    1,
+    v => `${v} ${v === 1 ? "jackpot" : "jackpots"}`
+  );
+  addTopBadge(
     "doom-survivor",
     "Doom Survivor",
     p => p.stats.doomsSurvived,
@@ -1202,12 +1238,14 @@ export function createGameEngine(options: {
     impressionsCompleted: 0,
     impressionRecastsUsed: 0,
     wildcardsDrawn: 0,
-    doomsTriggered: 0
+    doomsTriggered: 0,
+    jackpotsTriggered: 0
   };
 
   const wildcardPool = wildcards.length > 0 ? [...wildcards] : [...FALLBACK_WILDCARD_CARDS];
-  const wildOnlyPool = wildcardPool.filter(c => c.tier !== "doom");
+  const wildOnlyPool = wildcardPool.filter(c => c.tier !== "doom" && c.tier !== "jackpot");
   const doomOnlyPool = wildcardPool.filter(c => c.tier === "doom");
+  const jackpotOnlyPool = wildcardPool.filter(c => c.tier === "jackpot");
   let wildCardDeck: WildcardCardItem[] = shuffleArray(
     wildOnlyPool.length > 0 ? wildOnlyPool : wildcardPool,
     randomInt
@@ -1216,16 +1254,45 @@ export function createGameEngine(options: {
     doomOnlyPool.length > 0 ? doomOnlyPool : wildcardPool,
     randomInt
   );
+  let jackpotCardDeck: WildcardCardItem[] = shuffleArray(
+    jackpotOnlyPool.length > 0 ? jackpotOnlyPool : FALLBACK_WILDCARD_CARDS.filter(c => c.tier === "jackpot"),
+    randomInt
+  );
 
-  function drawWildcardCard(slotType: "wild" | "doom"): WildcardCardItem {
-    // DOOM slice always deals a Doom card; WILD slice deals VIP/Action/Curse with a rare 1-in-8 Doom ambush
+  function drawWildcardCard(slotType: WildcardSlot): WildcardCardItem {
+    // JACKPOT always deals a Sapphire Jackpot card; DOOM always deals a Doom card;
+    // WILD deals VIP/Action/Curse with a rare 1-in-8 Doom ambush.
     const filterSetting = (pool: WildcardCardItem[]) => {
       if (playSetting !== "remote") return pool;
       const remoteOnly = pool.filter(c => c.remoteFriendly !== false);
       return remoteOnly.length > 0 ? remoteOnly : pool;
     };
+    const activeJackpotPool = filterSetting(
+      jackpotOnlyPool.length > 0
+        ? jackpotOnlyPool
+        : FALLBACK_WILDCARD_CARDS.filter(c => c.tier === "jackpot")
+    );
     const activeDoomPool = filterSetting(doomOnlyPool);
     const activeWildPool = filterSetting(wildOnlyPool.length > 0 ? wildOnlyPool : wildcardPool);
+
+    if (slotType === "jackpot" && activeJackpotPool.length > 0) {
+      let picked: WildcardCardItem | undefined;
+      for (let tries = 0; tries < 2; tries++) {
+        if (jackpotCardDeck.length === 0) {
+          jackpotCardDeck = shuffleArray(activeJackpotPool, randomInt);
+        }
+        while (jackpotCardDeck.length > 0) {
+          const candidate = jackpotCardDeck.pop()!;
+          if (playSetting !== "remote" || candidate.remoteFriendly !== false) {
+            picked = candidate;
+            break;
+          }
+        }
+        if (picked) break;
+      }
+      return picked ?? activeJackpotPool[0];
+    }
+
     const useDoom =
       activeDoomPool.length > 0 &&
       (slotType === "doom" || (activeWildPool.length > 0 && randomInt(8) === 0));
@@ -1489,6 +1556,7 @@ export function createGameEngine(options: {
       gender: safeGender,
       playedThisRound: false,
       shields: 0,
+      deflects: 0,
       stats: emptyPlayerStats()
     };
     players = [...players, player];
@@ -2433,6 +2501,44 @@ export function createGameEngine(options: {
     return { ok: true, winner: target, ...draw };
   }
 
+  function usePowerDeflect(targetPlayerId: string): {
+    ok: boolean;
+    fromPlayer: Player | null;
+    targetPlayer: Player | null;
+  } {
+    if (
+      gameMode !== "question-deck" ||
+      !activePlayerId ||
+      (!currentQuestion && !currentChallenge) ||
+      currentPenalty ||
+      awaitingVote
+    ) {
+      return { ok: false, fromPlayer: null, targetPlayer: null };
+    }
+    const holder = players.find(p => p.id === activePlayerId) ?? null;
+    const target = players.find(p => p.id === targetPlayerId) ?? null;
+    if (!holder || holder.deflects <= 0 || !target || target.id === holder.id) {
+      return { ok: false, fromPlayer: holder, targetPlayer: target };
+    }
+    players = players.map(p =>
+      p.id === holder.id
+        ? {
+            ...p,
+            playedThisRound: true,
+            deflects: Math.max(0, p.deflects - 1),
+            stats: {
+              ...p.stats,
+              deflectsUsed: p.stats.deflectsUsed + 1
+            }
+          }
+        : p
+    );
+    activePlayerId = target.id;
+    wildcardNote = `Power Deflect! ${holder.name} bounced this card onto ${target.name}.`;
+    const updatedHolder = players.find(p => p.id === holder.id) ?? holder;
+    return { ok: true, fromPlayer: updatedHolder, targetPlayer: target };
+  }
+
   function flipWildcardCard(): { ok: boolean; card: WildcardCardItem | null; canUseShield: boolean } {
     if (gameMode !== "question-deck" || !wildcardState || wildcardState.phase !== "sealed") {
       return { ok: false, card: null, canUseShield: false };
@@ -2516,20 +2622,93 @@ export function createGameEngine(options: {
     const holder = players.find(p => p.id === wildcardState!.holderId) ?? players[0] ?? null;
     if (!holder) return { ok: false, action: "none" };
 
-    // Credit wildcard play immediately
+    // Credit wildcard play (and Jackpot hit) immediately
     players = players.map(p =>
       p.id === holder.id
         ? {
             ...p,
             stats: {
               ...p.stats,
-              wildcardsPlayed: p.stats.wildcardsPlayed + 1
+              wildcardsPlayed: p.stats.wildcardsPlayed + 1,
+              jackpotsHit: p.stats.jackpotsHit + (card.tier === "jackpot" ? 1 : 0)
             }
           }
         : p
     );
 
     activeTurnWasDoom = card.tier === "doom";
+
+    if (card.mechanic === "jackpot-double-shield") {
+      players = players.map(p =>
+        p.id === holder.id ? { ...p, shields: p.shields + 2 } : p
+      );
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const turnResult = completeTurn("answered");
+      return { ok: true, action: "completed", target: holder, turnResult };
+    }
+
+    if (card.mechanic === "jackpot-crown-streak") {
+      // +2 streak total (+1 bonus here + +1 from completeTurn) plus +1 carry-over Power Deflect
+      players = players.map(p => {
+        if (p.id !== holder.id) return p;
+        const boosted = p.stats.currentStreak + 1;
+        return {
+          ...p,
+          deflects: p.deflects + 1,
+          stats: {
+            ...p.stats,
+            currentStreak: boosted,
+            bestStreak: Math.max(p.stats.bestStreak, boosted)
+          }
+        };
+      });
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const turnResult = completeTurn("answered");
+      return { ok: true, action: "completed", target: holder, turnResult };
+    }
+
+    if (card.mechanic === "jackpot-shield-boost") {
+      players = players.map(p =>
+        p.id === holder.id
+          ? { ...p, shields: p.shields + 1, deflects: p.deflects + 1 }
+          : p
+      );
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const turnResult = completeTurn("answered");
+      return { ok: true, action: "completed", target: holder, turnResult };
+    }
+
+    if (card.mechanic === "jackpot-steal-shield") {
+      const shieldedRivals = players.filter(p => p.id !== holder.id && p.shields > 0);
+      if (shieldedRivals.length > 0) {
+        pendingPassFromId = holder.id;
+        activePlayerId = null;
+        wildcardState = { ...wildcardState, phase: "victim-pick" };
+        return { ok: true, action: "victim-pick", target: null };
+      }
+      // House Shield fallback so the Jackpot card is never a dud
+      players = players.map(p =>
+        p.id === holder.id ? { ...p, shields: p.shields + 1 } : p
+      );
+      activePlayerId = holder.id;
+      wildcardState = { ...wildcardState, phase: "resolved" };
+      const turnResult = completeTurn("answered");
+      return { ok: true, action: "completed", target: holder, turnResult };
+    }
+
+    if (card.mechanic === "jackpot-tribute") {
+      // Holder stays safe, banks +1 Golden Shield, and sends a chosen rival into Hot Seat
+      players = players.map(p =>
+        p.id === holder.id ? { ...p, playedThisRound: true, shields: p.shields + 1 } : p
+      );
+      pendingPassFromId = holder.id;
+      activePlayerId = null;
+      wildcardState = { ...wildcardState, phase: "victim-pick" };
+      return { ok: true, action: "victim-pick", target: null };
+    }
 
     if (card.mechanic === "grant-shield") {
       players = players.map(p =>
@@ -2676,10 +2855,11 @@ export function createGameEngine(options: {
 
   function assignWildcardVictim(targetPlayerId: string): {
     ok: boolean;
-    action: "question" | "penalty" | "none";
+    action: "question" | "penalty" | "completed" | "none";
     winner: Player | null;
     draw?: DrawQuestionResult;
     penaltyDraw?: DrawPenaltyResult;
+    turnResult?: TurnCompletionResult;
   } {
     const target = players.find(p => p.id === targetPlayerId) ?? null;
     if (!target || !wildcardState || wildcardState.phase !== "victim-pick") {
@@ -2688,12 +2868,41 @@ export function createGameEngine(options: {
     const card = wildcardState.card;
     const holder = players.find(p => p.id === wildcardState!.holderId) ?? null;
     pendingPassFromId = null;
-    activePlayerId = target.id;
     wildcardState = {
       ...wildcardState,
       phase: "resolved",
       targetId: target.id
     };
+
+    if (card.mechanic === "jackpot-steal-shield" && holder) {
+      const canSteal = target.id !== holder.id && target.shields > 0;
+      players = players.map(p => {
+        if (canSteal && p.id === target.id) {
+          return { ...p, shields: Math.max(0, p.shields - 1) };
+        }
+        if (p.id === holder.id) {
+          return { ...p, shields: p.shields + 1 };
+        }
+        return p;
+      });
+      activePlayerId = holder.id;
+      const turnResult = completeTurn("answered");
+      const updatedHolder = players.find(p => p.id === holder.id) ?? holder;
+      return { ok: true, action: "completed", winner: updatedHolder, turnResult };
+    }
+
+    activePlayerId = target.id;
+
+    if (card.mechanic === "jackpot-tribute") {
+      selectedLevel = card.forceLevel ?? "Hot Seat";
+      questionTotal = 1;
+      doubleRemaining = 0;
+      wildcardNote = holder
+        ? `${card.title}: ${holder.name} pocketed +1 Shield and sent ${target.name} into Hot Seat!`
+        : `${card.title}: Hot Seat!`;
+      const draw = drawQuestion();
+      return { ok: true, action: "question", winner: target, draw };
+    }
 
     if (card.mechanic === "doom-roulette") {
       activeTurnWasDoom = true;
@@ -3137,8 +3346,13 @@ export function createGameEngine(options: {
       };
     }
 
-    // Casino Wild or Card of Doom slice landed!
-    const slotType: "wild" | "doom" = winnerSlice.wildcardSlot === "doom" ? "doom" : "wild";
+    // Casino Wild, Sapphire Jackpot, or Card of Doom slice landed!
+    const slotType: WildcardSlot =
+      winnerSlice.wildcardSlot === "doom"
+        ? "doom"
+        : winnerSlice.wildcardSlot === "jackpot"
+          ? "jackpot"
+          : "wild";
     const card = drawWildcardCard(slotType);
     const unplayed = players.filter(p => !p.playedThisRound);
     const holderPool = unplayed.length > 0 ? unplayed : players;
@@ -3150,6 +3364,8 @@ export function createGameEngine(options: {
     turnStats.wildcardsDrawn++;
     if (card.tier === "doom") {
       turnStats.doomsTriggered++;
+    } else if (card.tier === "jackpot") {
+      turnStats.jackpotsTriggered++;
     }
     wildcardState = {
       phase: "sealed",
@@ -3613,12 +3829,15 @@ export function createGameEngine(options: {
       impressionsCompleted: 0,
       impressionRecastsUsed: 0,
       wildcardsDrawn: 0,
-      doomsTriggered: 0
+      doomsTriggered: 0,
+      jackpotsTriggered: 0
     };
+    // Earned Golden Shields and Power Deflect cards carry over across rounds!
     players = players.map(p => ({
       ...p,
       playedThisRound: false,
-      shields: 0,
+      shields: p.shields,
+      deflects: p.deflects,
       stats: emptyPlayerStats()
     }));
     lastTodPair = null;
@@ -3737,7 +3956,12 @@ export function createGameEngine(options: {
   function exportPrefs(): SavedPreferences {
     return {
       gameMode,
-      players: players.map(({ name, gender }) => ({ name, gender })),
+      players: players.map(({ name, gender, shields, deflects }) => ({
+        name,
+        gender,
+        ...(shields > 0 ? { shields } : {}),
+        ...(deflects > 0 ? { deflects } : {})
+      })),
       selectedLevel,
       penaltiesEnabled,
       penaltySpice,
@@ -3758,7 +3982,23 @@ export function createGameEngine(options: {
       players = [];
       for (const item of saved.players) {
         if (item && typeof item.name === "string") {
-          addPlayer(item.name, item.gender);
+          const added = addPlayer(item.name, item.gender);
+          if (added.ok && added.player) {
+            const safeShields =
+              typeof item.shields === "number" && Number.isFinite(item.shields)
+                ? Math.max(0, Math.min(99, Math.floor(item.shields)))
+                : 0;
+            const safeDeflects =
+              typeof item.deflects === "number" && Number.isFinite(item.deflects)
+                ? Math.max(0, Math.min(99, Math.floor(item.deflects)))
+                : 0;
+            if (safeShields > 0 || safeDeflects > 0) {
+              const targetId = added.player.id;
+              players = players.map(p =>
+                p.id === targetId ? { ...p, shields: safeShields, deflects: safeDeflects } : p
+              );
+            }
+          }
         }
       }
     }
@@ -3854,6 +4094,7 @@ export function createGameEngine(options: {
     switchChallengeToQuestion,
     advanceDoubleQuestion,
     assignPassedPlayer,
+    usePowerDeflect,
     flipWildcardCard,
     useShieldOnWildcard,
     resolveWildcardCard,

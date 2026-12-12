@@ -61,6 +61,10 @@ export const SLICE_STYLE_MAP: Record<SliceColorKey, { fill: string; text: string
   "wildcard-doom": {
     fill: "var(--slice-doom-bg)",
     text: "var(--slice-doom-fg)"
+  },
+  "wildcard-jackpot": {
+    fill: "var(--slice-jackpot-bg)",
+    text: "var(--slice-jackpot-fg)"
   }
 };
 

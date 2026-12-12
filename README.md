@@ -1,6 +1,6 @@
 # Spin & Know
 
-Spin & Know is a tabletop party game built with **React, TypeScript, Vite, and Framer Motion**. Friends take turns spinning a tonal wheel to draw conversation prompts across 4 intensity levels, with optional harmless penalties and 5 configurable **Fun modes** (Wildcard slices, Group vote, Timer ring, Challenge cards, and Streaks & badges).
+Spin & Know is a tabletop party game built with **React, TypeScript, Vite, and Framer Motion**. Friends take turns spinning a tonal wheel to draw from **1,500 clean conversation prompts across 6 intensity levels** (`Ice Breaker`, `Getting Closer`, `Deep Dive`, `Fun & Silly`, `Hot Seat`, and `After Hours`), with optional harmless penalties (including Remote Call mode) and 5 configurable **Fun modes** (Wildcard slices, Group vote, Timer ring, Challenge cards, and Streaks & badges).
 
 ## How to run
 
@@ -29,7 +29,7 @@ Because browsers block `fetch()` requests over `file://`, always serve the app (
 
 Configure all 5 modes inside the **Fun modes** section in Setup (saved in `localStorage`):
 
-- **Wildcard slices** (default On, with **Standard** or **UNO Chaos** density): Adds gleaming Gold **WILD** and Obsidian **DOOM** slices right onto the wheel for 2 to 12 players, drawing from 48 unique UNO & Casino cards (`wildcards.json`) across 4 tiers: **VIP Gold** (collectible Golden Shields, Safe Passes, Dealer's Choice), **UNO Action** (`+2`, `+4`, `UNO Reverse`, `All-In`, `Wild Level Shift`), **Table Curses** (pinned speech/timer modifiers), and **Cards of Doom** (`The Card of Doom`, `Double Doom`, `Doom Roulette`, `Streak Wipeout`). Landing on one opens the interactive **3D Tap-to-Flip Casino Felt Spotlight** with holographic foil sheen, custom casino/doom audio, Golden Shield blocking, and **High Roller / Doom Survivor / Shield Master** round badges.
+- **Wildcard slices** (default On, with **Standard** or **UNO Chaos** density): Adds gleaming Gold **WILD**, Obsidian **DOOM**, and Royal Sapphire **JACKPOT** slices right onto the wheel for 2 to 12 players, drawing from 64 unique UNO, Jackpot & Casino cards (`wildcards.json`) across 5 tiers: **VIP Gold** (collectible Golden Shields, Safe Passes, Dealer's Choice), **UNO Action** (`+2`, `+4`, `UNO Reverse`, `All-In`, `Wild Level Shift`), **Table Curses** (pinned speech/timer modifiers), **Cards of Doom** (`The Card of Doom`, `Double Doom`, `Doom Roulette`, `Streak Wipeout`), and **Royal Sapphire Jackpot** (`+2 Golden Shields`, `Shield Heist`, `Immunity Crown`, `Table Tribute -> Hot Seat`, `Platinum High Roller` with `+1 Shield` + `+1 Power Deflect`). Earned Golden Shields and Power Deflect cards **carry over across rounds** and persist across browser refreshes, with a **"Carrying into Round N"** inventory strip in the round-complete modal. Landing on a special slice opens the interactive **3D Tap-to-Flip Casino Felt Spotlight** with holographic foil sheen, custom casino/jackpot/doom audio, Golden Shield blocking, and **High Roller / Jackpot Winner / Doom Survivor / Shield Master** round badges.
 - **Group vote** (default On): Shows a post-answer rating card (`Loved it`, `Interesting`, `Want more`) with a tally reveal.
 - **Timer ring** (default Off): Adds an optional 30s or 60s Brass countdown ring around prompts with Pause/Resume and a gentle finish notice (never auto-skips).
 - **Challenge cards** (default On): Mixes occasional clean tabletop dares and speed prompts from `challenges.json` into spins (1 in 8 chance on player slices).
@@ -83,7 +83,7 @@ Switch to **The Impressionalist** with 2 to 12 players in Setup or between turns
 
 `questions.json`, `penalties.json`, `challenges.json`, `kingDares.json`, `carrotBluffs.json`, `singSongs.json`, `singTwists.json`, `impressions.json`, and `wildcards.json` live at the repository root and are automatically served in dev and copied into `dist/` during builds.
 
-- **Questions (`questions.json`):** `{ "id": "ib-121", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly", "category": "...", "text": "..." }`
+- **Questions (`questions.json`):** 1,500 clean prompts (`250` per level) `{ "id": "hs-001", "level": "Ice Breaker" | "Getting Closer" | "Deep Dive" | "Fun & Silly" | "Hot Seat" | "After Hours", "category": "...", "text": "..." }`
 - **Penalties (`penalties.json`):** 188 tiered forfeits (`76` physical, `112` spoken; `64` mild, `64` bold, `60` doom; `112` voice & chat-first `remoteFriendly: true` call forfeits across 6 categories) `{ "id": "pen-189", "type": "physical" | "spoken", "tier": "mild" | "bold" | "doom", "category": "...", "remoteFriendly": true, "text": "..." }`
 - **Challenges (`challenges.json`):** `{ "id": "ch-025", "category": "Speed Round" | "Storyteller" | "Tabletop Twist" | "Group Play", "text": "..." }`
 - **King Dares (`kingDares.json`):** `{ "id": "kd-033", "players": 1 | 2, "category": "Performance" | "Teamwork" | "Speed" | "Silly", "text": "{A} ... {B} ..." }`

@@ -60,8 +60,8 @@ export function FunModesCard({
               : isTod
               ? "Paused in Truth or Dare so both wheel rings stay 100% players."
               : playerCount < 2
-                ? "Adds gleaming Gold WILD and Obsidian DOOM slices once 2+ players join (48 UNO & Casino cards)."
-                : "Adds Gold WILD and Obsidian DOOM slices drawing from 48 UNO, VIP Shield, Curse, and Doom cards."
+                ? "Adds Gold WILD, Obsidian DOOM & Royal Sapphire JACKPOT slices once 2+ players join (64 cards; Shields & Deflects carry across rounds)."
+                : "Adds Gold WILD, Obsidian DOOM & Royal Sapphire JACKPOT slices drawing from 64 UNO, Shield, Curse, Jackpot & Doom cards. Earned Shields & Deflects carry across rounds!"
     },
     {
       key: "groupVote",
@@ -160,7 +160,7 @@ export function FunModesCard({
 
               {item.key === "wildcards" && isOn && !paused ? (
                 <div className="timer-duration-row" role="group" aria-label="Wildcard chaos intensity">
-                  <span className="small-caps-label">Wild &amp; Doom density</span>
+                  <span className="small-caps-label">Wild, Jackpot &amp; Doom density</span>
                   <div className="timer-duration-pills">
                     {(
                       [

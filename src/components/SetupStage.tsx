@@ -214,7 +214,7 @@ export function SetupStage({
                     id: "btn-mode-deck",
                     mode: "question-deck" as const,
                     title: "Question Deck",
-                    meta: "500 prompts across 4 levels"
+                    meta: "1,500 prompts across 6 levels"
                   },
                   {
                     id: "btn-mode-tod",
@@ -756,7 +756,7 @@ export function SetupStage({
               : players.length < 2
                 ? "Each friend you add claims an equal slice on the wheel."
                 : wildcardCount > 0
-                  ? `${players.length} equal player slices plus ${wildcardCount} Gold WILD & Obsidian DOOM slice${wildcardCount > 1 ? "s" : ""}.`
+                  ? `${players.length} equal player slices plus ${wildcardCount} WILD, DOOM & JACKPOT slice${wildcardCount > 1 ? "s" : ""}.`
                   : `${players.length} equal slices ready. Start whenever your table is set.`}
         </p>
       </motion.aside>

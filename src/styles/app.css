@@ -783,6 +783,16 @@ button:disabled {
   color: var(--on-gold);
 }
 
+.level-tab[data-level="Hot Seat"][aria-pressed="true"] {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.level-tab[data-level="After Hours"][aria-pressed="true"] {
+  background-color: var(--teal);
+  color: var(--on-teal);
+}
+
 .level-tab-title {
   font-family: var(--font-display);
   font-weight: 700;
@@ -1354,6 +1364,14 @@ button:disabled {
 .card-prompt[data-level="Fun & Silly"],
 .card-challenge {
   border-top-color: var(--gold);
+}
+
+.card-prompt[data-level="Hot Seat"] {
+  border-top-color: var(--accent);
+}
+
+.card-prompt[data-level="After Hours"] {
+  border-top-color: var(--teal);
 }
 
 .card-tod-choice,
@@ -2135,6 +2153,14 @@ button:disabled {
   color: var(--gold-text);
 }
 
+.card-prompt[data-level="Hot Seat"] .prompt-meta {
+  color: var(--accent-text);
+}
+
+.card-prompt[data-level="After Hours"] .prompt-meta {
+  color: var(--teal-text);
+}
+
 .turn-line {
   margin: 0;
   font-size: 1rem;
@@ -2687,7 +2713,7 @@ button:disabled {
   }
 
   .level-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .wheel-stage-box {
@@ -2848,6 +2874,7 @@ button:disabled {
 }
 
 .wheel-column.is-mini-dock .wheel-assembly.is-mini {
+  width: auto;
   flex-shrink: 0;
   gap: 6px;
 }
@@ -4600,6 +4627,86 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.rail-deflect-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background-color: #0E2A5C;
+  color: #E0F2FE;
+  border: 2px solid var(--border-strong);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .rail-deflect-pill {
+  background-color: #38BDF8;
+  color: #071530;
+}
+
+.deflect-picker-box {
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--border-strong);
+  background-color: var(--cobalt-soft);
+  box-shadow: 0 4px 0 var(--ink-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.deflect-picker-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.carryover-strip {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--border-strong);
+  background-color: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.carryover-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.carryover-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.carryover-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.carryover-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .wildcard-note-pill {
   display: inline-flex;
   align-items: center;
@@ -4666,6 +4773,11 @@ button:disabled {
   box-shadow: 0 8px 0 #18181B, inset 0 0 0 3px rgba(255, 91, 59, 0.5);
 }
 
+.casino-felt-stage.is-jackpot {
+  background: radial-gradient(circle at 50% 22%, #18428A 0%, #0E2A5C 66%, #071530 100%);
+  box-shadow: 0 8px 0 #18181B, inset 0 0 0 3px rgba(125, 211, 252, 0.54);
+}
+
 [data-theme="dark"] .casino-felt-stage {
   border-color: rgba(255, 253, 247, 0.16);
 }
@@ -4676,6 +4788,10 @@ button:disabled {
 
 [data-theme="dark"] .casino-felt-stage.is-doom {
   box-shadow: 0 8px 0 #070812, inset 0 0 0 3px rgba(255, 91, 59, 0.52);
+}
+
+[data-theme="dark"] .casino-felt-stage.is-jackpot {
+  box-shadow: 0 8px 0 #070812, inset 0 0 0 3px rgba(125, 211, 252, 0.56);
 }
 
 .casino-felt-stage.is-doom-impact {
@@ -4718,6 +4834,11 @@ button:disabled {
 .casino-tier-chip.is-doom {
   background-color: #FF5B3B;
   color: #111322;
+}
+
+.casino-tier-chip.is-jackpot {
+  background-color: #E0F2FE;
+  color: #0E2A5C;
 }
 
 .casino-holder-pill {
@@ -4793,6 +4914,11 @@ button:disabled {
 .casino-card-back.is-doom {
   background: linear-gradient(155deg, #2D0C14 0%, #150910 55%, #09090D 100%);
   color: #FF6B4A;
+}
+
+.casino-card-back.is-jackpot {
+  background: linear-gradient(155deg, #163774 0%, #0B1E44 55%, #061229 100%);
+  color: #7DD3FC;
 }
 
 .casino-card-back-btn {
@@ -4898,6 +5024,11 @@ button:disabled {
   color: #111322;
 }
 
+.casino-card-back.is-jackpot .casino-tap-ribbon {
+  background-color: #E0F2FE;
+  color: #0B1E44;
+}
+
 /* Revealed Card Front Faces */
 .casino-card-front {
   transform: rotateY(180deg);
@@ -4928,6 +5059,22 @@ button:disabled {
   background: linear-gradient(160deg, #211520 0%, #111322 55%, #2D0C14 100%);
   color: #FFFDF7;
   box-shadow: 0 10px 0 #070812, inset 0 0 0 6px #FF5B3B;
+}
+
+.casino-card-front.is-tier-jackpot {
+  background: linear-gradient(155deg, #F0F9FF 0%, #E0F2FE 48%, #BAE6FD 100%);
+  color: #0E2A5C;
+  box-shadow: 0 10px 0 #071530, inset 0 0 0 6px #0E2A5C;
+}
+
+.casino-card-front.is-tier-jackpot .casino-foil-sheen {
+  background: linear-gradient(
+    115deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.72) 48%,
+    rgba(125, 211, 252, 0.45) 55%,
+    transparent 66%
+  );
 }
 
 /* One-shot diagonal holographic foil glint sweep */
@@ -4989,6 +5136,12 @@ button:disabled {
   border-color: #FFD12A;
 }
 
+.casino-card-front.is-tier-jackpot .casino-corner-index {
+  background-color: #0E2A5C;
+  color: #E0F2FE;
+  border-color: #38BDF8;
+}
+
 .casino-corner-index.is-tl {
   top: 14px;
   left: 14px;
@@ -5038,6 +5191,10 @@ button:disabled {
 
 .casino-card-front.is-tier-doom .casino-crest-svg {
   color: #FF6B4A;
+}
+
+.casino-card-front.is-tier-jackpot .casino-crest-svg {
+  color: #0E2A5C;
 }
 
 .casino-front-title {
@@ -5099,9 +5256,12 @@ button:disabled {
 
 /* Reduced Motion: simple 150ms opacity transitions only */
 @media (prefers-reduced-motion: reduce) {
+  .float-label {
+    transition: none !important;
+  }
+
   .btn,
   .control-pill,
-  .float-label,
   .level-tab,
   .chip-remove,
   .wheel-center-btn,
