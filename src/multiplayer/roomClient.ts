@@ -4,6 +4,7 @@ import type {
   ClientActionEnvelope,
   FloatingReaction,
   LiveFeedEntry,
+  PrivateSecretPacket,
   RoomConnectionStatus,
   RoomPresenceMember,
   RoomSyncPacket,
@@ -14,6 +15,7 @@ export interface RoomClientCallbacks {
   onStatusChange: (status: RoomConnectionStatus, error?: string) => void;
   onPresenceChange: (members: RoomPresenceMember[]) => void;
   onSyncPacket: (packet: RoomSyncPacket) => void;
+  onPrivateSecret: (packet: PrivateSecretPacket) => void;
   onClientAction: (envelope: ClientActionEnvelope) => void;
   onChatMessage: (entry: LiveFeedEntry) => void;
   onReaction: (reaction: FloatingReaction) => void;
@@ -25,6 +27,7 @@ export interface RoomClientHandle {
   readonly transport: RoomTransportKind;
   updatePresence: (member: RoomPresenceMember) => Promise<void>;
   broadcastSync: (packet: RoomSyncPacket) => Promise<void>;
+  sendPrivateSecret: (packet: PrivateSecretPacket) => Promise<void>;
   sendClientAction: (envelope: ClientActionEnvelope) => Promise<void>;
   sendChat: (entry: LiveFeedEntry) => Promise<void>;
   sendReaction: (reaction: FloatingReaction) => Promise<void>;
@@ -98,6 +101,7 @@ function connectLocalBroadcastRoom(
       | { event: "presence-leave"; payload: { clientId: string } }
       | { event: "presence-ping"; payload: { requesterClientId: string } }
       | { event: "room-state"; payload: RoomSyncPacket }
+      | { event: "private-secret"; payload: PrivateSecretPacket }
       | { event: "client-action"; payload: ClientActionEnvelope }
       | { event: "chat"; payload: LiveFeedEntry }
       | { event: "reaction"; payload: FloatingReaction }
@@ -114,6 +118,8 @@ function connectLocalBroadcastRoom(
       bc.postMessage({ event: "presence-announce", payload: myMember });
     } else if (msg.event === "room-state") {
       callbacks.onSyncPacket(msg.payload);
+    } else if (msg.event === "private-secret") {
+      callbacks.onPrivateSecret(msg.payload);
     } else if (msg.event === "client-action") {
       callbacks.onClientAction(msg.payload);
     } else if (msg.event === "chat") {
@@ -142,6 +148,9 @@ function connectLocalBroadcastRoom(
     },
     async broadcastSync(packet) {
       bc.postMessage({ event: "room-state", payload: packet });
+    },
+    async sendPrivateSecret(packet) {
+      bc.postMessage({ event: "private-secret", payload: packet });
     },
     async sendClientAction(envelope) {
       bc.postMessage({ event: "client-action", payload: envelope });
@@ -221,16 +230,23 @@ export function connectRoomClient(
       callbacks.onPresenceChange(extractPresenceMembers());
     })
     .on("broadcast", { event: "room-state" }, ({ payload }) => {
-      if (payload) callbacks.onSyncPacket(payload as RoomSyncPacket);
+      if (payload && typeof payload === "object") callbacks.onSyncPacket(payload as RoomSyncPacket);
+    })
+    .on("broadcast", { event: "private-secret" }, ({ payload }) => {
+      if (payload && typeof payload === "object") {
+        callbacks.onPrivateSecret(payload as PrivateSecretPacket);
+      }
     })
     .on("broadcast", { event: "client-action" }, ({ payload }) => {
-      if (payload) callbacks.onClientAction(payload as ClientActionEnvelope);
+      if (payload && typeof payload === "object") {
+        callbacks.onClientAction(payload as ClientActionEnvelope);
+      }
     })
     .on("broadcast", { event: "chat" }, ({ payload }) => {
-      if (payload) callbacks.onChatMessage(payload as LiveFeedEntry);
+      if (payload && typeof payload === "object") callbacks.onChatMessage(payload as LiveFeedEntry);
     })
     .on("broadcast", { event: "reaction" }, ({ payload }) => {
-      if (payload) callbacks.onReaction(payload as FloatingReaction);
+      if (payload && typeof payload === "object") callbacks.onReaction(payload as FloatingReaction);
     })
     .on("broadcast", { event: "request-sync" }, ({ payload }) => {
       const req = payload as { requesterClientId?: string } | null;
@@ -278,6 +294,14 @@ export function connectRoomClient(
       await channel.send({
         type: "broadcast",
         event: "room-state",
+        payload: packet
+      });
+    },
+    async sendPrivateSecret(packet) {
+      if (!isSubscribed) return;
+      await channel.send({
+        type: "broadcast",
+        event: "private-secret",
         payload: packet
       });
     },

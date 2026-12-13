@@ -24,6 +24,7 @@ export interface LiveFeedEntry {
   id: string;
   kind: "action" | "chat" | "system";
   senderName: string;
+  senderClientId?: string;
   text: string;
   timestamp: number;
 }
@@ -35,8 +36,25 @@ export interface FloatingReaction {
   code: ReactionCode;
   label: string;
   senderName: string;
+  senderClientId?: string;
   createdAt: number;
 }
+
+export type PrivateSecretPacket =
+  | {
+      targetClientId: string;
+      kind: "king-slip";
+      decreeNumber: number;
+      slipId: string;
+      role: "king" | "number";
+      secretNumber: number | null;
+    }
+  | {
+      targetClientId: string;
+      kind: "carrot-peek";
+      duelNumber: number;
+      blufferHasCarrot: boolean;
+    };
 
 export interface LiveVoteState {
   active: boolean;
@@ -108,7 +126,8 @@ export type ClientAction =
   | { type: "skip-vote" }
   | { type: "next-round" }
   | { type: "join-as-player"; name: string; gender: GenderOption }
-  | { type: "become-spectator" };
+  | { type: "become-spectator" }
+  | { type: "leave-room" };
 
 export interface ClientActionEnvelope {
   clientId: string;

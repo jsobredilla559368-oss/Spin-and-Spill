@@ -261,7 +261,8 @@ export function canClientPerformAction(
   if (
     action.type === "cast-vote" ||
     action.type === "join-as-player" ||
-    action.type === "become-spectator"
+    action.type === "become-spectator" ||
+    action.type === "leave-room"
   ) {
     return true;
   }

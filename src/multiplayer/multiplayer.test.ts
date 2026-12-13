@@ -24,6 +24,13 @@ import {
   parseRoomCodeFromSearch
 } from "./permissions";
 import type { RoomPresenceMember } from "./roomTypes";
+import {
+  createRateLimiter,
+  isValidReactionCode,
+  redactFullStateForPublicSync,
+  sanitizeText,
+  validateClientAction
+} from "./security";
 
 const questions = JSON.parse(readFileSync(resolve(process.cwd(), "questions.json"), "utf8")) as QuestionItem[];
 const penalties = JSON.parse(readFileSync(resolve(process.cwd(), "penalties.json"), "utf8")) as PenaltyItem[];
@@ -170,5 +177,100 @@ describe("Spin & Know live multiplayer core", () => {
       }
     });
     expect(totals).toEqual({ loved: 2, interesting: 0, wantMore: 1 });
+  });
+
+  it("redacts hidden Carrot box placement and unrevealed King's Game slips from public RoomSyncPacket fullState", () => {
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists,
+      impressions,
+      wildcards,
+      randomInt: () => 0
+    });
+    engine.addPlayer("Maya", "Female");
+    engine.addPlayer("Leo", "Male");
+    engine.addPlayer("Sam", "Non-binary");
+
+    // 1. Carrot in a Box during peek-guard / bluff hides carrotInitialBox & finalCarrotHolder
+    engine.setGameMode("carrot-in-a-box");
+    engine.spinWheel();
+    const rawCarrot = engine.exportFullState();
+    expect(rawCarrot.carrotState?.carrotInitialBox).not.toBeNull();
+    const redactedCarrot = redactFullStateForPublicSync(rawCarrot);
+    expect(redactedCarrot.carrotState?.carrotInitialBox).toBeNull();
+    expect(redactedCarrot.carrotState?.finalCarrotHolder).toBeNull();
+
+    // Once locked into unbox, reveal data is included so everyone can open lids in sync
+    engine.openCarrotPeek();
+    engine.closeCarrotPeek();
+    engine.lockCarrotBoxes();
+    const unboxRedacted = redactFullStateForPublicSync(engine.exportFullState());
+    expect(unboxRedacted.carrotState?.carrotInitialBox).not.toBeNull();
+
+    // 2. King's Game strips kingDealAssignments & unrevealed slip roles/numbers during draw
+    engine.setGameMode("kings-game");
+    const rawKings = engine.exportFullState();
+    expect(rawKings.kingDealAssignments.length).toBe(3);
+    const redactedKings = redactFullStateForPublicSync(rawKings);
+    expect(redactedKings.kingDealAssignments).toEqual([]);
+    for (const slip of redactedKings.kingsState!.slips) {
+      expect(slip.role).toBe("number");
+      expect(slip.secretNumber).toBeNull();
+    }
+  });
+
+  it("validates ClientAction schemas, strips unsafe control/bidi chars, and enforces sliding-window rate limits", () => {
+    expect(sanitizeText("  Maya\u202E\u0000\n  Rules!  ", 20)).toBe("Maya Rules!");
+    expect(isValidReactionCode("fire")).toBe(true);
+    expect(isValidReactionCode("<script>")).toBe(false);
+
+    expect(validateClientAction({ type: "leave-room" })).toBe(true);
+    expect(validateClientAction({ type: "sing-override-yt", rawInput: "https://youtu.be/dQw4w9WgXcQ" })).toBe(true);
+    // Reject malicious JS URLs, bogus action types, and out-of-range fields
+    expect(validateClientAction({ type: "sing-override-yt", rawInput: "javascript:alert(1)" })).toBe(false);
+    expect(validateClientAction({ type: "king-toggle-num", secretNumber: 999 })).toBe(false);
+    expect(validateClientAction({ type: "cast-vote", choice: "__proto__" })).toBe(false);
+    expect(validateClientAction({ type: "admin-hack" })).toBe(false);
+
+    const limiter = createRateLimiter(3, 5000);
+    expect(limiter.allow("c-1", 1000)).toBe(true);
+    expect(limiter.allow("c-1", 1200)).toBe(true);
+    expect(limiter.allow("c-1", 1400)).toBe(true);
+    expect(limiter.allow("c-1", 1600)).toBe(false); // 4th in 5s window blocked!
+    expect(limiter.allow("c-1", 6500)).toBe(true); // Recovers after 5s window
+  });
+
+  it("cleanly removes a departing player's name tag and resets active Casino/Carrot turns without soft-locking", () => {
+    const engine = createGameEngine({
+      questions,
+      penalties,
+      challenges,
+      kingDares,
+      carrotBluffs,
+      singSongs,
+      singTwists,
+      impressions,
+      wildcards,
+      randomInt: () => 0
+    });
+    const p1 = engine.addPlayer("Maya", "Female").player!;
+    const p2 = engine.addPlayer("Leo", "Male").player!;
+    engine.addPlayer("Sam", "Non-binary");
+
+    engine.setGameMode("carrot-in-a-box");
+    engine.spinWheel();
+    const blufferId = engine.getSnapshot().carrotState!.blufferId!;
+    expect(engine.removePlayer(blufferId)).toBe(true);
+    const afterLeave = engine.getSnapshot();
+    expect(afterLeave.players.some(p => p.id === blufferId)).toBe(false);
+    expect(afterLeave.carrotState?.phase).toBe("idle");
+    expect(afterLeave.canStart).toBe(true);
+    expect(canClientPerformAction("c-guest", { type: "leave-room" }, afterLeave, {}, "c-host", false)).toBe(true);
+    expect(p1.id).not.toBe(p2.id);
   });
 });

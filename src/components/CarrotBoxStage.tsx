@@ -27,6 +27,7 @@ interface CarrotBoxStageProps {
   myPlayerId?: string | null;
   myClientId?: string;
   onlineCount?: number;
+  privateBlufferHasCarrot?: boolean | null;
   liveVotes?: LiveVoteState | null;
   canRevealVote?: boolean;
   onCastOnlineVote?: (choice: keyof VoteCounts) => void;
@@ -204,6 +205,7 @@ export function CarrotBoxStage({
   myPlayerId = null,
   myClientId = "",
   onlineCount = 0,
+  privateBlufferHasCarrot = null,
   liveVotes = null,
   canRevealVote = true,
   onCastOnlineVote,
@@ -244,7 +246,10 @@ export function CarrotBoxStage({
     : null;
 
   const phase = carrotState?.phase ?? "idle";
-  const blufferHasCarrotAtStart = carrotState?.carrotInitialBox === "bluffer";
+  const blufferHasCarrotAtStart =
+    carrotState?.carrotInitialBox !== null && carrotState?.carrotInitialBox !== undefined
+      ? carrotState.carrotInitialBox === "bluffer"
+      : Boolean(privateBlufferHasCarrot);
   const blufferWon = Boolean(carrotState && carrotState.finalCarrotHolder === "bluffer");
   const boxesSwapped = Boolean(carrotState?.boxesSwapped);
   const swapCount = carrotState?.swapCount ?? 0;

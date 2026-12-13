@@ -21,6 +21,12 @@ interface KingsGameStageProps {
   myPlayerId?: string | null;
   myClientId?: string;
   onlineCount?: number;
+  privateKingSlip?: {
+    decreeNumber: number;
+    slipId: string;
+    role: "king" | "number";
+    secretNumber: number | null;
+  } | null;
   liveVotes?: LiveVoteState | null;
   canRevealVote?: boolean;
   onCastOnlineVote?: (choice: keyof VoteCounts) => void;
@@ -86,6 +92,7 @@ export function KingsGameStage({
   myPlayerId = null,
   myClientId = "",
   onlineCount = 0,
+  privateKingSlip = null,
   liveVotes = null,
   canRevealVote = true,
   onCastOnlineVote,
@@ -144,9 +151,25 @@ export function KingsGameStage({
     kingsState.drawPlayerIndex + 1 < players.length
       ? players[kingsState.drawPlayerIndex + 1]
       : null;
-  const peekingSlip = kingsState.peekingSlipId
+  const rawPeekingSlip = kingsState.peekingSlipId
     ? kingsState.slips.find(s => s.id === kingsState.peekingSlipId) ?? null
     : null;
+  const matchingPrivateSlip =
+    onlineMode && privateKingSlip && privateKingSlip.decreeNumber === kingsState.decreeNumber
+      ? privateKingSlip
+      : null;
+  const peekingSlip =
+    rawPeekingSlip &&
+    matchingPrivateSlip &&
+    rawPeekingSlip.id === matchingPrivateSlip.slipId &&
+    rawPeekingSlip.secretNumber === null &&
+    rawPeekingSlip.role !== "king"
+      ? {
+          ...rawPeekingSlip,
+          role: matchingPrivateSlip.role,
+          secretNumber: matchingPrivateSlip.secretNumber
+        }
+      : rawPeekingSlip;
   const kingPlayer = kingsState.kingPlayerId
     ? players.find(p => p.id === kingsState.kingPlayerId) ?? null
     : null;
@@ -168,10 +191,24 @@ export function KingsGameStage({
 
   const drawnCount = kingsState.slips.filter(s => s.drawnByPlayerId !== null).length;
   const subjectNumbers = Array.from({ length: players.length - 1 }, (_, i) => i + 1);
-  const myPersonalSlip =
+  const rawPersonalSlip =
     onlineMode && myPlayerId
       ? kingsState.slips.find(s => s.drawnByPlayerId === myPlayerId) ?? null
       : null;
+  const myPersonalSlip =
+    rawPersonalSlip &&
+    matchingPrivateSlip &&
+    rawPersonalSlip.id === matchingPrivateSlip.slipId &&
+    rawPersonalSlip.secretNumber === null &&
+    rawPersonalSlip.role !== "king"
+      ? {
+          ...rawPersonalSlip,
+          role: matchingPrivateSlip.role,
+          secretNumber: matchingPrivateSlip.secretNumber
+        }
+      : rawPersonalSlip && (rawPersonalSlip.role === "king" || rawPersonalSlip.secretNumber !== null)
+        ? rawPersonalSlip
+        : null;
   const isMaskedFromPeek = Boolean(
     onlineMode && peekingSlip && currentDrawer && myPlayerId !== currentDrawer.id
   );

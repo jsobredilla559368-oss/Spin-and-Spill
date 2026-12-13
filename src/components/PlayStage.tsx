@@ -107,6 +107,13 @@ interface PlayStageProps {
   turnStatusLabel?: string;
   liveVotes?: LiveVoteState | null;
   liveFeed?: readonly LiveFeedEntry[];
+  privateKingSlip?: {
+    decreeNumber: number;
+    slipId: string;
+    role: "king" | "number";
+    secretNumber: number | null;
+  } | null;
+  privateBlufferHasCarrot?: boolean | null;
   onToggleHostOverride?: () => void;
   onJoinAsLatePlayer?: () => void;
   onSendChat?: (text: string) => void;
@@ -234,6 +241,8 @@ export function PlayStage({
   turnStatusLabel = "",
   liveVotes = null,
   liveFeed = [],
+  privateKingSlip = null,
+  privateBlufferHasCarrot = null,
   onToggleHostOverride,
   onJoinAsLatePlayer,
   onSendChat,
@@ -725,6 +734,7 @@ export function PlayStage({
                 myPlayerId={myPlayerId}
                 myClientId={myClientId}
                 onlineCount={roomMembers.length}
+                privateKingSlip={privateKingSlip}
                 liveVotes={liveVotes}
                 canRevealVote={canRevealVote}
                 onCastOnlineVote={onCastOnlineVote}
@@ -760,6 +770,7 @@ export function PlayStage({
                 myPlayerId={myPlayerId}
                 myClientId={myClientId}
                 onlineCount={roomMembers.length}
+                privateBlufferHasCarrot={privateBlufferHasCarrot}
                 liveVotes={liveVotes}
                 canRevealVote={canRevealVote}
                 onCastOnlineVote={onCastOnlineVote}

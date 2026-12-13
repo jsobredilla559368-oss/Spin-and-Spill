@@ -1620,7 +1620,8 @@ export function createGameEngine(options: {
     if (
       activePlayerId === playerId ||
       activeAskerId === playerId ||
-      pendingPassFromId === playerId
+      pendingPassFromId === playerId ||
+      (wildcardState && wildcardState.holderId === playerId)
     ) {
       clearTransientTurn();
     }

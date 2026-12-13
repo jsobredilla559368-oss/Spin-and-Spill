@@ -42,12 +42,20 @@ import {
 } from "./multiplayer/permissions";
 import { connectRoomClient, type RoomClientHandle } from "./multiplayer/roomClient";
 import {
+  createRateLimiter,
+  isValidReactionCode,
+  redactFullStateForPublicSync,
+  sanitizeText,
+  validateClientAction
+} from "./multiplayer/security";
+import {
   REACTION_OPTIONS,
   type ClientAction,
   type ClientActionEnvelope,
   type FloatingReaction,
   type LiveFeedEntry,
   type LiveVoteState,
+  type PrivateSecretPacket,
   type ReactionCode,
   type RoomConnectionStatus,
   type RoomPresenceMember,
@@ -683,10 +691,26 @@ export function App() {
   const [liveVotes, setLiveVotes] = useState<LiveVoteState>(EMPTY_LIVE_VOTES);
   const [liveFeed, setLiveFeed] = useState<LiveFeedEntry[]>([]);
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
+  const [privateKingSlip, setPrivateKingSlip] = useState<{
+    decreeNumber: number;
+    slipId: string;
+    role: "king" | "number";
+    secretNumber: number | null;
+  } | null>(null);
+  const [privateCarrotPeek, setPrivateCarrotPeek] = useState<{
+    duelNumber: number;
+    blufferHasCarrot: boolean;
+  } | null>(null);
 
   const roomClientRef = useRef<RoomClientHandle | null>(null);
   const roomCodeRef = useRef<string | null>(null);
   const hostClientIdRef = useRef<string | null>(null);
+  const roomMembersRef = useRef<RoomPresenceMember[]>(roomMembers);
+  const departTimersRef = useRef<Map<string, number>>(new Map());
+  const noHostTimerRef = useRef<number | null>(null);
+  const actionLimiterRef = useRef(createRateLimiter(12, 3000));
+  const chatLimiterRef = useRef(createRateLimiter(5, 5000));
+  const reactionLimiterRef = useRef(createRateLimiter(6, 5000));
   const screenRef = useRef<"intro" | "error" | "setup" | "play">(screen);
   const roundSummaryRef = useRef<TurnCompletionResult | null>(roundSummary);
   const clientToPlayerRef = useRef<Record<string, string>>(clientToPlayer);
@@ -715,6 +739,7 @@ export function App() {
   liveAnnouncementRef.current = liveAnnouncement;
   roomCodeRef.current = roomCode;
   hostClientIdRef.current = hostClientId;
+  roomMembersRef.current = roomMembers;
   myDisplayNameRef.current = myDisplayName;
   myGenderRef.current = myGender;
   isSpectatorRef.current = isSpectator;
@@ -757,12 +782,14 @@ export function App() {
       const targetRound =
         overrideRoundSummary !== undefined ? overrideRoundSummary : roundSummaryRef.current;
       syncVersionRef.current += 1;
+      const rawFullState = eng.exportFullState();
+      const redactedFullState = redactFullStateForPublicSync(rawFullState);
       const packet: RoomSyncPacket = {
         version: syncVersionRef.current,
         roomCode: activeCode,
         hostClientId: myClientId,
         screen: targetScreen,
-        fullState: eng.exportFullState(),
+        fullState: redactedFullState,
         snapshot: eng.getSnapshot(),
         spinEvent: { ...spinEventRef.current },
         liveVotes: {
@@ -778,8 +805,114 @@ export function App() {
         activityFeed: [...liveFeedRef.current]
       };
       void client.broadcastSync(packet);
+
+      // Deliver private secrets directly to the owning player's device when redacted publicly
+      if (
+        rawFullState.gameMode === "carrot-in-a-box" &&
+        rawFullState.carrotState &&
+        rawFullState.carrotState.blufferId &&
+        rawFullState.carrotState.carrotInitialBox &&
+        (rawFullState.carrotState.phase === "peek-guard" ||
+          rawFullState.carrotState.phase === "peek-open" ||
+          rawFullState.carrotState.phase === "bluff")
+      ) {
+        const blufferClientId = Object.entries(clientToPlayerRef.current).find(
+          ([, pid]) => pid === rawFullState.carrotState!.blufferId
+        )?.[0];
+        if (blufferClientId && blufferClientId !== myClientId) {
+          void client.sendPrivateSecret({
+            targetClientId: blufferClientId,
+            kind: "carrot-peek",
+            duelNumber: rawFullState.carrotState.duelNumber,
+            blufferHasCarrot: rawFullState.carrotState.carrotInitialBox === "bluffer"
+          });
+        }
+      }
+
+      if (rawFullState.gameMode === "kings-game" && rawFullState.kingsState) {
+        const ks = rawFullState.kingsState;
+        for (const slip of ks.slips) {
+          if (!slip.drawnByPlayerId || !slip.role) continue;
+          const targetClientId = Object.entries(clientToPlayerRef.current).find(
+            ([, pid]) => pid === slip.drawnByPlayerId
+          )?.[0];
+          if (targetClientId && targetClientId !== myClientId) {
+            void client.sendPrivateSecret({
+              targetClientId,
+              kind: "king-slip",
+              decreeNumber: ks.decreeNumber,
+              slipId: slip.id,
+              role: slip.role,
+              secretNumber: slip.secretNumber
+            });
+          }
+        }
+      }
     },
     [myClientId]
+  );
+
+  const removeDepartedPlayer = useCallback(
+    (departedClientId: string, reason: "left" | "disconnected" = "left") => {
+      const pendingTimer = departTimersRef.current.get(departedClientId);
+      if (pendingTimer !== undefined) {
+        window.clearTimeout(pendingTimer);
+        departTimersRef.current.delete(departedClientId);
+      }
+
+      const eng = engineRef.current;
+      if (!eng || hostClientIdRef.current !== myClientId) return;
+
+      const pid = clientToPlayerRef.current[departedClientId];
+      let changed = false;
+
+      if (pid) {
+        const departedPlayer = eng.getSnapshot().players.find(p => p.id === pid);
+        const departedName = departedPlayer?.name ?? "A player";
+        eng.removePlayer(pid);
+        const nextMap = { ...clientToPlayerRef.current };
+        delete nextMap[departedClientId];
+        clientToPlayerRef.current = nextMap;
+        setClientToPlayer(nextMap);
+        appendFeedEntry(
+          "system",
+          departedName,
+          reason === "left" ? `${departedName} left the room` : `${departedName} disconnected`
+        );
+        changed = true;
+      }
+
+      if (liveVotesRef.current.votesByClient[departedClientId]) {
+        const nextVotesByClient = { ...liveVotesRef.current.votesByClient };
+        delete nextVotesByClient[departedClientId];
+        const nextVotes: LiveVoteState = {
+          ...liveVotesRef.current,
+          votesByClient: nextVotesByClient
+        };
+        liveVotesRef.current = nextVotes;
+        setLiveVotes(nextVotes);
+        changed = true;
+      }
+
+      if (!changed) return;
+
+      const nextSnap = eng.getSnapshot();
+      setSnapshot(nextSnap);
+
+      if (screenRef.current === "play" && !nextSnap.canStart) {
+        screenRef.current = "setup";
+        setScreen("setup");
+        appendFeedEntry(
+          "system",
+          "Room",
+          "Not enough players left to continue. Returned to lobby."
+        );
+        broadcastRoomState("setup", null);
+      } else {
+        broadcastRoomState();
+      }
+    },
+    [myClientId, appendFeedEntry, broadcastRoomState]
   );
 
   useEffect(() => {
@@ -795,7 +928,28 @@ export function App() {
   }, [soundLevel]);
 
   useEffect(() => {
+    const handlePageHide = () => {
+      const client = roomClientRef.current;
+      if (!client) return;
+      if (hostClientIdRef.current !== myClientId) {
+        void client.sendClientAction({
+          clientId: myClientId,
+          senderName: myDisplayNameRef.current || "Player",
+          action: { type: "leave-room" }
+        });
+      }
+      void client.disconnect();
+    };
+    window.addEventListener("pagehide", handlePageHide);
     return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      for (const timerId of departTimersRef.current.values()) {
+        window.clearTimeout(timerId);
+      }
+      departTimersRef.current.clear();
+      if (noHostTimerRef.current !== null) {
+        window.clearTimeout(noHostTimerRef.current);
+      }
       if (roomClientRef.current) {
         void roomClientRef.current.disconnect();
         roomClientRef.current = null;
@@ -810,7 +964,7 @@ export function App() {
         window.clearTimeout(tourTimerRef.current);
       }
     };
-  }, []);
+  }, [myClientId]);
 
   const syncState = useCallback(() => {
     const eng = engineRef.current;
@@ -1066,10 +1220,24 @@ export function App() {
 
   const applyIncomingSyncPacket = useCallback((packet: RoomSyncPacket) => {
     const eng = engineRef.current;
-    if (!eng) return;
+    if (!eng || !packet || typeof packet !== "object") return;
+    if (packet.roomCode !== roomCodeRef.current) return;
+    if (typeof packet.version !== "number" || !packet.fullState || typeof packet.fullState !== "object") {
+      return;
+    }
     if (packet.hostClientId === myClientId) return;
     // Never let a newcomer's stray packet demote the active Host
     if (hostClientIdRef.current === myClientId) return;
+
+    // Verify sender matches the Presence-elected Host when Presence members are known
+    const currentMembers = roomMembersRef.current;
+    if (currentMembers.length > 0) {
+      const elected = electHostClientId(currentMembers, hostClientIdRef.current);
+      if (elected && elected !== packet.hostClientId) {
+        return;
+      }
+    }
+
     if (
       packet.hostClientId === hostClientIdRef.current &&
       packet.version < lastAppliedVersionRef.current
@@ -1078,24 +1246,40 @@ export function App() {
     }
     lastAppliedVersionRef.current = packet.version;
 
+    if (noHostTimerRef.current !== null) {
+      window.clearTimeout(noHostTimerRef.current);
+      noHostTimerRef.current = null;
+    }
+    setRoomError("");
+
     eng.hydrateFullState(packet.fullState);
     setSnapshot(eng.getSnapshot());
     hostClientIdRef.current = packet.hostClientId;
     setHostClientId(packet.hostClientId);
-    clientToPlayerRef.current = packet.clientToPlayer;
-    setClientToPlayer(packet.clientToPlayer);
-    hostOverrideRef.current = packet.hostOverrideActive;
-    setHostOverrideActive(packet.hostOverrideActive);
-    liveVotesRef.current = packet.liveVotes;
-    setLiveVotes(packet.liveVotes);
-    roundSummaryRef.current = packet.roundSummary;
-    setRoundSummary(packet.roundSummary);
-    reshuffleRef.current = packet.reshuffleMessage;
-    setReshuffleMessage(packet.reshuffleMessage);
-    liveAnnouncementRef.current = packet.liveAnnouncement;
-    setLiveAnnouncement(packet.liveAnnouncement);
-    liveFeedRef.current = packet.activityFeed;
-    setLiveFeed(packet.activityFeed);
+    clientToPlayerRef.current = packet.clientToPlayer ?? {};
+    setClientToPlayer(packet.clientToPlayer ?? {});
+    hostOverrideRef.current = Boolean(packet.hostOverrideActive);
+    setHostOverrideActive(Boolean(packet.hostOverrideActive));
+    liveVotesRef.current = packet.liveVotes ?? EMPTY_LIVE_VOTES;
+    setLiveVotes(packet.liveVotes ?? EMPTY_LIVE_VOTES);
+    roundSummaryRef.current = packet.roundSummary ?? null;
+    setRoundSummary(packet.roundSummary ?? null);
+    reshuffleRef.current = sanitizeText(packet.reshuffleMessage, 200);
+    setReshuffleMessage(reshuffleRef.current);
+    liveAnnouncementRef.current = sanitizeText(packet.liveAnnouncement, 280);
+    setLiveAnnouncement(liveAnnouncementRef.current);
+
+    const safeFeed: LiveFeedEntry[] = Array.isArray(packet.activityFeed)
+      ? packet.activityFeed.slice(-40).map(item => ({
+          id: typeof item.id === "string" ? item.id.slice(0, 48) : `fe-${Math.random().toString(36).slice(2, 8)}`,
+          kind: item.kind === "chat" || item.kind === "action" ? item.kind : "system",
+          senderName: sanitizeText(item.senderName, 22) || "Room",
+          text: sanitizeText(item.text, 160),
+          timestamp: typeof item.timestamp === "number" ? item.timestamp : Date.now()
+        }))
+      : [];
+    liveFeedRef.current = safeFeed;
+    setLiveFeed(safeFeed);
 
     if (packet.screen === "play" && screenRef.current !== "play") {
       screenRef.current = "play";
@@ -1140,9 +1324,22 @@ export function App() {
         void roomClientRef.current.disconnect();
         roomClientRef.current = null;
       }
+      for (const timerId of departTimersRef.current.values()) {
+        window.clearTimeout(timerId);
+      }
+      departTimersRef.current.clear();
+      if (noHostTimerRef.current !== null) {
+        window.clearTimeout(noHostTimerRef.current);
+        noHostTimerRef.current = null;
+      }
+      actionLimiterRef.current.reset();
+      chatLimiterRef.current.reset();
+      reactionLimiterRef.current.reset();
+      setPrivateKingSlip(null);
+      setPrivateCarrotPeek(null);
 
       const code = normalizeRoomCode(rawCode);
-      const cleanName = displayName.trim().slice(0, 22);
+      const cleanName = sanitizeText(displayName, 20) || "Player";
       const joinedAt = asCreator ? Date.now() - 1000 : Date.now();
       joinedAtRef.current = joinedAt;
       syncVersionRef.current = 0;
@@ -1208,9 +1405,22 @@ export function App() {
           else if (status === "connected") setRoomError("");
         },
         onPresenceChange: members => {
-          setRoomMembers(members);
+          const sanitizedMembers = members.map(m => ({
+            ...m,
+            name: sanitizeText(m.name, 20) || "Player"
+          }));
+          roomMembersRef.current = sanitizedMembers;
+          setRoomMembers(sanitizedMembers);
+
+          if (!asCreator && sanitizedMembers.some(m => m.clientId !== myClientId)) {
+            if (noHostTimerRef.current !== null) {
+              window.clearTimeout(noHostTimerRef.current);
+              noHostTimerRef.current = null;
+            }
+          }
+
           const prevHost = hostClientIdRef.current;
-          const elected = electHostClientId(members, prevHost);
+          const elected = electHostClientId(sanitizedMembers, prevHost);
           // A joining Guest must never self-elect as Host during the initial Presence handshake
           // before the existing Host's Presence arrives. Failover still promotes whenever prevHost !== null.
           const allowElection = Boolean(
@@ -1222,6 +1432,20 @@ export function App() {
             hostClientIdRef.current = elected;
             setHostClientId(elected);
             if (elected === myClientId && prevHost !== null) {
+              // If failover occurred mid-redacted secret round, cleanly reset that sub-round
+              const snap = engineRef.current?.getSnapshot();
+              if (
+                engineRef.current &&
+                snap &&
+                ((snap.gameMode === "carrot-in-a-box" &&
+                  snap.carrotState &&
+                  snap.carrotState.phase !== "idle" &&
+                  !snap.carrotState.carrotInitialBox) ||
+                  (snap.gameMode === "kings-game" && snap.kingsState?.phase === "draw"))
+              ) {
+                engineRef.current.setGameMode(snap.gameMode);
+                setSnapshot(engineRef.current.getSnapshot());
+              }
               appendFeedEntry(
                 "system",
                 myDisplayNameRef.current || "Host",
@@ -1232,8 +1456,17 @@ export function App() {
           }
 
           if (hostClientIdRef.current === myClientId) {
+            const onlineIds = new Set(sanitizedMembers.map(m => m.clientId));
             let changed = false;
-            for (const m of members) {
+
+            for (const m of sanitizedMembers) {
+              // Cancel any pending disconnect grace timer if this client reconnected
+              const pendingTimer = departTimersRef.current.get(m.clientId);
+              if (pendingTimer !== undefined) {
+                window.clearTimeout(pendingTimer);
+                departTimersRef.current.delete(m.clientId);
+              }
+
               if (!m.isSpectator && !clientToPlayerRef.current[m.clientId]) {
                 if (ensurePlayerForMember(m)) {
                   changed = true;
@@ -1252,6 +1485,23 @@ export function App() {
                 changed = true;
               }
             }
+
+            // Clean up players whose device left Presence (immediately in Setup, 4s grace in Play)
+            for (const boundClientId of Object.keys(clientToPlayerRef.current)) {
+              if (boundClientId === myClientId || onlineIds.has(boundClientId)) continue;
+              if (screenRef.current === "setup") {
+                removeDepartedPlayer(boundClientId, "disconnected");
+              } else if (!departTimersRef.current.has(boundClientId)) {
+                const timerId = window.setTimeout(() => {
+                  departTimersRef.current.delete(boundClientId);
+                  if (!roomMembersRef.current.some(m => m.clientId === boundClientId)) {
+                    removeDepartedPlayer(boundClientId, "disconnected");
+                  }
+                }, 4000);
+                departTimersRef.current.set(boundClientId, timerId);
+              }
+            }
+
             if (changed && engineRef.current) {
               setSnapshot(engineRef.current.getSnapshot());
               broadcastRoomState();
@@ -1261,14 +1511,74 @@ export function App() {
         onSyncPacket: packet => {
           applyIncomingSyncPacket(packet);
         },
-        onClientAction: envelope => {
-          if (hostClientIdRef.current === myClientId) {
-            handleAuthoritativeActionRef.current(envelope);
+        onPrivateSecret: (secret: PrivateSecretPacket) => {
+          if (!secret || secret.targetClientId !== myClientId) return;
+          if (secret.kind === "carrot-peek") {
+            setPrivateCarrotPeek({
+              duelNumber: secret.duelNumber,
+              blufferHasCarrot: Boolean(secret.blufferHasCarrot)
+            });
+          } else if (secret.kind === "king-slip") {
+            setPrivateKingSlip({
+              decreeNumber: secret.decreeNumber,
+              slipId: secret.slipId,
+              role: secret.role === "king" ? "king" : "number",
+              secretNumber: typeof secret.secretNumber === "number" ? secret.secretNumber : null
+            });
           }
         },
+        onClientAction: envelope => {
+          if (hostClientIdRef.current !== myClientId) return;
+          if (!envelope || typeof envelope !== "object" || typeof envelope.clientId !== "string") {
+            return;
+          }
+          // Block spoofed Host impersonation over network broadcast
+          if (envelope.clientId === myClientId) return;
+          if (!validateClientAction(envelope.action)) return;
+          if (!actionLimiterRef.current.allow(envelope.clientId)) return;
+
+          const verifiedMember = roomMembersRef.current.find(m => m.clientId === envelope.clientId);
+          const isBoundLeaver =
+            envelope.action.type === "leave-room" &&
+            Boolean(clientToPlayerRef.current[envelope.clientId]);
+          if (!verifiedMember && !isBoundLeaver) return;
+
+          handleAuthoritativeActionRef.current({
+            clientId: envelope.clientId,
+            senderName: verifiedMember ? sanitizeText(verifiedMember.name, 20) || "Player" : "Player",
+            action: envelope.action
+          });
+        },
         onChatMessage: entry => {
-          if (liveFeedRef.current.some(item => item.id === entry.id)) return;
-          const next = [...liveFeedRef.current.slice(-39), entry];
+          if (!entry || typeof entry !== "object") return;
+          const senderCid =
+            typeof entry.senderClientId === "string" ? entry.senderClientId : "";
+          const verifiedMember = senderCid
+            ? roomMembersRef.current.find(m => m.clientId === senderCid)
+            : null;
+          if (senderCid && !verifiedMember) return;
+          const limiterKey = senderCid || "anon-chat";
+          if (!chatLimiterRef.current.allow(limiterKey)) return;
+
+          const cleanText = sanitizeText(entry.text, 140);
+          if (!cleanText) return;
+          const safeId =
+            typeof entry.id === "string" && entry.id.length <= 48
+              ? entry.id
+              : `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          if (liveFeedRef.current.some(item => item.id === safeId)) return;
+
+          const safeEntry: LiveFeedEntry = {
+            id: safeId,
+            kind: "chat",
+            senderName: verifiedMember
+              ? sanitizeText(verifiedMember.name, 20) || "Player"
+              : sanitizeText(entry.senderName, 20) || "Player",
+            senderClientId: senderCid || undefined,
+            text: cleanText,
+            timestamp: typeof entry.timestamp === "number" ? entry.timestamp : Date.now()
+          };
+          const next = [...liveFeedRef.current.slice(-39), safeEntry];
           liveFeedRef.current = next;
           setLiveFeed(next);
           if (hostClientIdRef.current === myClientId) {
@@ -1276,7 +1586,32 @@ export function App() {
           }
         },
         onReaction: reaction => {
-          pushFloatingReaction(reaction);
+          if (!reaction || typeof reaction !== "object") return;
+          if (!isValidReactionCode(reaction.code)) return;
+          const senderCid =
+            typeof reaction.senderClientId === "string" ? reaction.senderClientId : "";
+          const verifiedMember = senderCid
+            ? roomMembersRef.current.find(m => m.clientId === senderCid)
+            : null;
+          if (senderCid && !verifiedMember) return;
+          const limiterKey = senderCid || "anon-rx";
+          if (!reactionLimiterRef.current.allow(limiterKey)) return;
+
+          const opt = REACTION_OPTIONS.find(r => r.code === reaction.code);
+          if (!opt) return;
+          pushFloatingReaction({
+            id:
+              typeof reaction.id === "string" && reaction.id.length <= 48
+                ? reaction.id
+                : `rx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            code: opt.code,
+            label: opt.label,
+            senderName: verifiedMember
+              ? sanitizeText(verifiedMember.name, 20) || "Player"
+              : sanitizeText(reaction.senderName, 20) || "Player",
+            senderClientId: senderCid || undefined,
+            createdAt: Date.now()
+          });
         },
         onRequestSync: () => {
           if (hostClientIdRef.current === myClientId) {
@@ -1289,6 +1624,13 @@ export function App() {
       setRoomTransport(handle.transport);
 
       if (!asCreator) {
+        noHostTimerRef.current = window.setTimeout(() => {
+          if (roomCodeRef.current === code && hostClientIdRef.current === null) {
+            setRoomError(
+              `No active Host found for room ${code} yet. Double-check the 6-character code or wait for the Host to create it.`
+            );
+          }
+        }, 4500);
         void handle.requestSync(myClientId);
         if (!spectator) {
           void handle.sendClientAction({
@@ -1304,6 +1646,7 @@ export function App() {
       appendFeedEntry,
       broadcastRoomState,
       ensurePlayerForMember,
+      removeDepartedPlayer,
       applyIncomingSyncPacket,
       pushFloatingReaction
     ]
@@ -1334,12 +1677,37 @@ export function App() {
   };
 
   const handleLeaveRoom = () => {
-    if (roomClientRef.current) {
-      void roomClientRef.current.disconnect();
+    const activeClient = roomClientRef.current;
+    const wasGuest = Boolean(roomCodeRef.current && hostClientIdRef.current !== myClientId);
+    if (activeClient) {
       roomClientRef.current = null;
+      if (wasGuest) {
+        // Notify Host explicitly so our name tag & seat are removed immediately
+        void activeClient
+          .sendClientAction({
+            clientId: myClientId,
+            senderName: myDisplayNameRef.current || "Player",
+            action: { type: "leave-room" }
+          })
+          .finally(() => {
+            void activeClient.disconnect();
+          });
+      } else {
+        void activeClient.disconnect();
+      }
     }
+    for (const timerId of departTimersRef.current.values()) {
+      window.clearTimeout(timerId);
+    }
+    departTimersRef.current.clear();
+    if (noHostTimerRef.current !== null) {
+      window.clearTimeout(noHostTimerRef.current);
+      noHostTimerRef.current = null;
+    }
+
     roomCodeRef.current = null;
     hostClientIdRef.current = null;
+    roomMembersRef.current = [];
     clientToPlayerRef.current = {};
     hostOverrideRef.current = false;
     liveVotesRef.current = { ...EMPTY_LIVE_VOTES };
@@ -1359,6 +1727,26 @@ export function App() {
     setLiveVotes({ ...EMPTY_LIVE_VOTES });
     setLiveFeed([]);
     setRoundSummary(null);
+    setPrivateKingSlip(null);
+    setPrivateCarrotPeek(null);
+
+    // Clear the departed room's players locally and return cleanly to Setup
+    const eng = engineRef.current;
+    if (eng) {
+      for (const p of [...eng.getSnapshot().players]) {
+        eng.removePlayer(p.id);
+      }
+      const saved = readStorage();
+      if (saved) {
+        eng.hydratePrefs(saved);
+      }
+      setSnapshot(eng.getSnapshot());
+    }
+    if (screenRef.current === "play") {
+      screenRef.current = "setup";
+      setScreen("setup");
+    }
+
     if (typeof window !== "undefined" && window.location.search.includes("room=")) {
       const url = new URL(window.location.href);
       url.searchParams.delete("room");
@@ -1411,9 +1799,13 @@ export function App() {
   };
 
   const handleSendChat = (text: string) => {
-    const clean = text.trim().slice(0, 140);
+    const clean = sanitizeText(text, 140);
     if (!clean || !roomClientRef.current) return;
-    const entry = appendFeedEntry("chat", myDisplayNameRef.current || "Player", clean);
+    if (!chatLimiterRef.current.allow(myClientId)) return;
+    const entry: LiveFeedEntry = {
+      ...appendFeedEntry("chat", myDisplayNameRef.current || "Player", clean),
+      senderClientId: myClientId
+    };
     void roomClientRef.current.sendChat(entry);
     if (hostClientIdRef.current === myClientId) {
       broadcastRoomState();
@@ -1421,6 +1813,8 @@ export function App() {
   };
 
   const handleSendReaction = (code: ReactionCode) => {
+    if (!isValidReactionCode(code)) return;
+    if (!reactionLimiterRef.current.allow(myClientId)) return;
     const opt = REACTION_OPTIONS.find(r => r.code === code);
     if (!opt) return;
     const reaction: FloatingReaction = {
@@ -1428,6 +1822,7 @@ export function App() {
       code,
       label: opt.label,
       senderName: myDisplayNameRef.current || "Player",
+      senderClientId: myClientId,
       createdAt: Date.now()
     };
     pushFloatingReaction(reaction);
@@ -2946,6 +3341,10 @@ export function App() {
         }
         break;
       }
+      case "leave-room": {
+        removeDepartedPlayer(env.clientId, "left");
+        break;
+      }
     }
   };
 
@@ -3289,6 +3688,14 @@ export function App() {
                     turnStatusLabel={activeTurnOwner?.label ?? "Live room"}
                     liveVotes={isInRoom ? liveVotes : null}
                     liveFeed={liveFeed}
+                    privateKingSlip={privateKingSlip}
+                    privateBlufferHasCarrot={
+                      privateCarrotPeek &&
+                      snapshot.carrotState &&
+                      privateCarrotPeek.duelNumber === snapshot.carrotState.duelNumber
+                        ? privateCarrotPeek.blufferHasCarrot
+                        : null
+                    }
                     onToggleHostOverride={handleToggleHostOverride}
                     onJoinAsLatePlayer={() => handleToggleSpectator(false)}
                     onSendChat={handleSendChat}
