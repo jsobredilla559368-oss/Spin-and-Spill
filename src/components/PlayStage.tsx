@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type {
   CarrotBoxOwner,
@@ -306,6 +307,7 @@ export function PlayStage({
   onSwapPenalty
 }: PlayStageProps) {
   const prefersReducedMotion = useReducedMotion();
+  const deckSlotRef = useRef<HTMLDivElement>(null);
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
   const isCarrot = gameMode === "carrot-in-a-box";
@@ -331,8 +333,51 @@ export function PlayStage({
       wildcardState &&
       wildcardState.phase !== "resolved"
   );
+  const isPromptOrPenaltySpotlight = Boolean(
+    !isSpinning &&
+      (Boolean(currentQuestion) ||
+        Boolean(currentChallenge) ||
+        Boolean(currentPenalty) ||
+        Boolean(pendingPassFrom) ||
+        Boolean(awaitingVote) ||
+        (isTod && Boolean(activePlayer)))
+  );
   const isStageSpotlight =
-    isCarrotSpotlight || isSingSpotlight || isImpressionSpotlight || isWildcardSpotlight;
+    isCarrotSpotlight ||
+    isSingSpotlight ||
+    isImpressionSpotlight ||
+    isWildcardSpotlight ||
+    isPromptOrPenaltySpotlight;
+
+  const spotlightFocusKey = isSpinning
+    ? ""
+    : currentPenalty
+      ? `penalty:${currentPenalty.id}`
+      : currentQuestion
+        ? `question:${currentQuestion.id}`
+        : currentChallenge
+          ? `challenge:${currentChallenge.id}`
+          : awaitingVote
+            ? `vote:${activePlayer?.id ?? "group"}`
+            : pendingPassFrom
+              ? `pass:${pendingPassFrom.id}`
+              : isTod && activePlayer
+                ? `tod:${activePlayer.id}:${truthOrDareChoice ?? "pick"}`
+                : "";
+
+  useEffect(() => {
+    if (!spotlightFocusKey) return;
+    const node = deckSlotRef.current;
+    if (!node || typeof window === "undefined") return;
+    const rect = node.getBoundingClientRect();
+    // Only adjust scroll when the emphasized card is clipped outside the visible viewport
+    if (rect.top < 64 || rect.top > window.innerHeight * 0.45) {
+      node.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "start"
+      });
+    }
+  }, [spotlightFocusKey, prefersReducedMotion]);
   const canSpinNow = isKings
     ? Boolean(canStart && kingsState && kingsState.phase === "decree")
     : isCarrot
@@ -567,6 +612,31 @@ export function PlayStage({
                   </strong>
                 </p>
               </div>
+            ) : isPromptOrPenaltySpotlight ? (
+              <div className="dock-matchup-note">
+                <span className="small-caps-label">
+                  {currentPenalty
+                    ? "Forfeit spotlight"
+                    : awaitingVote
+                      ? "Group vote"
+                      : currentChallenge
+                        ? "Bonus challenge"
+                        : isTod
+                          ? "Truth or Dare"
+                          : "On the spot"}
+                </span>
+                <p className="dock-matchup-names">
+                  {isTod && activeAsker && activePlayer ? (
+                    <>
+                      <strong>{activeAsker.name}</strong> asks <strong>{activePlayer.name}</strong>
+                    </>
+                  ) : (
+                    <strong>
+                      {activePlayer?.name ?? pendingPassFrom?.name ?? "Everyone"}
+                    </strong>
+                  )}
+                </p>
+              </div>
             ) : null}
             <button
               type="button"
@@ -717,6 +787,7 @@ export function PlayStage({
           ) : null}
 
           <motion.div
+            ref={deckSlotRef}
             className={
               isOnlineRoom && !canActOnCard && !awaitingVote
                 ? "play-deck-slot is-watching-turn"

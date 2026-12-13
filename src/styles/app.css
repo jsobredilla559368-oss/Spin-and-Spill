@@ -2919,17 +2919,74 @@ button:disabled {
   }
 }
 
-/* Put Hero 3D Box Stage above Round Rail during Spotlight */
-.deck-column.is-spotlight-deck .play-mode-slot {
+/* Zero-Scroll Spotlight: promote active Question, Penalty, Casino, Carrot, Sing, or Impression card to #1 */
+.deck-column.is-spotlight-deck .play-deck-slot {
+  order: 0;
+  scroll-margin-top: 76px;
+}
+
+.deck-column.is-spotlight-deck .status-banner {
   order: 1;
 }
 
-.deck-column.is-spotlight-deck .play-deck-slot {
+.deck-column.is-spotlight-deck .play-rail-slot {
   order: 2;
 }
 
-.deck-column.is-spotlight-deck .play-rail-slot {
+.deck-column.is-spotlight-deck .levels-block {
   order: 3;
+}
+
+.deck-column.is-spotlight-deck .play-mode-slot {
+  order: 4;
+}
+
+/* On Android / mobile (< 960px), lift the Spotlight Card ABOVE the mini wheel so zero scrolling is needed */
+@media (max-width: 959px) {
+  .play-grid.is-carrot-spotlight .deck-column.is-spotlight-deck {
+    order: -1;
+  }
+
+  .play-grid.is-carrot-spotlight .wheel-column.is-mini-dock {
+    order: 2;
+  }
+}
+
+/* Strong Hero Emphasis for active Question, Challenge, and Penalty cards during Spotlight */
+.deck-column.is-spotlight-deck .card-prompt {
+  border-width: 3px;
+  box-shadow: 0 0 0 4px var(--gold-soft), var(--shadow-card-lg);
+}
+
+[data-theme="dark"] .deck-column.is-spotlight-deck .card-prompt {
+  box-shadow: 0 0 0 3px rgba(255, 201, 51, 0.24), var(--shadow-card-lg);
+}
+
+.deck-column.is-spotlight-deck .card-prompt.card-penalty {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 8px 0 var(--accent-lip);
+}
+
+[data-theme="dark"] .deck-column.is-spotlight-deck .card-prompt.card-penalty {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(255, 91, 59, 0.32), 0 8px 0 #070812;
+}
+
+.deck-column.is-spotlight-deck .card-prompt .question-text,
+.deck-column.is-spotlight-deck .card-prompt .question-text-static {
+  font-size: clamp(1.32rem, 2.35vw, 1.9rem);
+  line-height: 1.32;
+}
+
+@media (max-width: 640px) {
+  .deck-column.is-spotlight-deck .card-prompt {
+    padding: 20px 18px;
+  }
+
+  .deck-column.is-spotlight-deck .card-prompt .question-text,
+  .deck-column.is-spotlight-deck .card-prompt .question-text-static {
+    font-size: clamp(1.24rem, 5.2vw, 1.54rem);
+  }
 }
 
 @media (min-width: 960px) {
@@ -5604,6 +5661,15 @@ button:disabled {
   gap: 24px;
 }
 
+.play-multiplayer-layout .play-grid.is-carrot-spotlight {
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 20px;
+}
+
+.play-multiplayer-layout .play-grid.is-carrot-spotlight .wheel-stage-box.is-mini {
+  width: 192px;
+}
+
 .play-multiplayer-layout .wheel-column {
   min-width: 0;
 }
@@ -5895,9 +5961,14 @@ button:disabled {
 /* Responsive Multiplayer Layout (< 1120px) */
 @media (max-width: 1120px) {
   .play-multiplayer-layout,
-  .play-multiplayer-layout .play-grid {
+  .play-multiplayer-layout .play-grid,
+  .play-multiplayer-layout .play-grid.is-carrot-spotlight {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+
+  .play-multiplayer-layout .play-grid.is-carrot-spotlight .wheel-stage-box.is-mini {
+    width: 120px;
   }
 
   .live-feed-mobile-bar {
