@@ -12,6 +12,7 @@
     "validate": "node scripts/validate-questions.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
     "framer-motion": "^12.4.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

@@ -7,6 +7,7 @@ import type {
   VoteCounts
 } from "../engine/gameEngine";
 import { REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
+import type { LiveVoteState } from "../multiplayer/roomTypes";
 import { PenaltyBadges } from "./PenaltyBadges";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
@@ -16,6 +17,14 @@ interface KingsGameStageProps {
   kingsState: KingsGameState | null;
   currentPenalty: PenaltyItem | null;
   remoteMode?: boolean;
+  onlineMode?: boolean;
+  myPlayerId?: string | null;
+  myClientId?: string;
+  onlineCount?: number;
+  liveVotes?: LiveVoteState | null;
+  canRevealVote?: boolean;
+  onCastOnlineVote?: (choice: keyof VoteCounts) => void;
+  onRevealOnlineVote?: () => void;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -73,6 +82,14 @@ export function KingsGameStage({
   kingsState,
   currentPenalty,
   remoteMode = false,
+  onlineMode = false,
+  myPlayerId = null,
+  myClientId = "",
+  onlineCount = 0,
+  liveVotes = null,
+  canRevealVote = true,
+  onCastOnlineVote,
+  onRevealOnlineVote,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -151,6 +168,13 @@ export function KingsGameStage({
 
   const drawnCount = kingsState.slips.filter(s => s.drawnByPlayerId !== null).length;
   const subjectNumbers = Array.from({ length: players.length - 1 }, (_, i) => i + 1);
+  const myPersonalSlip =
+    onlineMode && myPlayerId
+      ? kingsState.slips.find(s => s.drawnByPlayerId === myPlayerId) ?? null
+      : null;
+  const isMaskedFromPeek = Boolean(
+    onlineMode && peekingSlip && currentDrawer && myPlayerId !== currentDrawer.id
+  );
 
   const cardKey = awaitingVote
     ? `kings-vote-${kingsState.decreeNumber}`
@@ -178,11 +202,28 @@ export function KingsGameStage({
 
   return (
     <div className="deck-slot">
+      {onlineMode && myPersonalSlip && !isMaskedFromPeek ? (
+        <div id="kings-my-secret-pill" className="private-secret-banner" role="status">
+          <span className="private-secret-tag">Private to your screen</span>
+          <strong>
+            {myPersonalSlip.role === "king"
+              ? "You are THE KING!"
+              : `Your secret number is #${myPersonalSlip.secretNumber}`}
+          </strong>
+        </div>
+      ) : null}
       <AnimatePresence mode="wait" initial={false}>
         {awaitingVote ? (
           <VoteCard
             key={cardKey}
             speakerLabel={subjectNames}
+            onlineMode={onlineMode}
+            liveVotes={liveVotes}
+            myClientId={myClientId}
+            onlineCount={onlineCount}
+            canReveal={canRevealVote}
+            onCastOnlineVote={onCastOnlineVote}
+            onRevealOnlineVote={onRevealOnlineVote}
             onCompleteVote={onCompleteVote}
             onSkipVote={onSkipVote}
           />
@@ -233,16 +274,35 @@ export function KingsGameStage({
             </div>
           </motion.article>
         ) : kingsState.phase === "draw" && peekingSlip && currentDrawer ? (
-          <motion.article
-            key={cardKey}
-            id="kings-peek-card"
-            className={
-              peekingSlip.role === "king"
-                ? "card card-prompt peek-reveal-card is-king"
-                : "card card-prompt peek-reveal-card is-number"
-            }
-            {...enterMotion}
-          >
+          isMaskedFromPeek ? (
+            <motion.article
+              key={`${cardKey}-masked`}
+              id="kings-peek-masked-card"
+              className="card card-prompt card-kings-draw"
+              {...enterMotion}
+            >
+              <p className="prompt-meta">
+                Private Draw ({drawnCount}/{players.length})
+              </p>
+              <h2 className="question-text-static">
+                {currentDrawer.name} is peeking at their secret slip...
+              </h2>
+              <p className="status-copy">
+                Only {currentDrawer.name}'s screen can see their role right now. Once they confirm,
+                the next player draws automatically!
+              </p>
+            </motion.article>
+          ) : (
+            <motion.article
+              key={cardKey}
+              id="kings-peek-card"
+              className={
+                peekingSlip.role === "king"
+                  ? "card card-prompt peek-reveal-card is-king"
+                  : "card card-prompt peek-reveal-card is-number"
+              }
+              {...enterMotion}
+            >
             <p className="prompt-meta">
               Private role for {currentDrawer.name} ({drawnCount}/{players.length})
             </p>
@@ -274,13 +334,18 @@ export function KingsGameStage({
                 onClick={onConfirmPeek}
               >
                 <span className="btn-label">
-                  {nextDrawer
-                    ? `Hide & pass to ${nextDrawer.name}`
-                    : "Hide & reveal who is King"}
+                  {onlineMode
+                    ? nextDrawer
+                      ? `Confirm & ready ${nextDrawer.name}`
+                      : "Confirm & reveal who is King"
+                    : nextDrawer
+                      ? `Hide & pass to ${nextDrawer.name}`
+                      : "Hide & reveal who is King"}
                 </span>
               </button>
             </div>
           </motion.article>
+          )
         ) : kingsState.phase === "draw" && currentDrawer ? (
           <motion.article
             key={cardKey}

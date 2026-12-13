@@ -12,6 +12,7 @@ import type {
 import { REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { KaraokePlayer } from "./KaraokePlayer";
 import { PenaltyBadges } from "./PenaltyBadges";
+import type { LiveVoteState } from "../multiplayer/roomTypes";
 import { SingSlotMachine } from "./SingSlotMachine";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
@@ -25,6 +26,13 @@ interface SingTwistStageProps {
   activeSongPoolCount: number;
   currentPenalty: PenaltyItem | null;
   remoteMode?: boolean;
+  onlineMode?: boolean;
+  myClientId?: string;
+  onlineCount?: number;
+  liveVotes?: LiveVoteState | null;
+  canRevealVote?: boolean;
+  onCastOnlineVote?: (choice: keyof VoteCounts) => void;
+  onRevealOnlineVote?: () => void;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -52,6 +60,13 @@ export function SingTwistStage({
   activeSongPoolCount,
   currentPenalty,
   remoteMode = false,
+  onlineMode = false,
+  myClientId = "",
+  onlineCount = 0,
+  liveVotes = null,
+  canRevealVote = true,
+  onCastOnlineVote,
+  onRevealOnlineVote,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -107,6 +122,13 @@ export function SingTwistStage({
         <VoteCard
           key={cardKey}
           speakerLabel={singer?.name ?? "That performance"}
+          onlineMode={onlineMode}
+          liveVotes={liveVotes}
+          myClientId={myClientId}
+          onlineCount={onlineCount}
+          canReveal={canRevealVote}
+          onCastOnlineVote={onCastOnlineVote}
+          onRevealOnlineVote={onRevealOnlineVote}
           onCompleteVote={onCompleteVote}
           onSkipVote={onSkipVote}
         />

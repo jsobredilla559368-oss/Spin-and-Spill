@@ -11,6 +11,7 @@ import {
   type CarrotTimerSeconds,
   type FunModesConfig,
   type GameMode,
+  type GenderOption,
   type ImpressionPack,
   type IntensityLevel,
   type LevelSummary,
@@ -21,8 +22,14 @@ import {
   type SingVibe,
   type WheelSlice
 } from "../engine/gameEngine";
+import type {
+  RoomConnectionStatus,
+  RoomPresenceMember,
+  RoomTransportKind
+} from "../multiplayer/roomTypes";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { FunModesCard } from "./FunModesCard";
+import { RoomLobbyCard } from "./RoomLobbyCard";
 import { SLICE_STYLE_MAP, SpinWheel } from "./SpinWheel";
 
 interface SetupStageProps {
@@ -44,6 +51,27 @@ interface SetupStageProps {
   activeImpressionPoolCount: number;
   canStart: boolean;
   minPlayersRequired: number;
+  isInRoom?: boolean;
+  roomCode?: string | null;
+  pendingInviteCode?: string | null;
+  roomConnectionStatus?: RoomConnectionStatus;
+  roomConnectionError?: string;
+  roomTransport?: RoomTransportKind | null;
+  isRoomHost?: boolean;
+  myClientId?: string;
+  myDisplayName?: string;
+  isSpectator?: boolean;
+  roomMembers?: readonly RoomPresenceMember[];
+  hostClientId?: string | null;
+  onCreateRoom?: (name: string, gender: GenderOption) => { ok: boolean; error: string };
+  onJoinRoom?: (
+    roomCode: string,
+    name: string,
+    gender: GenderOption,
+    asSpectator: boolean
+  ) => { ok: boolean; error: string };
+  onLeaveRoom?: () => void;
+  onToggleSpectator?: (asSpectator: boolean) => void;
   onSelectGameMode: (mode: GameMode) => void;
   onAddPlayer: (name: string, gender: string) => { ok: boolean; error: string };
   onRemovePlayer: (playerId: string) => void;
@@ -89,6 +117,22 @@ export function SetupStage({
   activeImpressionPoolCount,
   canStart,
   minPlayersRequired,
+  isInRoom = false,
+  roomCode = null,
+  pendingInviteCode = null,
+  roomConnectionStatus = "disconnected",
+  roomConnectionError = "",
+  roomTransport = null,
+  isRoomHost = true,
+  myClientId = "",
+  myDisplayName = "",
+  isSpectator = false,
+  roomMembers = [],
+  hostClientId = null,
+  onCreateRoom,
+  onJoinRoom,
+  onLeaveRoom,
+  onToggleSpectator,
   onSelectGameMode,
   onAddPlayer,
   onRemovePlayer,
@@ -201,6 +245,28 @@ export function SetupStage({
         </motion.p>
 
         <motion.div className="card card-setup" {...staggerEnter(0.14)}>
+          {onCreateRoom && onJoinRoom && onLeaveRoom && onToggleSpectator ? (
+            <RoomLobbyCard
+              isInRoom={isInRoom}
+              roomCode={roomCode}
+              pendingInviteCode={pendingInviteCode}
+              connectionStatus={roomConnectionStatus}
+              connectionError={roomConnectionError}
+              transport={roomTransport}
+              isHost={isRoomHost}
+              myClientId={myClientId}
+              myName={myDisplayName}
+              isSpectator={isSpectator}
+              members={roomMembers}
+              hostClientId={hostClientId}
+              onCreateRoom={onCreateRoom}
+              onJoinRoom={onJoinRoom}
+              onLeaveRoom={onLeaveRoom}
+              onToggleSpectator={onToggleSpectator}
+            />
+          ) : null}
+
+          <div className={isInRoom && !isRoomHost ? "setup-guest-readonly" : undefined}>
           <div className="levels-block">
             <h2 className="section-heading">Game mode</h2>
             <p className="section-hint">
@@ -666,11 +732,13 @@ export function SetupStage({
               type="button"
               id="btn-start-game"
               className="btn btn-primary btn-block"
-              disabled={!canStart}
+              disabled={!canStart || (isInRoom && !isRoomHost)}
               onClick={onStartGame}
             >
               <span className="btn-label">
-                {canStart
+                {isInRoom && !isRoomHost
+                  ? "Waiting for Host to start the game..."
+                  : canStart
                   ? isKings
                     ? `Start King's Game with ${players.length} players`
                     : isCarrot
@@ -687,6 +755,7 @@ export function SetupStage({
                     : "Start game (need 2+ players)"}
               </span>
             </button>
+          </div>
           </div>
         </motion.div>
       </div>

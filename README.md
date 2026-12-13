@@ -23,7 +23,16 @@ npm run build
 npm run preview
 ```
 
-Because browsers block `fetch()` requests over `file://`, always serve the app (or `dist/`) over HTTP using `npm run dev`, `npm run preview`, `npx serve dist`, or `python -m http.server --directory dist 8000`. Everything runs locally with no backend required.
+Because browsers block `fetch()` requests over `file://`, always serve the app (or `dist/`) over HTTP using `npm run dev`, `npm run preview`, `npx serve dist`, or `python -m http.server --directory dist 8000`. Local table play works completely offline, and Live Online Rooms sync over Supabase Realtime when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are configured (see `.env.example`).
+
+## Live Online Multiplayer Rooms
+
+Play on one shared screen (**Local table**) or open a **Skribbl.io-style Live Room** from Setup where friends join on their own phones or laptops via a 6-character code or `?room=XXXXXX` invite link:
+
+- **Live synchronized action across all 6 modes:** Every player watches the wheel spin, settle, flip Casino Wild / Jackpot / Doom cards, roll Sing with a Twist reels, snap Movie Clapperboards, and open Carrot boxes in real time.
+- **Private per-device secret views:** In **King's Game**, each player sees only their own secret number (`#1..#(N-1)` or `KING`) on their own screen while everyone else sees a locked mask. In **Carrot in a Box**, only the Bluffer sees inside Box A during the private peek while the Swapper and crowd see a sealed suspense card.
+- **Turn-aware controls + Host override:** The active player taps their own turn buttons directly, everyone casts their own live Group Vote (`Loved it`, `Interesting`, `Want more`) before tally reveal, and the Host can toggle **Host override** anytime if someone steps away.
+- **Live Activity Feed, Room Chat, Reactions & Automatic Host Failover:** Docked live ticker and room chat (responsive slide-up sheet on mobile), 1-tap floating reaction bursts (`CLAP`, `LOL`, `SHOCK`, `FIRE`, `SUS`), live online presence dots, Spectator late-joining, and automatic Host failover preserving round progress and carried-over Golden Shields & Power Deflects.
 
 ## Fun modes
 

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { cycleSoundLevel, type SoundLevel } from "../audio/soundEngine";
 import type { PlaySetting } from "../engine/gameEngine";
+import { buildRoomInviteUrl } from "../multiplayer/permissions";
 
 interface TopBarProps {
   screen: "error" | "setup" | "play";
@@ -9,6 +11,10 @@ interface TopBarProps {
   playSetting: PlaySetting;
   soundLevel: SoundLevel;
   theme: "light" | "dark";
+  onlineRoomCode?: string | null;
+  onlineCount?: number;
+  isRoomHost?: boolean;
+  onLeaveRoom?: () => void;
   onSwitchScreen: () => void;
   onOpenGuide: () => void;
   onTogglePenalties: () => void;
@@ -31,6 +37,10 @@ export function TopBar({
   playSetting,
   soundLevel,
   theme,
+  onlineRoomCode = null,
+  onlineCount = 0,
+  isRoomHost = true,
+  onLeaveRoom,
   onSwitchScreen,
   onOpenGuide,
   onTogglePenalties,
@@ -38,9 +48,24 @@ export function TopBar({
   onCycleSound,
   onToggleTheme
 }: TopBarProps) {
-  const showModeButton = screen === "play" || (screen === "setup" && canStart);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const inOnlineRoom = Boolean(onlineRoomCode);
+  const showModeButton =
+    (!inOnlineRoom || isRoomHost) && (screen === "play" || (screen === "setup" && canStart));
   const showGuideButton = screen === "setup" || screen === "play";
   const nextSoundLevel = cycleSoundLevel(soundLevel);
+
+  const handleCopyRoomLink = async () => {
+    if (!onlineRoomCode || typeof window === "undefined") return;
+    try {
+      const url = buildRoomInviteUrl(onlineRoomCode, window.location.origin, window.location.pathname);
+      await navigator.clipboard.writeText(url);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      setCopiedCode(false);
+    }
+  };
 
   return (
     <header className="site-header">
@@ -67,6 +92,33 @@ export function TopBar({
         </div>
 
         <nav className="header-controls" aria-label="Game controls">
+          {inOnlineRoom && onlineRoomCode ? (
+            <>
+              <button
+                type="button"
+                id="btn-topbar-room-copy"
+                className="control-pill is-room-live"
+                title="Copy live room invite link"
+                onClick={() => void handleCopyRoomLink()}
+              >
+                <span className="online-dot" aria-hidden="true" />
+                <span className="btn-label">
+                  {copiedCode ? "Link copied!" : `Room ${onlineRoomCode} · ${onlineCount}`}
+                </span>
+              </button>
+              {onLeaveRoom ? (
+                <button
+                  type="button"
+                  id="btn-topbar-leave-room"
+                  className="control-pill"
+                  onClick={onLeaveRoom}
+                >
+                  <span className="btn-label">Leave</span>
+                </button>
+              ) : null}
+            </>
+          ) : null}
+
           {showModeButton ? (
             <button
               type="button"

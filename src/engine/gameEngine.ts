@@ -536,6 +536,53 @@ export interface SavedPreferences {
   selectedImpressionPack?: ImpressionPack;
 }
 
+export interface EngineFullState {
+  gameMode: GameMode;
+  players: Player[];
+  nextPlayerSeq: number;
+  selectedLevel: IntensityLevel;
+  penaltiesEnabled: boolean;
+  penaltySpice: PenaltySpice;
+  playSetting: PlaySetting;
+  funModes: FunModesConfig;
+  roundNumber: number;
+  wheelRotation: number;
+  innerWheelRotation: number;
+  activePlayerId: string | null;
+  activeAskerId: string | null;
+  truthOrDareChoice: TruthOrDareChoice | null;
+  activeWildcard: WildcardKind | null;
+  wildcardState: WildcardTurnState | null;
+  wildcardSeq: number;
+  activeCurse: WildcardCardItem | null;
+  wildcardNote: string | null;
+  activeTurnWasDoom: boolean;
+  doubleRemaining: number;
+  questionTotal: number;
+  penaltiesRemaining: number;
+  penaltyTotal: number;
+  pendingPassFromId: string | null;
+  currentQuestion: QuestionItem | null;
+  currentChallenge: ChallengeItem | null;
+  currentPenalty: PenaltyItem | null;
+  awaitingVote: boolean;
+  turnStats: RoundStats;
+  kingsState: KingsGameState | null;
+  kingDealAssignments: Array<[string, { role: "king" | "number"; secretNumber: number | null }]>;
+  kingDecreeSeq: number;
+  carrotState: CarrotBoxState | null;
+  carrotTimerSeconds: CarrotTimerSeconds;
+  carrotDuelSeq: number;
+  singState: SingTwistState | null;
+  selectedSingVibe: SingVibe;
+  customSongs: SingSongItem[];
+  customSongSeq: number;
+  singPerformanceSeq: number;
+  impressionState: ImpressionState | null;
+  selectedImpressionPack: ImpressionPack;
+  impressionSceneSeq: number;
+}
+
 const SLICE_KEYS: readonly SliceColorKey[] = ["coral", "gold", "cobalt", "emerald", "berry", "teal"];
 const PLAYER_TONAL_KEYS: readonly SliceColorKey[] = ["coral", "cobalt", "emerald", "berry", "teal"];
 
@@ -4048,6 +4095,221 @@ export function createGameEngine(options: {
     }
   }
 
+  function exportFullState(): EngineFullState {
+    return {
+      gameMode,
+      players: players.map(p => ({ ...p, stats: { ...p.stats } })),
+      nextPlayerSeq,
+      selectedLevel,
+      penaltiesEnabled,
+      penaltySpice,
+      playSetting,
+      funModes: { ...funModes },
+      roundNumber,
+      wheelRotation,
+      innerWheelRotation,
+      activePlayerId,
+      activeAskerId,
+      truthOrDareChoice,
+      activeWildcard,
+      wildcardState: wildcardState
+        ? { ...wildcardState, card: { ...wildcardState.card } }
+        : null,
+      wildcardSeq,
+      activeCurse: activeCurse ? { ...activeCurse } : null,
+      wildcardNote,
+      activeTurnWasDoom,
+      doubleRemaining,
+      questionTotal,
+      penaltiesRemaining,
+      penaltyTotal,
+      pendingPassFromId,
+      currentQuestion: currentQuestion ? { ...currentQuestion } : null,
+      currentChallenge: currentChallenge ? { ...currentChallenge } : null,
+      currentPenalty: currentPenalty ? { ...currentPenalty } : null,
+      awaitingVote,
+      turnStats: { ...turnStats },
+      kingsState: kingsState
+        ? {
+            ...kingsState,
+            slips: kingsState.slips.map(s => ({ ...s })),
+            calledNumbers: [...kingsState.calledNumbers],
+            currentDareSpark: kingsState.currentDareSpark ? { ...kingsState.currentDareSpark } : null
+          }
+        : null,
+      kingDealAssignments: [...kingDealAssignments.entries()].map(([k, v]) => [k, { ...v }]),
+      kingDecreeSeq,
+      carrotState: carrotState
+        ? {
+            ...carrotState,
+            openedBoxes: { ...carrotState.openedBoxes },
+            currentBluffSpark: carrotState.currentBluffSpark
+              ? { ...carrotState.currentBluffSpark }
+              : null
+          }
+        : null,
+      carrotTimerSeconds,
+      carrotDuelSeq,
+      singState: singState
+        ? {
+            ...singState,
+            currentSong: singState.currentSong ? { ...singState.currentSong } : null,
+            currentTwist: singState.currentTwist ? { ...singState.currentTwist } : null
+          }
+        : null,
+      selectedSingVibe,
+      customSongs: customSongs.map(s => ({ ...s })),
+      customSongSeq,
+      singPerformanceSeq,
+      impressionState: impressionState
+        ? {
+            ...impressionState,
+            currentCard: impressionState.currentCard ? { ...impressionState.currentCard } : null,
+            currentDirectorTwist: impressionState.currentDirectorTwist
+              ? { ...impressionState.currentDirectorTwist }
+              : null
+          }
+        : null,
+      selectedImpressionPack,
+      impressionSceneSeq
+    };
+  }
+
+  function hydrateFullState(state: EngineFullState): void {
+    if (!state || typeof state !== "object") return;
+    gameMode = (GAME_MODES as readonly string[]).includes(state.gameMode)
+      ? state.gameMode
+      : "question-deck";
+    players = Array.isArray(state.players)
+      ? state.players.map(p => ({
+          ...p,
+          shields: typeof p.shields === "number" ? Math.max(0, Math.floor(p.shields)) : 0,
+          deflects: typeof p.deflects === "number" ? Math.max(0, Math.floor(p.deflects)) : 0,
+          stats: { ...emptyPlayerStats(), ...(p.stats ?? {}) }
+        }))
+      : [];
+    nextPlayerSeq =
+      typeof state.nextPlayerSeq === "number" && state.nextPlayerSeq > players.length
+        ? state.nextPlayerSeq
+        : players.length + 1;
+    selectedLevel = (LEVELS as readonly string[]).includes(state.selectedLevel)
+      ? state.selectedLevel
+      : LEVELS[0];
+    penaltiesEnabled = Boolean(state.penaltiesEnabled);
+    penaltySpice = (PENALTY_SPICES as readonly string[]).includes(state.penaltySpice)
+      ? state.penaltySpice
+      : "all";
+    playSetting = (PLAY_SETTINGS as readonly string[]).includes(state.playSetting)
+      ? state.playSetting
+      : "in-person";
+    funModes = { ...DEFAULT_FUN_MODES, ...(state.funModes ?? {}) };
+    roundNumber = typeof state.roundNumber === "number" && state.roundNumber >= 1 ? state.roundNumber : 1;
+    wheelRotation = typeof state.wheelRotation === "number" ? state.wheelRotation : 0;
+    innerWheelRotation = typeof state.innerWheelRotation === "number" ? state.innerWheelRotation : 0;
+    activePlayerId = state.activePlayerId ?? null;
+    activeAskerId = state.activeAskerId ?? null;
+    truthOrDareChoice = state.truthOrDareChoice ?? null;
+    activeWildcard = state.activeWildcard ?? null;
+    wildcardState = state.wildcardState
+      ? { ...state.wildcardState, card: { ...state.wildcardState.card } }
+      : null;
+    wildcardSeq = typeof state.wildcardSeq === "number" ? state.wildcardSeq : 0;
+    activeCurse = state.activeCurse ? { ...state.activeCurse } : null;
+    wildcardNote = state.wildcardNote ?? null;
+    activeTurnWasDoom = Boolean(state.activeTurnWasDoom);
+    doubleRemaining = typeof state.doubleRemaining === "number" ? state.doubleRemaining : 0;
+    questionTotal = typeof state.questionTotal === "number" ? state.questionTotal : 1;
+    penaltiesRemaining = typeof state.penaltiesRemaining === "number" ? state.penaltiesRemaining : 0;
+    penaltyTotal = typeof state.penaltyTotal === "number" ? state.penaltyTotal : 1;
+    pendingPassFromId = state.pendingPassFromId ?? null;
+    currentQuestion = state.currentQuestion ? { ...state.currentQuestion } : null;
+    currentChallenge = state.currentChallenge ? { ...state.currentChallenge } : null;
+    currentPenalty = state.currentPenalty ? { ...state.currentPenalty } : null;
+    awaitingVote = Boolean(state.awaitingVote);
+    turnStats = Object.assign(
+      {
+        answered: 0,
+        skipped: 0,
+        penaltiesTaken: 0,
+        challengesCompleted: 0,
+        truthsCompleted: 0,
+        daresCompleted: 0,
+        decreesCompleted: 0,
+        carrotDuels: 0,
+        carrotSwaps: 0,
+        successfulBluffs: 0,
+        songsCompleted: 0,
+        songRerollsUsed: 0,
+        impressionsCompleted: 0,
+        impressionRecastsUsed: 0,
+        wildcardsDrawn: 0,
+        doomsTriggered: 0,
+        jackpotsTriggered: 0
+      },
+      state.turnStats ?? {}
+    );
+    kingsState = state.kingsState
+      ? {
+          ...state.kingsState,
+          slips: state.kingsState.slips.map(s => ({ ...s })),
+          calledNumbers: [...state.kingsState.calledNumbers],
+          currentDareSpark: state.kingsState.currentDareSpark
+            ? { ...state.kingsState.currentDareSpark }
+            : null
+        }
+      : null;
+    kingDealAssignments = new Map(
+      Array.isArray(state.kingDealAssignments)
+        ? state.kingDealAssignments.map(([k, v]) => [k, { ...v }])
+        : []
+    );
+    kingDecreeSeq = typeof state.kingDecreeSeq === "number" ? state.kingDecreeSeq : 0;
+    carrotState = state.carrotState
+      ? {
+          ...state.carrotState,
+          openedBoxes: { ...state.carrotState.openedBoxes },
+          currentBluffSpark: state.carrotState.currentBluffSpark
+            ? { ...state.carrotState.currentBluffSpark }
+            : null
+        }
+      : null;
+    carrotTimerSeconds =
+      state.carrotTimerSeconds === 15 || state.carrotTimerSeconds === 30 || state.carrotTimerSeconds === 60
+        ? state.carrotTimerSeconds
+        : 30;
+    carrotDuelSeq = typeof state.carrotDuelSeq === "number" ? state.carrotDuelSeq : 0;
+    singState = state.singState
+      ? {
+          ...state.singState,
+          currentSong: state.singState.currentSong ? { ...state.singState.currentSong } : null,
+          currentTwist: state.singState.currentTwist ? { ...state.singState.currentTwist } : null
+        }
+      : null;
+    selectedSingVibe = (SING_VIBES as readonly string[]).includes(state.selectedSingVibe)
+      ? state.selectedSingVibe
+      : "All Vibes";
+    customSongs = Array.isArray(state.customSongs) ? state.customSongs.map(s => ({ ...s })) : [];
+    customSongSeq = typeof state.customSongSeq === "number" ? state.customSongSeq : customSongs.length + 1;
+    singPerformanceSeq = typeof state.singPerformanceSeq === "number" ? state.singPerformanceSeq : 0;
+    singSongDeck = shuffleArray(getActiveSongPool(), randomInt);
+    impressionState = state.impressionState
+      ? {
+          ...state.impressionState,
+          currentCard: state.impressionState.currentCard ? { ...state.impressionState.currentCard } : null,
+          currentDirectorTwist: state.impressionState.currentDirectorTwist
+            ? { ...state.impressionState.currentDirectorTwist }
+            : null
+        }
+      : null;
+    selectedImpressionPack = (IMPRESSION_PACKS as readonly string[]).includes(
+      state.selectedImpressionPack
+    )
+      ? state.selectedImpressionPack
+      : "All Casts";
+    impressionSceneSeq = typeof state.impressionSceneSeq === "number" ? state.impressionSceneSeq : 0;
+    impressionDeck = shuffleArray(getActiveImpressionPool(), randomInt);
+  }
+
   return {
     addPlayer,
     removePlayer,
@@ -4108,6 +4370,8 @@ export function createGameEngine(options: {
     completeTurn,
     startNextRound,
     getSnapshot,
+    exportFullState,
+    hydrateFullState,
     exportPrefs,
     hydratePrefs
   };

@@ -27,11 +27,18 @@ import type {
   WildcardKind,
   WildcardTurnState
 } from "../engine/gameEngine";
+import type {
+  LiveFeedEntry,
+  LiveVoteState,
+  ReactionCode,
+  RoomPresenceMember
+} from "../multiplayer/roomTypes";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { CardDeck } from "./CardDeck";
 import { CarrotBoxStage } from "./CarrotBoxStage";
 import { ImpressionalistStage } from "./ImpressionalistStage";
 import { KingsGameStage } from "./KingsGameStage";
+import { LiveRoomPanel } from "./LiveRoomPanel";
 import { RoundRail } from "./RoundRail";
 import { SingTwistStage } from "./SingTwistStage";
 import { SpinWheel } from "./SpinWheel";
@@ -85,6 +92,27 @@ interface PlayStageProps {
   playSetting: PlaySetting;
   reshuffleMessage: string;
   liveAnnouncement: string;
+  onlineRoomCode?: string | null;
+  roomMembers?: readonly RoomPresenceMember[];
+  onlinePlayerIds?: ReadonlySet<string> | null;
+  myClientId?: string;
+  myPlayerId?: string | null;
+  hostPlayerId?: string | null;
+  isRoomHost?: boolean;
+  isSpectator?: boolean;
+  hostOverrideActive?: boolean;
+  canSpinOnline?: boolean;
+  canActOnCard?: boolean;
+  canRevealVote?: boolean;
+  turnStatusLabel?: string;
+  liveVotes?: LiveVoteState | null;
+  liveFeed?: readonly LiveFeedEntry[];
+  onToggleHostOverride?: () => void;
+  onJoinAsLatePlayer?: () => void;
+  onSendChat?: (text: string) => void;
+  onSendReaction?: (code: ReactionCode) => void;
+  onCastOnlineVote?: (choice: keyof VoteCounts) => void;
+  onRevealOnlineVote?: () => void;
   onSelectGameMode: (mode: GameMode) => void;
   onSpinClick: () => void;
   onSpinComplete: () => void;
@@ -191,6 +219,27 @@ export function PlayStage({
   playSetting,
   reshuffleMessage,
   liveAnnouncement,
+  onlineRoomCode = null,
+  roomMembers = [],
+  onlinePlayerIds = null,
+  myClientId = "",
+  myPlayerId = null,
+  hostPlayerId = null,
+  isRoomHost = true,
+  isSpectator = false,
+  hostOverrideActive = false,
+  canSpinOnline = true,
+  canActOnCard = true,
+  canRevealVote = true,
+  turnStatusLabel = "",
+  liveVotes = null,
+  liveFeed = [],
+  onToggleHostOverride,
+  onJoinAsLatePlayer,
+  onSendChat,
+  onSendReaction,
+  onCastOnlineVote,
+  onRevealOnlineVote,
   onSelectGameMode,
   onSpinClick,
   onSpinComplete,
@@ -338,10 +387,15 @@ export function PlayStage({
           transition: { ...SPRING_SNAPPY, delay: delaySec }
         };
 
+  const isOnlineRoom = Boolean(onlineRoomCode);
+  const effectiveCanSpin = canSpinNow && (!isOnlineRoom || canSpinOnline);
+  const canSwitchModeOrLevel = !isSpinning && (!isOnlineRoom || isRoomHost);
+  const lastFeedText = liveFeed.length > 0 ? liveFeed[liveFeed.length - 1]?.text ?? "" : "";
+
   return (
     <motion.section
       id="view-play"
-      className="play-stage"
+      className={isOnlineRoom ? "play-stage is-online-room" : "play-stage"}
       aria-labelledby="play-heading"
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
       transition={
@@ -394,6 +448,45 @@ export function PlayStage({
         />
       </motion.div>
 
+      {isOnlineRoom && onlineRoomCode ? (
+        <div id="live-turn-banner" className="live-turn-banner" role="status" aria-live="polite">
+          <div className="live-turn-banner-main">
+            <span className={canActOnCard ? "turn-control-pill is-yours" : "turn-control-pill"}>
+              <span className="online-dot" aria-hidden="true" />
+              {turnStatusLabel || (canActOnCard ? "Your controls active" : "Live synced view")}
+            </span>
+            {lastFeedText ? <span className="live-turn-latest">{lastFeedText}</span> : null}
+          </div>
+
+          <div className="live-turn-banner-actions">
+            {isSpectator && onJoinAsLatePlayer ? (
+              <button
+                type="button"
+                id="btn-late-join-player"
+                className="control-pill"
+                onClick={onJoinAsLatePlayer}
+              >
+                <span className="btn-label">Join roster next turn</span>
+              </button>
+            ) : null}
+            {isRoomHost && onToggleHostOverride ? (
+              <button
+                type="button"
+                id="btn-host-override"
+                className="control-pill"
+                aria-pressed={hostOverrideActive}
+                onClick={onToggleHostOverride}
+              >
+                <span className="btn-label">
+                  Host override: {hostOverrideActive ? "On" : "Off"}
+                </span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <div className={isOnlineRoom ? "play-multiplayer-layout" : undefined}>
       <div className={isStageSpotlight ? "play-grid is-carrot-spotlight" : "play-grid"}>
         <motion.div
           layout={!prefersReducedMotion}
@@ -418,7 +511,7 @@ export function PlayStage({
             interactive
             mini={isStageSpotlight}
             brassPointer
-            canSpin={canSpinNow}
+            canSpin={effectiveCanSpin}
             onSpinClick={onSpinClick}
             onSpinComplete={onSpinComplete}
             onInnerSpinComplete={onInnerSpinComplete}
@@ -474,10 +567,14 @@ export function PlayStage({
                   ? "btn btn-secondary btn-block btn-spin-docked"
                   : "btn btn-primary btn-block"
               }
-              disabled={isSpinning || !canSpinNow}
+              disabled={isSpinning || !effectiveCanSpin}
               onClick={onSpinClick}
             >
-              <span className="btn-label">{spinButtonLabel}</span>
+              <span className="btn-label">
+                {isOnlineRoom && !canSpinOnline && canSpinNow
+                  ? "Waiting on active player..."
+                  : spinButtonLabel}
+              </span>
             </button>
           </div>
         </motion.div>
@@ -497,7 +594,7 @@ export function PlayStage({
                 id="btn-play-mode-deck"
                 className="control-pill"
                 aria-pressed={gameMode === "question-deck"}
-                disabled={isSpinning}
+                disabled={!canSwitchModeOrLevel}
                 onClick={() => onSelectGameMode("question-deck")}
               >
                 <span className="btn-label">Question Deck</span>
@@ -507,7 +604,7 @@ export function PlayStage({
                 id="btn-play-mode-tod"
                 className="control-pill"
                 aria-pressed={gameMode === "truth-or-dare"}
-                disabled={isSpinning}
+                disabled={!canSwitchModeOrLevel}
                 onClick={() => onSelectGameMode("truth-or-dare")}
               >
                 <span className="btn-label">Truth or Dare</span>
@@ -517,7 +614,7 @@ export function PlayStage({
                 id="btn-play-mode-kings"
                 className="control-pill"
                 aria-pressed={gameMode === "kings-game"}
-                disabled={isSpinning}
+                disabled={!canSwitchModeOrLevel}
                 onClick={() => onSelectGameMode("kings-game")}
               >
                 <span className="btn-label">King's Game</span>
@@ -527,7 +624,7 @@ export function PlayStage({
                 id="btn-play-mode-carrot"
                 className="control-pill"
                 aria-pressed={gameMode === "carrot-in-a-box"}
-                disabled={isSpinning || singState?.phase === "rolling"}
+                disabled={!canSwitchModeOrLevel || singState?.phase === "rolling"}
                 onClick={() => onSelectGameMode("carrot-in-a-box")}
               >
                 <span className="btn-label">Carrot in a Box</span>
@@ -537,7 +634,7 @@ export function PlayStage({
                 id="btn-play-mode-sing"
                 className="control-pill"
                 aria-pressed={gameMode === "sing-with-a-twist"}
-                disabled={isSpinning || singState?.phase === "rolling"}
+                disabled={!canSwitchModeOrLevel || singState?.phase === "rolling"}
                 onClick={() => onSelectGameMode("sing-with-a-twist")}
               >
                 <span className="btn-label">Sing with a Twist</span>
@@ -547,7 +644,7 @@ export function PlayStage({
                 id="btn-play-mode-impressionalist"
                 className="control-pill"
                 aria-pressed={gameMode === "the-impressionalist"}
-                disabled={isSpinning || singState?.phase === "rolling"}
+                disabled={!canSwitchModeOrLevel || singState?.phase === "rolling"}
                 onClick={() => onSelectGameMode("the-impressionalist")}
               >
                 <span className="btn-label">The Impressionalist</span>
@@ -576,6 +673,9 @@ export function PlayStage({
               kingPlayerId={isKings ? (kingsState?.kingPlayerId ?? null) : null}
               gameMode={gameMode}
               playedCount={playedCount}
+              onlinePlayerIds={onlinePlayerIds}
+              myPlayerId={myPlayerId}
+              hostPlayerId={hostPlayerId}
             />
           </motion.div>
 
@@ -590,7 +690,7 @@ export function PlayStage({
                     className="level-tab"
                     data-level={item.level}
                     aria-pressed={item.active}
-                    disabled={isSpinning}
+                    disabled={!canSwitchModeOrLevel}
                     onClick={() => onSelectLevel(item.level)}
                   >
                     <span className="level-tab-title">{item.level}</span>
@@ -607,13 +707,28 @@ export function PlayStage({
             </div>
           ) : null}
 
-          <motion.div className="play-deck-slot" {...enterSeq(0.58)}>
+          <motion.div
+            className={
+              isOnlineRoom && !canActOnCard && !awaitingVote
+                ? "play-deck-slot is-watching-turn"
+                : "play-deck-slot"
+            }
+            {...enterSeq(0.58)}
+          >
             {isKings ? (
               <KingsGameStage
                 players={players}
                 kingsState={kingsState}
                 currentPenalty={currentPenalty}
                 remoteMode={playSetting === "remote"}
+                onlineMode={isOnlineRoom}
+                myPlayerId={myPlayerId}
+                myClientId={myClientId}
+                onlineCount={roomMembers.length}
+                liveVotes={liveVotes}
+                canRevealVote={canRevealVote}
+                onCastOnlineVote={onCastOnlineVote}
+                onRevealOnlineVote={onRevealOnlineVote}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -641,6 +756,14 @@ export function PlayStage({
                 spotlight={isCarrotSpotlight}
                 currentPenalty={currentPenalty}
                 remoteMode={playSetting === "remote"}
+                onlineMode={isOnlineRoom}
+                myPlayerId={myPlayerId}
+                myClientId={myClientId}
+                onlineCount={roomMembers.length}
+                liveVotes={liveVotes}
+                canRevealVote={canRevealVote}
+                onCastOnlineVote={onCastOnlineVote}
+                onRevealOnlineVote={onRevealOnlineVote}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -671,6 +794,13 @@ export function PlayStage({
                 activeSongPoolCount={activeSongPoolCount}
                 currentPenalty={currentPenalty}
                 remoteMode={playSetting === "remote"}
+                onlineMode={isOnlineRoom}
+                myClientId={myClientId}
+                onlineCount={roomMembers.length}
+                liveVotes={liveVotes}
+                canRevealVote={canRevealVote}
+                onCastOnlineVote={onCastOnlineVote}
+                onRevealOnlineVote={onRevealOnlineVote}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -696,6 +826,13 @@ export function PlayStage({
                 activeImpressionPoolCount={activeImpressionPoolCount}
                 currentPenalty={currentPenalty}
                 remoteMode={playSetting === "remote"}
+                onlineMode={isOnlineRoom}
+                myClientId={myClientId}
+                onlineCount={roomMembers.length}
+                liveVotes={liveVotes}
+                canRevealVote={canRevealVote}
+                onCastOnlineVote={onCastOnlineVote}
+                onRevealOnlineVote={onRevealOnlineVote}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -732,6 +869,13 @@ export function PlayStage({
                 currentChallenge={currentChallenge}
                 currentPenalty={currentPenalty}
                 remoteMode={playSetting === "remote"}
+                onlineMode={isOnlineRoom}
+                myClientId={myClientId}
+                onlineCount={roomMembers.length}
+                liveVotes={liveVotes}
+                canRevealVote={canRevealVote}
+                onCastOnlineVote={onCastOnlineVote}
+                onRevealOnlineVote={onRevealOnlineVote}
                 awaitingVote={awaitingVote}
                 isSpinning={isSpinning}
                 penaltiesEnabled={penaltiesEnabled}
@@ -759,6 +903,17 @@ export function PlayStage({
             )}
           </motion.div>
         </div>
+      </div>
+
+      {isOnlineRoom && onlineRoomCode && onSendChat && onSendReaction ? (
+        <LiveRoomPanel
+          roomCode={onlineRoomCode}
+          members={roomMembers}
+          feed={liveFeed}
+          onSendChat={onSendChat}
+          onSendReaction={onSendReaction}
+        />
+      ) : null}
       </div>
     </motion.section>
   );

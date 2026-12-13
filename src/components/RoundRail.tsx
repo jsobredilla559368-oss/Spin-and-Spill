@@ -8,6 +8,9 @@ interface RoundRailProps {
   kingPlayerId?: string | null;
   gameMode?: GameMode;
   playedCount: number;
+  onlinePlayerIds?: ReadonlySet<string> | null;
+  myPlayerId?: string | null;
+  hostPlayerId?: string | null;
 }
 
 export function RoundRail({
@@ -17,7 +20,10 @@ export function RoundRail({
   activeAskerId = null,
   kingPlayerId = null,
   gameMode = "question-deck",
-  playedCount
+  playedCount,
+  onlinePlayerIds = null,
+  myPlayerId = null,
+  hostPlayerId = null
 }: RoundRailProps) {
   const isTod = gameMode === "truth-or-dare";
   const isKings = gameMode === "kings-game";
@@ -112,15 +118,30 @@ export function RoundRail({
                     ? " (done)"
                     : "";
 
+          const isOnline = onlinePlayerIds ? onlinePlayerIds.has(player.id) : false;
+          const isSelf = Boolean(myPlayerId && player.id === myPlayerId);
+          const isRoomHostSeat = Boolean(hostPlayerId && player.id === hostPlayerId);
+
           return (
             <li key={player.id} className={stepCls}>
               <span className="rail-num" aria-hidden="true">
                 {String(index + 1).padStart(2, "0")}
               </span>
+              {onlinePlayerIds ? (
+                <span
+                  className={isOnline ? "online-dot" : "online-dot is-offline"}
+                  title={isOnline ? "Online" : "Offline"}
+                  aria-hidden="true"
+                />
+              ) : null}
               <span>
                 {player.name}
                 {suffix}
               </span>
+              {isSelf ? <span className="rail-you-pill">You</span> : null}
+              {isRoomHostSeat && onlinePlayerIds ? (
+                <span className="rail-host-pill">Host</span>
+              ) : null}
               {gameMode === "question-deck" && player.shields > 0 ? (
                 <span className="rail-shield-pill" title={`${player.name} holds ${player.shields} Golden Shield (carries across rounds)`}>
                   Shield x{player.shields}

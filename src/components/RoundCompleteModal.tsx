@@ -8,6 +8,8 @@ interface RoundCompleteModalProps {
   summary: TurnCompletionResult | null;
   gameMode: GameMode;
   players?: readonly Player[];
+  isInRoom?: boolean;
+  isRoomHost?: boolean;
   onStartNextRound: () => void;
   onEditPlayers: () => void;
   onClose: () => void;
@@ -17,6 +19,8 @@ export function RoundCompleteModal({
   summary,
   gameMode,
   players = [],
+  isInRoom = false,
+  isRoomHost = true,
   onStartNextRound,
   onEditPlayers,
   onClose
@@ -178,25 +182,40 @@ export function RoundCompleteModal({
               </div>
             ) : null}
 
-            <div className="dialog-actions">
-              <button
-                ref={nextBtnRef}
-                type="button"
-                id="btn-next-round"
-                className="btn btn-primary"
-                onClick={onStartNextRound}
-              >
-                <span className="btn-label">Start next round</span>
-              </button>
-              <button
-                type="button"
-                id="btn-round-edit-players"
-                className="btn btn-secondary"
-                onClick={onEditPlayers}
-              >
-                <span className="btn-label">Edit players</span>
-              </button>
-            </div>
+            {isInRoom && !isRoomHost ? (
+              <div className="dialog-actions">
+                <p className="setup-guest-wait">Waiting for the Host to start the next round...</p>
+                <button
+                  ref={nextBtnRef}
+                  type="button"
+                  id="btn-round-dismiss"
+                  className="btn btn-secondary"
+                  onClick={onClose}
+                >
+                  <span className="btn-label">Close summary</span>
+                </button>
+              </div>
+            ) : (
+              <div className="dialog-actions">
+                <button
+                  ref={nextBtnRef}
+                  type="button"
+                  id="btn-next-round"
+                  className="btn btn-primary"
+                  onClick={onStartNextRound}
+                >
+                  <span className="btn-label">Start next round</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-round-edit-players"
+                  className="btn btn-secondary"
+                  onClick={onEditPlayers}
+                >
+                  <span className="btn-label">Edit players</span>
+                </button>
+              </div>
+            )}
           </motion.div>
         </motion.div>
       ) : null}

@@ -11,6 +11,7 @@ import type {
 } from "../engine/gameEngine";
 import { soundEngine } from "../audio/soundEngine";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
+import type { LiveVoteState } from "../multiplayer/roomTypes";
 import { CarrotBox3D } from "./CarrotBox3D";
 import { PenaltyBadges } from "./PenaltyBadges";
 import { VoteCard } from "./VoteCard";
@@ -22,6 +23,14 @@ interface CarrotBoxStageProps {
   spotlight?: boolean;
   currentPenalty: PenaltyItem | null;
   remoteMode?: boolean;
+  onlineMode?: boolean;
+  myPlayerId?: string | null;
+  myClientId?: string;
+  onlineCount?: number;
+  liveVotes?: LiveVoteState | null;
+  canRevealVote?: boolean;
+  onCastOnlineVote?: (choice: keyof VoteCounts) => void;
+  onRevealOnlineVote?: () => void;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -191,6 +200,14 @@ export function CarrotBoxStage({
   spotlight = false,
   currentPenalty,
   remoteMode = false,
+  onlineMode = false,
+  myPlayerId = null,
+  myClientId = "",
+  onlineCount = 0,
+  liveVotes = null,
+  canRevealVote = true,
+  onCastOnlineVote,
+  onRevealOnlineVote,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -268,6 +285,13 @@ export function CarrotBoxStage({
         <VoteCard
           key={cardKey}
           speakerLabel={winner?.name ?? bluffer?.name ?? "That bluff"}
+          onlineMode={onlineMode}
+          liveVotes={liveVotes}
+          myClientId={myClientId}
+          onlineCount={onlineCount}
+          canReveal={canRevealVote}
+          onCastOnlineVote={onCastOnlineVote}
+          onRevealOnlineVote={onRevealOnlineVote}
           onCompleteVote={onCompleteVote}
           onSkipVote={onSkipVote}
         />
@@ -379,6 +403,58 @@ export function CarrotBoxStage({
 
     if (phase === "peek-guard" || phase === "peek-open") {
       const isPeekOpen = phase === "peek-open";
+      const isPrivateViewer = !onlineMode || myPlayerId === bluffer.id;
+      if (!isPrivateViewer) {
+        return (
+          <motion.article
+            key={`${cardKey}-masked`}
+            id="carrot-peek-masked-card"
+            className="card card-prompt card-carrot-emerald"
+            aria-live="polite"
+            {...cardMotion}
+          >
+            <div className="prompt-header">
+              <span className="prompt-meta">
+                Duel {carrotState.duelNumber} / Private Bluffer Peek
+              </span>
+            </div>
+
+            <div className="carrot-matchup-row">
+              <span className="role-pill is-bluffer">Bluffer: {bluffer.name}</span>
+              <span className="matchup-vs" aria-hidden="true">
+                vs
+              </span>
+              <span className="role-pill is-swapper">Swapper: {swapper.name}</span>
+            </div>
+
+            <div className="carrot-peek-stage is-guard">
+              <div className="carrot-peek-copy">
+                <h2 className="carrot-peek-title">
+                  {isPeekOpen
+                    ? `${bluffer.name} is staring inside Box A right now!`
+                    : `Waiting for ${bluffer.name} to peek inside Box A...`}
+                </h2>
+                <p className="status-copy">
+                  Only {bluffer.name}'s screen can see whether Box A holds the carrot or is empty.
+                  Watch their reaction! The {carrotTimerSeconds}s Bluff Clock starts as soon as they
+                  snap the lid shut.
+                </p>
+              </div>
+              <div className="carrot-peek-pedestal" aria-hidden="true">
+                <CarrotBox3D
+                  boxLabel="Box A"
+                  tone="cobalt"
+                  size="hero"
+                  isOpen={false}
+                  interactive={false}
+                  contents="hidden"
+                />
+              </div>
+            </div>
+          </motion.article>
+        );
+      }
+
       return (
         <motion.article
           key={cardKey}
@@ -400,6 +476,12 @@ export function CarrotBoxStage({
                 : `Duel ${carrotState.duelNumber} / Step 1: Private 3D box peek`}
             </span>
           </div>
+
+          {onlineMode ? (
+            <div className="private-secret-banner" role="status">
+              Private to your screen: only you can peek inside Box A
+            </div>
+          ) : null}
 
           <div className="carrot-matchup-row">
             <span className="role-pill is-bluffer">Bluffer: {bluffer.name}</span>

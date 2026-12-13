@@ -20,6 +20,7 @@ import {
   SPRING_SNAPPY,
   splitIntoLines
 } from "../motion/presets";
+import type { LiveVoteState } from "../multiplayer/roomTypes";
 import { PenaltyBadges } from "./PenaltyBadges";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
@@ -45,6 +46,13 @@ interface CardDeckProps {
   currentChallenge: ChallengeItem | null;
   currentPenalty: PenaltyItem | null;
   remoteMode?: boolean;
+  onlineMode?: boolean;
+  myClientId?: string;
+  onlineCount?: number;
+  liveVotes?: LiveVoteState | null;
+  canRevealVote?: boolean;
+  onCastOnlineVote?: (choice: keyof VoteCounts) => void;
+  onRevealOnlineVote?: () => void;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -90,6 +98,13 @@ export function CardDeck({
   currentChallenge,
   currentPenalty,
   remoteMode = false,
+  onlineMode = false,
+  myClientId = "",
+  onlineCount = 0,
+  liveVotes = null,
+  canRevealVote = true,
+  onCastOnlineVote,
+  onRevealOnlineVote,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -260,6 +275,13 @@ export function CardDeck({
           <VoteCard
             key={cardKey}
             speakerLabel={activePlayer ? activePlayer.name : "The whole table"}
+            onlineMode={onlineMode}
+            liveVotes={liveVotes}
+            myClientId={myClientId}
+            onlineCount={onlineCount}
+            canReveal={canRevealVote}
+            onCastOnlineVote={onCastOnlineVote}
+            onRevealOnlineVote={onRevealOnlineVote}
             onCompleteVote={onCompleteVote}
             onSkipVote={onSkipVote}
           />

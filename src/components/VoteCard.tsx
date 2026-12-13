@@ -1,27 +1,56 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { VoteCounts } from "../engine/gameEngine";
+import { aggregateLiveVotes } from "../multiplayer/permissions";
+import type { LiveVoteState } from "../multiplayer/roomTypes";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 
 interface VoteCardProps {
   speakerLabel: string;
+  onlineMode?: boolean;
+  liveVotes?: LiveVoteState | null;
+  myClientId?: string;
+  onlineCount?: number;
+  canReveal?: boolean;
+  onCastOnlineVote?: (choice: keyof VoteCounts) => void;
+  onRevealOnlineVote?: () => void;
   onCompleteVote: (votes: VoteCounts) => void;
   onSkipVote: () => void;
 }
 
-export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardProps) {
+export function VoteCard({
+  speakerLabel,
+  onlineMode = false,
+  liveVotes = null,
+  myClientId = "",
+  onlineCount = 0,
+  canReveal = true,
+  onCastOnlineVote,
+  onRevealOnlineVote,
+  onCompleteVote,
+  onSkipVote
+}: VoteCardProps) {
   const prefersReducedMotion = useReducedMotion();
-  const [votes, setVotes] = useState<VoteCounts>({
+  const [localVotes, setLocalVotes] = useState<VoteCounts>({
     loved: 0,
     interesting: 0,
     wantMore: 0
   });
-  const [revealed, setRevealed] = useState(false);
+  const [localRevealed, setLocalRevealed] = useState(false);
+
+  const isOnline = Boolean(onlineMode && liveVotes);
+  const votes = isOnline && liveVotes ? aggregateLiveVotes(liveVotes) : localVotes;
+  const revealed = isOnline && liveVotes ? liveVotes.revealed : localRevealed;
+  const myChoice = isOnline && liveVotes && myClientId ? liveVotes.votesByClient[myClientId] ?? null : null;
 
   const totalVotes = votes.loved + votes.interesting + votes.wantMore;
 
   const bump = (field: keyof VoteCounts) => {
-    setVotes(prev => ({ ...prev, [field]: prev[field] + 1 }));
+    if (isOnline) {
+      onCastOnlineVote?.(field);
+      return;
+    }
+    setLocalVotes(prev => ({ ...prev, [field]: prev[field] + 1 }));
   };
 
   return (
@@ -33,17 +62,22 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
       exit={{ opacity: 0 }}
       transition={prefersReducedMotion ? REDUCED_OPACITY_TRANSITION : SPRING_SNAPPY}
     >
-      <p className="prompt-meta">Group vote / {speakerLabel}</p>
+      <p className="prompt-meta">
+        {isOnline ? "Live Group Vote" : "Group vote"} / {speakerLabel}
+      </p>
       <h2 className="question-text-static">How did that land?</h2>
       <p className="turn-line">
-        Anyone at the table can tap a reaction before moving to the next spin.
+        {isOnline
+          ? `Tap your vote on your device (${totalVotes} of ${Math.max(1, onlineCount)} online voted).`
+          : "Anyone at the table can tap a reaction before moving to the next spin."}
       </p>
 
       <div className="vote-grid">
         <button
           type="button"
           id="btn-vote-loved"
-          className="btn btn-berry vote-btn"
+          className={myChoice === "loved" ? "btn btn-berry vote-btn is-my-vote" : "btn btn-berry vote-btn"}
+          aria-pressed={isOnline ? myChoice === "loved" : undefined}
           disabled={revealed}
           onClick={() => bump("loved")}
         >
@@ -55,7 +89,10 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
         <button
           type="button"
           id="btn-vote-interesting"
-          className="btn btn-cobalt vote-btn"
+          className={
+            myChoice === "interesting" ? "btn btn-cobalt vote-btn is-my-vote" : "btn btn-cobalt vote-btn"
+          }
+          aria-pressed={isOnline ? myChoice === "interesting" : undefined}
           disabled={revealed}
           onClick={() => bump("interesting")}
         >
@@ -67,7 +104,10 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
         <button
           type="button"
           id="btn-vote-more"
-          className="btn btn-gold vote-btn"
+          className={
+            myChoice === "wantMore" ? "btn btn-gold vote-btn is-my-vote" : "btn btn-gold vote-btn"
+          }
+          aria-pressed={isOnline ? myChoice === "wantMore" : undefined}
           disabled={revealed}
           onClick={() => bump("wantMore")}
         >
@@ -102,27 +142,41 @@ export function VoteCard({ speakerLabel, onCompleteVote, onSkipVote }: VoteCardP
               type="button"
               id="btn-reveal-vote"
               className="btn btn-primary"
-              onClick={() => setRevealed(true)}
+              disabled={isOnline && !canReveal}
+              onClick={() => {
+                if (isOnline) {
+                  onRevealOnlineVote?.();
+                } else {
+                  setLocalRevealed(true);
+                }
+              }}
             >
-              <span className="btn-label">Reveal tally</span>
+              <span className="btn-label">
+                {isOnline && !canReveal ? "Waiting for Host to reveal..." : "Reveal tally"}
+              </span>
             </button>
-            <button
-              type="button"
-              id="btn-skip-vote"
-              className="btn btn-ghost"
-              onClick={onSkipVote}
-            >
-              <span className="btn-label">Skip vote</span>
-            </button>
+            {!isOnline || canReveal ? (
+              <button
+                type="button"
+                id="btn-skip-vote"
+                className="btn btn-ghost"
+                onClick={onSkipVote}
+              >
+                <span className="btn-label">Skip vote</span>
+              </button>
+            ) : null}
           </>
         ) : (
           <button
             type="button"
             id="btn-continue-after-vote"
             className="btn btn-primary"
+            disabled={isOnline && !canReveal}
             onClick={() => onCompleteVote(votes)}
           >
-            <span className="btn-label">Continue</span>
+            <span className="btn-label">
+              {isOnline && !canReveal ? "Waiting for next spin..." : "Continue"}
+            </span>
           </button>
         )}
       </div>

@@ -10,6 +10,7 @@ import type {
 } from "../engine/gameEngine";
 import { REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { buildYoutubeSceneSearchUrl } from "../utils/youtube";
+import type { LiveVoteState } from "../multiplayer/roomTypes";
 import { PenaltyBadges } from "./PenaltyBadges";
 import { TimerRing } from "./TimerRing";
 import { VoteCard } from "./VoteCard";
@@ -21,6 +22,13 @@ interface ImpressionalistStageProps {
   activeImpressionPoolCount: number;
   currentPenalty: PenaltyItem | null;
   remoteMode?: boolean;
+  onlineMode?: boolean;
+  myClientId?: string;
+  onlineCount?: number;
+  liveVotes?: LiveVoteState | null;
+  canRevealVote?: boolean;
+  onCastOnlineVote?: (choice: keyof VoteCounts) => void;
+  onRevealOnlineVote?: () => void;
   awaitingVote: boolean;
   isSpinning: boolean;
   penaltiesEnabled: boolean;
@@ -129,6 +137,13 @@ export function ImpressionalistStage({
   activeImpressionPoolCount,
   currentPenalty,
   remoteMode = false,
+  onlineMode = false,
+  myClientId = "",
+  onlineCount = 0,
+  liveVotes = null,
+  canRevealVote = true,
+  onCastOnlineVote,
+  onRevealOnlineVote,
   awaitingVote,
   isSpinning,
   penaltiesEnabled,
@@ -186,6 +201,13 @@ export function ImpressionalistStage({
         <VoteCard
           key={cardKey}
           speakerLabel={performer?.name ?? "That impression"}
+          onlineMode={onlineMode}
+          liveVotes={liveVotes}
+          myClientId={myClientId}
+          onlineCount={onlineCount}
+          canReveal={canRevealVote}
+          onCastOnlineVote={onCastOnlineVote}
+          onRevealOnlineVote={onRevealOnlineVote}
           onCompleteVote={onCompleteVote}
           onSkipVote={onSkipVote}
         />
