@@ -7,7 +7,11 @@ import type {
   RoomTransportKind
 } from "../multiplayer/roomTypes";
 
+export type SessionLobbyTab = "local" | "create" | "join";
+
 interface RoomLobbyCardProps {
+  sessionTab?: SessionLobbyTab;
+  onSessionTabChange?: (tab: SessionLobbyTab) => void;
   isInRoom: boolean;
   roomCode: string | null;
   pendingInviteCode: string | null;
@@ -32,6 +36,8 @@ interface RoomLobbyCardProps {
 }
 
 export function RoomLobbyCard({
+  sessionTab,
+  onSessionTabChange,
   isInRoom,
   roomCode,
   pendingInviteCode,
@@ -49,9 +55,14 @@ export function RoomLobbyCard({
   onLeaveRoom,
   onToggleSpectator
 }: RoomLobbyCardProps) {
-  const [tab, setTab] = useState<"local" | "create" | "join">(() =>
+  const [internalTab, setInternalTab] = useState<SessionLobbyTab>(() =>
     pendingInviteCode ? "join" : "local"
   );
+  const tab = sessionTab ?? internalTab;
+  const setTab = (next: SessionLobbyTab) => {
+    setInternalTab(next);
+    onSessionTabChange?.(next);
+  };
   const [nameInput, setNameInput] = useState(myName);
   const [genderInput, setGenderInput] = useState<GenderOption>(GENDERS[0]);
   const [codeInput, setCodeInput] = useState(pendingInviteCode ?? "");

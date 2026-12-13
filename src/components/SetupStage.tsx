@@ -29,7 +29,7 @@ import type {
 } from "../multiplayer/roomTypes";
 import { EASE_EDITORIAL, REDUCED_OPACITY_TRANSITION, SPRING_SNAPPY } from "../motion/presets";
 import { FunModesCard } from "./FunModesCard";
-import { RoomLobbyCard } from "./RoomLobbyCard";
+import { RoomLobbyCard, type SessionLobbyTab } from "./RoomLobbyCard";
 import { SLICE_STYLE_MAP, SpinWheel } from "./SpinWheel";
 
 interface SetupStageProps {
@@ -154,6 +154,11 @@ export function SetupStage({
   const isSing = gameMode === "sing-with-a-twist";
   const isImpression = gameMode === "the-impressionalist";
   const isDualRing = isTod || isCarrot;
+  const [sessionTab, setSessionTab] = useState<SessionLobbyTab>(() =>
+    pendingInviteCode ? "join" : "local"
+  );
+  const hideLocalPlayerForm = isInRoom || sessionTab !== "local";
+  const hideUnconnectedRoster = !isInRoom && sessionTab !== "local";
   const [nameInput, setNameInput] = useState("");
   const [genderInput, setGenderInput] = useState<string>(GENDERS[0]);
   const [formError, setFormError] = useState("");
@@ -247,6 +252,8 @@ export function SetupStage({
         <motion.div className="card card-setup" {...staggerEnter(0.14)}>
           {onCreateRoom && onJoinRoom && onLeaveRoom && onToggleSpectator ? (
             <RoomLobbyCard
+              sessionTab={sessionTab}
+              onSessionTabChange={setSessionTab}
               isInRoom={isInRoom}
               roomCode={roomCode}
               pendingInviteCode={pendingInviteCode}
@@ -333,102 +340,105 @@ export function SetupStage({
             </div>
           </div>
 
-          <form id="player-form" className="player-form" onSubmit={handleSubmit} noValidate>
-            <div className="form-grid">
-              <motion.div
-                key={`field-shift-${errorShiftKey}`}
-                className={[
-                  "float-field",
-                  isFloated ? "is-floated" : "",
-                  isFocused ? "is-focused" : "",
-                  isValidEntry && !formError ? "is-valid" : "",
-                  formError ? "is-error" : ""
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                animate={
-                  errorShiftKey > 0 && formError && !prefersReducedMotion
-                    ? { x: [0, -5, 4, -2, 0] }
-                    : { x: 0 }
-                }
-                transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
-              >
-                <label htmlFor="player-name-input" className="float-label">
-                  Player name
-                </label>
-                <span id="name-counter" className="float-counter" aria-live="off">
-                  {nameInput.length}/{MAX_NAME_LENGTH}
-                </span>
-                <input
-                  ref={inputRef}
-                  type="text"
-                  id="player-name-input"
-                  className="line-input"
-                  name="playerName"
-                  maxLength={MAX_NAME_LENGTH}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder={isFocused ? "Maya, Leo, Sam…" : ""}
-                  value={nameInput}
-                  aria-invalid={formError ? "true" : undefined}
-                  aria-describedby={formError ? "form-error" : undefined}
-                  onFocus={() => setIsFocused(true)}
-                  onBlur={() => setIsFocused(false)}
-                  onChange={e => {
-                    setNameInput(e.target.value);
-                    if (formError) setFormError("");
-                    if (isValidEntry) setIsValidEntry(false);
-                  }}
-                />
-                <span className="brass-underline" aria-hidden="true" />
-              </motion.div>
-
-              <div className="float-field is-floated">
-                <label htmlFor="player-gender-select" className="float-label">
-                  Pronoun cue (optional)
-                </label>
-                <select
-                  id="player-gender-select"
-                  className="line-select"
-                  name="playerGender"
-                  value={genderInput}
-                  onChange={e => setGenderInput(e.target.value)}
-                >
-                  <option value="Prefer not to say">Prefer not to say</option>
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
-                  <option value="Non-binary">Non-binary</option>
-                </select>
-              </div>
-
-              <div>
-                <button type="submit" id="btn-add-player" className="btn btn-secondary btn-block">
-                  <span className="btn-label">Add player</span>
-                </button>
-              </div>
-            </div>
-
-            <AnimatePresence>
-              {formError ? (
-                <motion.p
-                  id="form-error"
-                  className="inline-error"
-                  role="alert"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={
-                    prefersReducedMotion
-                      ? REDUCED_OPACITY_TRANSITION
-                      : { duration: 0.4, ease: EASE_EDITORIAL }
+          {!hideLocalPlayerForm ? (
+            <form id="player-form" className="player-form" onSubmit={handleSubmit} noValidate>
+              <div className="form-grid">
+                <motion.div
+                  key={`field-shift-${errorShiftKey}`}
+                  className={[
+                    "float-field",
+                    isFloated ? "is-floated" : "",
+                    isFocused ? "is-focused" : "",
+                    isValidEntry && !formError ? "is-valid" : "",
+                    formError ? "is-error" : ""
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  animate={
+                    errorShiftKey > 0 && formError && !prefersReducedMotion
+                      ? { x: [0, -5, 4, -2, 0] }
+                      : { x: 0 }
                   }
+                  transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
                 >
-                  {formError}
-                </motion.p>
-              ) : null}
-            </AnimatePresence>
-          </form>
+                  <label htmlFor="player-name-input" className="float-label">
+                    Player name
+                  </label>
+                  <span id="name-counter" className="float-counter" aria-live="off">
+                    {nameInput.length}/{MAX_NAME_LENGTH}
+                  </span>
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    id="player-name-input"
+                    className="line-input"
+                    name="playerName"
+                    maxLength={MAX_NAME_LENGTH}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={isFocused ? "Maya, Leo, Sam…" : ""}
+                    value={nameInput}
+                    aria-invalid={formError ? "true" : undefined}
+                    aria-describedby={formError ? "form-error" : undefined}
+                    onFocus={() => setIsFocused(true)}
+                    onBlur={() => setIsFocused(false)}
+                    onChange={e => {
+                      setNameInput(e.target.value);
+                      if (formError) setFormError("");
+                      if (isValidEntry) setIsValidEntry(false);
+                    }}
+                  />
+                  <span className="brass-underline" aria-hidden="true" />
+                </motion.div>
 
+                <div className="float-field is-floated">
+                  <label htmlFor="player-gender-select" className="float-label">
+                    Pronoun cue (optional)
+                  </label>
+                  <select
+                    id="player-gender-select"
+                    className="line-select"
+                    name="playerGender"
+                    value={genderInput}
+                    onChange={e => setGenderInput(e.target.value)}
+                  >
+                    <option value="Prefer not to say">Prefer not to say</option>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Non-binary">Non-binary</option>
+                  </select>
+                </div>
+
+                <div>
+                  <button type="submit" id="btn-add-player" className="btn btn-secondary btn-block">
+                    <span className="btn-label">Add player</span>
+                  </button>
+                </div>
+              </div>
+
+              <AnimatePresence>
+                {formError ? (
+                  <motion.p
+                    id="form-error"
+                    className="inline-error"
+                    role="alert"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={
+                      prefersReducedMotion
+                        ? REDUCED_OPACITY_TRANSITION
+                        : { duration: 0.4, ease: EASE_EDITORIAL }
+                    }
+                  >
+                    {formError}
+                  </motion.p>
+                ) : null}
+              </AnimatePresence>
+            </form>
+          ) : null}
+
+          {!hideUnconnectedRoster ? (
           <div className="roster-block">
             <div className="section-row">
               <h2 className="section-heading">
@@ -438,9 +448,11 @@ export function SetupStage({
 
             {players.length < minPlayersRequired ? (
               <p id="empty-roster-banner" className="empty-banner">
-                {players.length === 0
-                  ? `No players ready yet. Add at least ${minPlayersRequired} players above to unlock ${isKings ? "The King's Game" : "the wheel"}.`
-                  : `${players.length} ${players.length === 1 ? "player" : "players"} added. Add ${minPlayersRequired - players.length} more ${minPlayersRequired - players.length === 1 ? "friend" : "friends"} to unlock ${isKings ? "The King's Game" : "the wheel"}.`}
+                {isInRoom
+                  ? `Waiting for ${minPlayersRequired - players.length} more ${minPlayersRequired - players.length === 1 ? "friend" : "friends"} to join the room to unlock ${isKings ? "The King's Game" : "the wheel"}.`
+                  : players.length === 0
+                    ? `No players ready yet. Add at least ${minPlayersRequired} players above to unlock ${isKings ? "The King's Game" : "the wheel"}.`
+                    : `${players.length} ${players.length === 1 ? "player" : "players"} added. Add ${minPlayersRequired - players.length} more ${minPlayersRequired - players.length === 1 ? "friend" : "friends"} to unlock ${isKings ? "The King's Game" : "the wheel"}.`}
               </p>
             ) : null}
 
@@ -490,6 +502,7 @@ export function SetupStage({
               </AnimatePresence>
             </ul>
           </div>
+          ) : null}
 
           {isKings ? (
             <div id="kings-rules-card" className="tod-rules-card is-kings">
