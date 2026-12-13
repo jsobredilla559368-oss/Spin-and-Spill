@@ -5651,8 +5651,8 @@ button:disabled {
 
 .play-multiplayer-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 18px;
   align-items: start;
 }
 
@@ -5662,12 +5662,27 @@ button:disabled {
 }
 
 .play-multiplayer-layout .play-grid.is-carrot-spotlight {
-  grid-template-columns: 224px minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: 204px minmax(0, 1fr);
+  gap: 18px;
 }
 
 .play-multiplayer-layout .play-grid.is-carrot-spotlight .wheel-stage-box.is-mini {
-  width: 192px;
+  width: 172px;
+}
+
+/* Compact online room header & live turn strip when a Question or Penalty Spotlight is active */
+.play-stage.is-online-room.is-spotlight-active .live-turn-banner {
+  padding: 7px 12px;
+  margin-bottom: 10px;
+  gap: 6px 10px;
+}
+
+.play-stage.is-online-room.is-spotlight-active .play-header-row {
+  margin-bottom: 4px;
+}
+
+.play-stage.is-online-room.is-spotlight-active .brass-rule {
+  margin-bottom: 10px;
 }
 
 .play-multiplayer-layout .wheel-column {
@@ -5964,11 +5979,23 @@ button:disabled {
   .play-multiplayer-layout .play-grid,
   .play-multiplayer-layout .play-grid.is-carrot-spotlight {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 14px;
+  }
+
+  .play-multiplayer-layout .play-grid.is-carrot-spotlight .deck-column.is-spotlight-deck {
+    order: -1;
+  }
+
+  .play-multiplayer-layout .play-grid.is-carrot-spotlight .wheel-column.is-mini-dock {
+    order: 2;
   }
 
   .play-multiplayer-layout .play-grid.is-carrot-spotlight .wheel-stage-box.is-mini {
-    width: 120px;
+    width: 116px;
+  }
+
+  .play-stage.is-online-room.is-spotlight-active .live-turn-latest {
+    display: none;
   }
 
   .live-feed-mobile-bar {
@@ -6013,6 +6040,63 @@ button:disabled {
 }
 
 @media (max-width: 720px) {
+  .header-inner {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+
+  .brand-wordmark {
+    font-size: 1.35rem;
+  }
+
+  .header-controls {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .header-controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .header-controls .control-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .main-shell:has(.is-spotlight-active) {
+    padding-top: 12px;
+  }
+
+  .play-stage.is-spotlight-active {
+    gap: 10px;
+  }
+
+  .play-stage.is-spotlight-active .play-heading {
+    font-size: 1.38rem;
+  }
+
+  .play-stage.is-spotlight-active .brass-rule {
+    display: none;
+  }
+
+  .play-stage.is-online-room.is-spotlight-active .live-turn-banner {
+    padding: 5px 10px;
+    margin-bottom: 2px;
+  }
+
+  .deck-column.is-spotlight-deck .card-prompt {
+    padding: 16px 16px;
+    gap: 12px;
+  }
+
+  .deck-column.is-spotlight-deck .card-prompt .card-actions {
+    gap: 8px;
+  }
+
   .room-form-grid,
   .room-form-grid.is-join {
     grid-template-columns: minmax(0, 1fr);

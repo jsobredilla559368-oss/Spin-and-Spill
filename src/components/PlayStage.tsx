@@ -357,26 +357,45 @@ export function PlayStage({
         ? `question:${currentQuestion.id}`
         : currentChallenge
           ? `challenge:${currentChallenge.id}`
-          : awaitingVote
-            ? `vote:${activePlayer?.id ?? "group"}`
-            : pendingPassFrom
-              ? `pass:${pendingPassFrom.id}`
-              : isTod && activePlayer
-                ? `tod:${activePlayer.id}:${truthOrDareChoice ?? "pick"}`
-                : "";
+          : wildcardState && wildcardState.phase !== "resolved"
+            ? `wildcard:${wildcardState.card.id}:${wildcardState.phase}`
+            : awaitingVote
+              ? `vote:${activePlayer?.id ?? "group"}`
+              : pendingPassFrom
+                ? `pass:${pendingPassFrom.id}`
+                : isTod && activePlayer
+                  ? `tod:${activePlayer.id}:${truthOrDareChoice ?? "pick"}`
+                  : "";
 
   useEffect(() => {
     if (!spotlightFocusKey) return;
-    const node = deckSlotRef.current;
-    if (!node || typeof window === "undefined") return;
-    const rect = node.getBoundingClientRect();
-    // Only adjust scroll when the emphasized card is clipped outside the visible viewport
-    if (rect.top < 64 || rect.top > window.innerHeight * 0.45) {
-      node.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start"
-      });
-    }
+    const ensureCardVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const node = deckSlotRef.current;
+      if (!node || typeof window === "undefined") return;
+      const rect = node.getBoundingClientRect();
+      // Bring the emphasized card fully into view on both PC and Android (Host + Guests)
+      if (rect.top < 12 || rect.bottom > window.innerHeight - 12) {
+        const fitsInViewport = rect.height <= window.innerHeight - 24;
+        node.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: fitsInViewport ? "center" : "start"
+        });
+      }
+    };
+    const t1 = window.setTimeout(ensureCardVisible, 160);
+    const t2 = window.setTimeout(ensureCardVisible, 420);
+    const onVisChange = () => {
+      if (document.visibilityState === "visible") {
+        window.setTimeout(ensureCardVisible, 80);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      document.removeEventListener("visibilitychange", onVisChange);
+    };
   }, [spotlightFocusKey, prefersReducedMotion]);
   const canSpinNow = isKings
     ? Boolean(canStart && kingsState && kingsState.phase === "decree")
@@ -449,7 +468,13 @@ export function PlayStage({
   return (
     <motion.section
       id="view-play"
-      className={isOnlineRoom ? "play-stage is-online-room" : "play-stage"}
+      className={[
+        "play-stage",
+        isOnlineRoom ? "is-online-room" : "",
+        isStageSpotlight ? "is-spotlight-active" : ""
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-labelledby="play-heading"
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
       transition={
